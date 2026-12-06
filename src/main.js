@@ -339,17 +339,20 @@
   $('muteBtn').addEventListener('click', () => { WM.Sound.init(); WM.Sound.setMuted(!WM.Sound.muted); syncMute(); });
   syncMute();
   // music: each tap moves to the next track (1-4, then off)
+  function musicName(i) {
+    return i === WM.Music.PEOPLE ? WM.t('m_people') + ': ' + WM.t(WM.Music.themeKey()) : WM.t(WM.Music.key(i));
+  }
   function syncMusic() {
-    const i = WM.Music.track, name = WM.t(WM.Music.key(i));
-    $('musicBtn').textContent = i ? '♪ ' + i : '♪ ✕';
+    const i = WM.Music.track, name = musicName(i);
+    $('musicBtn').textContent = i === WM.Music.PEOPLE ? '♪ ★' : i ? '♪ ' + i : '♪ ✕';
     $('musicBtn').title = WM.t('music') + ': ' + name;
     $('musicBtn').classList.toggle('on', i > 0);
-    $('musicBtn2').textContent = '♪ ' + name;
+    $('musicBtn2').textContent = '♪ ' + (i === WM.Music.PEOPLE ? WM.t(WM.Music.themeKey()) : name);
     $('musicBtn2').title = WM.t('music');
   }
   for (const id of ['musicBtn', 'musicBtn2']) $(id).addEventListener('click', () => {
     const i = WM.Music.next(); syncMusic();
-    if (id === 'musicBtn') toast(WM.t('tMusic', { name: WM.t(WM.Music.key(i)) }));
+    if (id === 'musicBtn') toast(WM.t('tMusic', { name: musicName(i) }));
   });
   syncMusic();
   $('diff').addEventListener('click', (e) => {
@@ -363,6 +366,7 @@
   function syncFaction() {
     for (const x of $('fac').children) x.classList.toggle('on', x.dataset.f === WM.playerFaction);
     $('facHint').textContent = WM.t('facHint_' + WM.playerFaction);
+    WM.Music.setFaction(WM.playerFaction); syncMusic();
   }
   $('fac').addEventListener('click', (e) => {
     const b = e.target.closest('[data-f]'); if (!b) return;

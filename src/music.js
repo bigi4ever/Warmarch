@@ -29,6 +29,8 @@
     Dm: ['D3', 'F3', 'A3'], Bb: ['Bb2', 'D3', 'F3'], C: ['C3', 'E3', 'G3'], Gm: ['G2', 'Bb2', 'D3'],
     A: ['A2', 'C#3', 'E3'], Am: ['A2', 'C3', 'E3'], F: ['F2', 'A2', 'C3'], G: ['G2', 'B2', 'D3'],
     E: ['E2', 'G#2', 'B2'], Em: ['E3', 'G3', 'B3'], Fh: ['F3', 'A3', 'C4'], Ch: ['C3', 'E3', 'G3'], Dmh: ['D3', 'F3', 'A3'],
+    D: ['D3', 'F#3', 'A3'], E5p: ['E2', 'B2', 'E3'], D5p: ['D2', 'A2', 'D3'], C5p: ['C2', 'G2', 'C3'],
+    Cm: ['C3', 'Eb3', 'G3'], Ab: ['Ab2', 'C3', 'Eb3'], Fm: ['F2', 'Ab2', 'C3'], Db: ['Db3', 'F3', 'Ab3'],
   };
 
   // ---------- instruments: each is (ac, out, t, dur, freq, vol) ----------
@@ -100,6 +102,34 @@
       const end = envHold(g, t, 0.01, dur * 0.85, vol, 0.08);
       osc('triangle', f, t, end, g); osc('sawtooth', f, t, end, fl);
     },
+    horn(out, t, dur, f, vol) { // low, growling war horn
+      const g = gainTo(out), fl = lp(650, g, 1.5);
+      const end = envHold(g, t, 0.07, dur * 0.95, vol, 0.2);
+      osc('sawtooth', f, t, end, fl); osc('sawtooth', f, t, end, fl, 14);
+      const sub = ac.createGain(); sub.gain.value = 0.4; sub.connect(fl); osc('square', f / 2, t, end, sub);
+    },
+    organ(out, t, dur, f, vol) {
+      const g = gainTo(out), fl = lp(1300, g);
+      const end = envHold(g, t, 0.03, dur, vol, 0.4);
+      osc('sine', f, t, end, g);
+      const h = ac.createGain(); h.gain.value = 0.25; h.connect(fl); osc('square', f * 2, t, end, h);
+      const h3 = ac.createGain(); h3.gain.value = 0.12; h3.connect(fl); osc('sawtooth', f * 3, t, end, h3);
+    },
+    choir(out, t, dur, f, vol) { // saws through two vowel formants: a ghostly "aah"
+      const g = gainTo(out);
+      const end = envHold(g, t, 0.8, dur, vol, 1.3);
+      for (const [ff, q, a] of [[700, 5, 1], [1150, 6, 0.6]]) {
+        const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = ff; bp.Q.value = q;
+        const bg = ac.createGain(); bg.gain.value = a * 3; bp.connect(bg); bg.connect(g);
+        osc('sawtooth', f, t, end, bp, -10); osc('sawtooth', f, t, end, bp, 10);
+      }
+    },
+    harpsi(out, t, dur, f, vol) {
+      const g = gainTo(out), fl = lp(4200, g);
+      const end = envDecay(g, t, 0.002, vol, 0.5);
+      osc('sawtooth', f, t, end, fl);
+      const h = ac.createGain(); h.gain.value = 0.3; h.connect(fl); osc('square', f * 2, t, end, h);
+    },
     drone(out, t, dur, f, vol) {
       const g = gainTo(out);
       const end = envHold(g, t, 1.2, dur, vol, 1.5);
@@ -124,6 +154,8 @@
     snare(out, t, v) { noiseHit(out, t, 0.14, 0.22 * v, 'bandpass', 1800, 0.8); thump(out, t, 230, 150, 0.08, 0.12 * v); },
     hat(out, t, v) { noiseHit(out, t, 0.04, 0.07 * v, 'highpass', 7000); },
     tom(out, t, v) { thump(out, t, 170, 90, 0.25, 0.35 * v); },
+    bigdrum(out, t, v) { thump(out, t, 85, 38, 0.6, 0.7 * v); noiseHit(out, t, 0.2, 0.1 * v, 'lowpass', 320); },
+    stick(out, t, v) { noiseHit(out, t, 0.03, 0.12 * v, 'bandpass', 2800, 3); },
     frame(out, t, v) { thump(out, t, 140, 80, 0.18, 0.3 * v); noiseHit(out, t, 0.05, 0.05 * v, 'bandpass', 900); },
   };
 
@@ -205,15 +237,56 @@
       bassFor: [[0, 'r', 8]], bassInst: 'drone', bassVol: 0.09,
       drums: [['timpani', 'o...............']],
     },
+    // ----- the themes of the three peoples (played by the "your people" option) -----
+    { // Kingdom: Royal Anthem, G major, noble brass, strings and timpani.
+      key: 'm_kingdom', fac: 'kingdom', dt: 60 / 88 / 4, bar: 16, bars: 8,
+      lines: [{ inst: 'brass', unit: 2, vol: 0.075, notes: `
+        G4 - - B4 D5 - - B4   A4 - F#4 - D4 - A4 -   B4 - - G4 E4 - B4 -   C5 - B4 - A4 - G4 -
+        D5 - - G5 F#5 - E5 D5   E5 - D5 B4 G4 - B4 -   C5 - E5 - G5 - E5 C5   D5 - - - A4 - F#4 -` }],
+      chords: ['G', 'D', 'Em', 'C', 'G', 'Em', 'C', 'D'], padVol: 0.03,
+      bassFor: [[0, 'r', 4], [4, '5', 4], [8, 'r', 4], [12, '5', 4]], bassVol: 0.1,
+      drums: [['timpani', 'x.......x.......'], ['snare', 'o...o...o...o.oo', notFill], ['snare', 'o.o.o.o.xoxoxxxx', isFill]],
+    },
+    { // Orcs: Horde Drums, E minor pentatonic, war horns over heavy drums.
+      key: 'm_orcs', fac: 'orcs', gain: 0.68, dt: 60 / 84 / 4, bar: 16, bars: 8,
+      lines: [{ inst: 'horn', unit: 2, vol: 0.09, notes: `
+        E4 - - - G4 - E4 -   D4 - - - B3 - - -   E4 - G4 - A4 - B4 -   A4 - G4 - E4 - - -
+        B4 - - - A4 - G4 -   A4 - B4 - D5 - B4 -   C5 - B4 - G4 - E4 -   D4 - - - B3 - - -` }],
+      chords: ['E5p', 'E5p', 'D5p', 'E5p', 'E5p', 'E5p', 'C5p', 'D5p'], padInst: 'horn', padVol: 0.025,
+      bassFor: [[0, 'r', 6], [8, 'r', 6]], bassVol: 0.12,
+      drums: [['bigdrum', 'x..x..x.x.x.....'], ['tom', '....x.......x.x.', notFill], ['stick', 'x.o.x.o.x.o.x.o.'],
+        ['tom', 'x.x.x.x.xxxxxxxx', isFill]],
+    },
+    { // Undead: Dirge of the Dead, C minor, organ, ghostly choir, harpsichord and a bell.
+      key: 'm_undead', fac: 'undead', gain: 1.45, dt: 60 / 70 / 2, bar: 8, bars: 8,
+      lines: [
+        { inst: 'harpsi', unit: 1, vol: 0.05, notes: `
+          C5 G4 Eb5 G4 C5 G4 Eb5 G4   C5 Ab4 Eb5 Ab4 C5 Ab4 Eb5 Ab4   C5 F4 Ab4 F4 C5 F4 Ab4 F4   B4 G4 D5 G4 B4 G4 D5 F5
+          C5 G4 Eb5 G4 C5 G4 Eb5 G4   C5 Ab4 Eb5 Ab4 C5 Ab4 Eb5 Ab4   Db5 Ab4 F5 Ab4 Db5 Ab4 F5 Ab4   B4 G4 D5 G4 F5 D5 B4 G4` },
+        { inst: 'bell', unit: 2, vol: 0.045, notes: `
+          G5 - - -   Ab5 - G5 -   F5 - Eb5 -   D5 - - -   G5 - - -   C6 - Bb5 Ab5   Ab5 - F5 -   G5 - - -` },
+      ],
+      chords: ['Cm', 'Ab', 'Fm', 'G', 'Cm', 'Ab', 'Db', 'G'], padInst: 'choir', padVol: 0.03,
+      bassFor: [[0, 'r', 8]], bassInst: 'organ', bassVol: 0.08,
+      drums: [['bigdrum', 'o.o.....']],
+    },
   ];
+  const NUMBERED = DEFS.filter((d) => !d.fac).length; // tracks 1..4; the people themes follow
 
   // ---------- player ----------
-  const M = { count: DEFS.length, track: 1 };
-  try { const v = localStorage.getItem('wm-music'); if (v !== null) M.track = Math.max(0, Math.min(DEFS.length, +v || 0)); } catch (e) { /* ignore */ }
-  const built = [];
+  // track: 0 = off, 1..4 = a numbered track, PEOPLE = the theme of your people
+  const PEOPLE = NUMBERED + 1;
+  const M = { count: NUMBERED, PEOPLE, track: PEOPLE, faction: 'kingdom' };
+  try { const v = localStorage.getItem('wm-music2'); if (v !== null) M.track = Math.max(0, Math.min(PEOPLE, +v || 0)); } catch (e) { /* ignore */ }
+  const built = {};
   let cur = null, bus = null, idx = 0, next = 0;
-
-  M.key = (i) => (i ? DEFS[i - 1].key : 'm_off');
+  function defFor(i) {
+    if (!i) return null;
+    if (i === PEOPLE) return DEFS.find((d) => d.fac === M.faction) || DEFS.find((d) => d.fac);
+    return DEFS[i - 1];
+  }
+  M.key = (i) => (i === PEOPLE ? 'm_people' : i ? DEFS[i - 1].key : 'm_off');
+  M.themeKey = () => defFor(PEOPLE).key; // the name of the people theme now playing
 
   function stopBus() {
     if (!bus) return;
@@ -226,9 +299,10 @@
     ac = WM.Sound.ctx();
     if (!ac || !WM.Sound.out()) return false;
     stopBus(); cur = null;
-    if (!M.track) return true;
-    if (!built[M.track]) built[M.track] = build(DEFS[M.track - 1]);
-    cur = built[M.track];
+    const def = defFor(M.track);
+    if (!def) return true;
+    if (!built[def.key]) built[def.key] = build(def);
+    cur = built[def.key];
     bus = ac.createGain();
     bus.gain.setValueAtTime(0, ac.currentTime); bus.gain.linearRampToValueAtTime(0.5 * cur.gain, ac.currentTime + 1);
     bus.connect(WM.Sound.out());
@@ -249,10 +323,17 @@
 
   M.set = function (i) {
     M.track = i;
-    try { localStorage.setItem('wm-music', String(i)); } catch (e) { /* ignore */ }
+    try { localStorage.setItem('wm-music2', String(i)); } catch (e) { /* ignore */ }
     WM.Sound.init();
     if (WM.Sound.ctx()) started = begin();
   };
-  M.next = function () { M.set((M.track + 1) % (DEFS.length + 1)); return M.track; };
+  // order of the button: your people -> 1 -> 2 -> 3 -> 4 -> off -> your people
+  M.next = function () { M.set(M.track === PEOPLE ? 1 : M.track === 0 ? PEOPLE : M.track === NUMBERED ? 0 : M.track + 1); return M.track; };
+  // the people whose theme plays: your pick on the start screen, then your side in battle
+  M.setFaction = function (f) {
+    if (f === M.faction) return;
+    M.faction = f;
+    if (M.track === PEOPLE && started && WM.Sound.ctx()) begin();
+  };
   WM.Music = M;
 })();

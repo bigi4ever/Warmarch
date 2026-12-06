@@ -41,7 +41,13 @@ The table below shows the Kingdom names. Orcs and Undead have their own name for
 
 ## Music
 
-Four original background tracks, synthesised live in the browser (no audio files): War March, Battle Fury, Tavern Jig and Dark Mist. Tap the ♪ button on the start screen or in the top bar to move to the next track or turn the music off. Your choice is remembered, and the Sound button mutes music too.
+Background music is synthesised live in the browser (no audio files). By default you hear the theme of your people:
+
+- Kingdom: **Royal Anthem** (brass, strings and timpani)
+- Orcs: **Horde Drums** (war horns over heavy drums)
+- Undead: **Dirge of the Dead** (organ, ghostly choir and harpsichord)
+
+Four more tracks can be picked: War March, Battle Fury, Tavern Jig and Dark Mist. Tap the ♪ button on the start screen or in the top bar to go through them: your people's theme, tracks 1 to 4, then off. Your choice is remembered, and the Sound button mutes music too.
 
 ## Buildings
 
