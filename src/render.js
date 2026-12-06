@@ -287,13 +287,13 @@
       ctx.font = `900 ${sz}px Cinzel, serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillText(n, cx + 4, cy + 6);
       ctx.fillStyle = '#ffd76a'; ctx.fillText(n, cx, cy);
-      ctx.font = `700 ${sz * 0.22}px Cinzel, serif`;
-      ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillText('Prepare for battle', cx + 2, cy + sz * 0.7 + 2);
-      ctx.fillStyle = '#fff'; ctx.fillText('Prepare for battle', cx, cy + sz * 0.7);
+      ctx.font = `700 ${sz * 0.22}px Cinzel, "Frank Ruhl Libre", serif`;
+      ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillText(WM.t('prepare'), cx + 2, cy + sz * 0.7 + 2);
+      ctx.fillStyle = '#fff'; ctx.fillText(WM.t('prepare'), cx, cy + sz * 0.7);
       ctx.restore();
     }
 
-    ctx.font = 'bold 16px "Alegreya Sans", sans-serif'; ctx.textAlign = 'center';
+    ctx.font = 'bold 16px "Alegreya Sans", "Assistant", sans-serif'; ctx.textAlign = 'center';
     for (const f of game.floaters) {
       if (!inView(f.x)) continue;
       ctx.globalAlpha = Math.max(0, 1 - f.t / 1.2);

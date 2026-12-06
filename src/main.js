@@ -52,7 +52,7 @@
   function buildCards() {
     $('cards').innerHTML = WM.BUILD_ORDER.map((k, i) => {
       const d = WM.BUILDINGS[k];
-      return `<button class="bcard" data-k="${k}" title="${d.name}: ${d.desc}"><span class="hk">${WM.HOTKEYS[i]}</span><canvas width="120" height="120"></canvas><span class="nm">${d.name}</span><span class="cs">${d.cost}</span></button>`;
+      return `<button class="bcard" data-k="${k}" title="${WM.bName(k)}: ${WM.bDesc(k)}"><span class="hk">${WM.HOTKEYS[i]}</span><canvas width="120" height="120"></canvas><span class="nm">${WM.bName(k)}</span><span class="cs">${d.cost}</span></button>`;
     }).join('');
     for (const btn of $('cards').querySelectorAll('.bcard')) {
       const c = btn.querySelector('canvas').getContext('2d');
@@ -68,7 +68,7 @@
     ui.selected = null;
     if (ui.placing) {
       if (view.camX > WM.ZONE_X[0] + 200) centerOn(WM.ZONE_X[0] + 300);
-      toast('Click a tile in your courtyard to place the ' + WM.BUILDINGS[k].name);
+      toast(WM.t('tPlace', { name: WM.bName(k) }));
     }
     refreshPanel(true);
   }
@@ -77,40 +77,41 @@
   let panelKey = '';
   function refreshPanel(force) {
     const g = game, s = g.sides[0];
+    if (ui.placing === 'keep' && g.phase !== 'setup') ui.placing = null;
     if (ui.selected && !g.buildings.includes(ui.selected)) ui.selected = null;
     const sel = ui.selected;
     let html;
     if (g.phase === 'setup') {
       html = g.keep(0)
-        ? `<h3>Keep placed</h3><p>${g.keep(1) ? 'The enemy has placed its keep.' : 'Waiting for the enemy to place its keep…'}</p>`
-        : `<h3>Place your keep</h3><p>Tap anywhere in your blue territory. At the front it guards the buildings behind it; at the back your buildings shield it.</p>`;
+        ? `<h3>${WM.t('keepPlaced')}</h3><p>${g.keep(1) ? WM.t('enemyPlaced') : WM.t('enemyWaiting')}</p>`
+        : `<h3>${WM.t('placeKeep')}</h3><p>${WM.t('placeKeepHelp')}</p>`;
     } else if (sel && sel.type === 'keep') {
-      html = `<h3>${sel.side === 0 ? 'Your keep' : 'Enemy keep'}</h3><div class="kv"><span>Health</span>${Math.ceil(sel.hp)} / ${sel.maxHp}</div><p>Shoots arrows at attackers. If every building falls, the battle is lost.</p>`;
+      html = `<h3>${sel.side === 0 ? WM.t('yourKeep') : WM.t('enemyKeep')}</h3><div class="kv"><span>${WM.t('health')}</span>${Math.ceil(sel.hp)} / ${sel.maxHp}</div><p>${WM.t('keepHelp')}</p>`;
     } else if (sel) {
       const def = WM.BUILDINGS[sel.type];
       const mine = sel.side === 0;
-      const lines = [`<div class="kv"><span>Health</span>${Math.ceil(sel.hp)} / ${sel.maxHp}</div>`];
+      const lines = [`<div class="kv"><span>${WM.t('health')}</span>${Math.ceil(sel.hp)} / ${sel.maxHp}</div>`];
       if (def.unit) {
         const u = WM.UNITS[def.unit], m = WM.TIER_MULT[sel.level - 1];
-        lines.push(`<div class="kv"><span>Sends</span>${def.count} × ${u.names[sel.level - 1]}</div>`);
-        lines.push(`<div class="kv"><span>Unit hp / dmg</span>${Math.round(u.hp * m)} / ${Math.round(u.dmg * m)}</div>`);
-      } else if (def.income) lines.push(`<div class="kv"><span>Income</span>+${def.income[sel.level - 1]} per wave</div>`);
-      else if (def.defense) lines.push(`<div class="kv"><span>Damage</span>${Math.round(def.defense.dmg * WM.TIER_MULT[sel.level - 1])}</div>`);
-      const status = sel.state === 'planned' ? 'Waiting for builder' : sel.state === 'constructing' ? 'Under construction' : 'Level ' + sel.level;
+        lines.push(`<div class="kv"><span>${WM.t('sends')}</span>${def.count} × ${WM.uName(def.unit, sel.level)}</div>`);
+        lines.push(`<div class="kv"><span>${WM.t('unitHpDmg')}</span>${Math.round(u.hp * m)} / ${Math.round(u.dmg * m)}</div>`);
+      } else if (def.income) lines.push(`<div class="kv"><span>${WM.t('income')}</span>${WM.t('perWave', { n: def.income[sel.level - 1] })}</div>`);
+      else if (def.defense) lines.push(`<div class="kv"><span>${WM.t('damage')}</span>${Math.round(def.defense.dmg * WM.TIER_MULT[sel.level - 1])}</div>`);
+      const status = sel.state === 'planned' ? WM.t('waitBuilder') : sel.state === 'constructing' ? WM.t('building') : WM.t('level', { n: sel.level });
       let row = '';
       if (mine) {
         const uc = g.upgradeCost(sel);
         const refund = sel.state === 'planned' ? sel.invested : Math.floor(sel.invested * WM.SELL_RATE);
-        row = `<div class="row">${uc != null ? `<button class="btn" data-act="up" ${s.gold < uc ? 'disabled' : ''}>Upgrade · ${uc}</button>` : sel.state === 'active' ? '<button class="btn" disabled>Max level</button>' : ''}<button class="btn" data-act="sell">${sel.state === 'planned' ? 'Cancel' : 'Sell'} · +${refund}</button></div>`;
+        row = `<div class="row">${uc != null ? `<button class="btn" data-act="up" ${s.gold < uc ? 'disabled' : ''}>${WM.t('upgrade', { n: uc })}</button>` : sel.state === 'active' ? `<button class="btn" disabled>${WM.t('maxLevel')}</button>` : ''}<button class="btn" data-act="sell">${WM.t(sel.state === 'planned' ? 'cancel' : 'sell', { n: refund })}</button></div>`;
       }
-      html = `<h3>${def.name}</h3><p>${mine ? '' : 'Enemy · '}${status}</p>${lines.join('')}${row}`;
-    } else if (ui.placing) {
+      html = `<h3>${WM.bName(sel.type)}</h3><p>${mine ? '' : WM.t('enemyDot')}${status}</p>${lines.join('')}${row}`;
+    } else if (ui.placing && WM.BUILDINGS[ui.placing]) {
       const def = WM.BUILDINGS[ui.placing];
       let extra = '';
-      if (def.unit) { const u = WM.UNITS[def.unit]; extra = `<div class="kv"><span>Unit hp / dmg / range</span>${u.hp} / ${u.dmg} / ${u.range}</div>`; }
-      html = `<h3>${def.name} · ${def.cost}</h3><p>${def.desc}</p>${extra}<p>Right-click or Esc to cancel.</p>`;
+      if (def.unit) { const u = WM.UNITS[def.unit]; extra = `<div class="kv"><span>${WM.t('unitHpDmgRange')}</span>${u.hp} / ${u.dmg} / ${u.range}</div>`; }
+      html = `<h3>${WM.bName(ui.placing)} · ${def.cost}</h3><p>${WM.bDesc(ui.placing)}</p>${extra}<p>${WM.t('cancelHint')}</p>`;
     } else {
-      html = `<h3>Orders</h3><p>Choose a building, then tap a tile around your keep. Tap a building to upgrade or sell it. Drag the map, or use A / D, to look down the road.</p>`;
+      html = `<h3>${WM.t('orders')}</h3><p>${WM.t('ordersHelp')}</p>`;
     }
     if (force || html !== panelKey) { $('panel').innerHTML = html; panelKey = html; }
   }
@@ -120,9 +121,9 @@
     const s = game.sides[0];
     const rows = Object.entries(WM.UPGRADES).map(([k, u]) => {
       const c = game.upgradeCostGlobal(0, k);
-      return `<button class="btn" data-r="${k}" title="${u.desc}" ${c == null || s.gold < c ? 'disabled' : ''}>${u.name} ${s.upgrades[k]}/3${c != null ? ' · ' + c : ''}</button>`;
+      return `<button class="btn" data-r="${k}" title="${WM.upDesc(k)}" ${c == null || s.gold < c ? 'disabled' : ''}>${WM.upName(k)} ${s.upgrades[k]}/3${c != null ? ' · ' + c : ''}</button>`;
     }).join('');
-    const html = `<h3>Blacksmith</h3><div class="row">${rows}</div>`;
+    const html = `<h3>${WM.t('blacksmith')}</h3><div class="row">${rows}</div>`;
     if (html !== researchKey) { $('research').innerHTML = html; researchKey = html; }
   }
 
@@ -135,17 +136,17 @@
   $('research').addEventListener('pointerdown', (e) => {
     const r = e.target.closest('[data-r]');
     if (!r || r.disabled) return;
-    if (game.research(0, r.dataset.r)) { WM.Sound.play('build'); toast(WM.UPGRADES[r.dataset.r].name + ' upgraded'); }
+    if (game.research(0, r.dataset.r)) { WM.Sound.play('build'); toast(WM.t('tUpgraded', { name: WM.upName(r.dataset.r) })); }
   });
   function doUpgrade() {
     const b = ui.selected;
-    if (b && b.side === 0 && game.upgradeBuilding(0, b)) { WM.Sound.play('build'); toast(WM.BUILDINGS[b.type].name + ' is now level ' + b.level); refreshPanel(true); }
+    if (b && b.side === 0 && game.upgradeBuilding(0, b)) { WM.Sound.play('build'); toast(WM.t('tLevel', { name: WM.bName(b.type), n: b.level })); refreshPanel(true); }
   }
   function doSell() {
     const b = ui.selected;
     if (!b || b.side !== 0) return;
     const r = game.sellBuilding(0, b);
-    if (r !== false) { WM.Sound.play('coin'); toast('+' + r + ' gold'); ui.selected = null; refreshPanel(true); }
+    if (r !== false) { WM.Sound.play('coin'); toast(WM.t('tGold', { n: r })); ui.selected = null; refreshPanel(true); }
   }
 
   // ---- canvas input: tap to act, drag to pan --------------------------------------
@@ -163,19 +164,19 @@
     if (game.phase === 'setup') {
       if (game.keep(0)) return;
       const c = WM.keepCell(p);
-      if (!c) { WM.Sound.play('error'); toast('Place your keep inside your blue territory', true); return; }
+      if (!c) { WM.Sound.play('error'); toast(WM.t('tKeepOutside'), true); return; }
       game.placeKeep(0, c.col, c.row);
       ui.placing = null;
-      toast(game.keep(1) ? 'Both keeps are placed' : 'Keep placed. Waiting for the enemy…');
+      toast(game.keep(1) ? WM.t('tBoth') : WM.t('tKeepWait'));
       refreshPanel(true);
       return;
     }
     if (game.phase !== 'battle' && ui.placing) return;
     if (ui.placing) {
       const cell = WM.cellAt(0, p.x, p.y);
-      if (!cell) { WM.Sound.play('error'); toast('Build inside your blue courtyard', true); return; }
-      if (game.buildingAtCell(0, cell.col, cell.row)) { WM.Sound.play('error'); toast('That tile is taken', true); return; }
-      if (game.sides[0].gold < WM.BUILDINGS[ui.placing].cost) { WM.Sound.play('error'); toast('Not enough gold', true); return; }
+      if (!cell) { WM.Sound.play('error'); toast(WM.t('tOutside'), true); return; }
+      if (game.buildingAtCell(0, cell.col, cell.row)) { WM.Sound.play('error'); toast(WM.t('tTaken'), true); return; }
+      if (game.sides[0].gold < WM.BUILDINGS[ui.placing].cost) { WM.Sound.play('error'); toast(WM.t('tNoGold'), true); return; }
       game.orderBuild(0, ui.placing, cell.col, cell.row);
       WM.Sound.play('place');
       if (!shift) ui.placing = null;
@@ -252,13 +253,13 @@
   }
 
   // ---- controls -------------------------------------------------------------------
-  function setPaused(v) { paused = v; $('pauseScreen').classList.toggle('hidden', !v); $('pauseBtn').textContent = v ? 'Resume' : 'Pause'; }
+  function setPaused(v) { paused = v; $('pauseScreen').classList.toggle('hidden', !v); $('pauseBtn').textContent = v ? WM.t('resume') : WM.t('pause'); }
   $('pauseBtn').addEventListener('click', () => running && !game.over && setPaused(!paused));
   $('resumeBtn').addEventListener('click', () => setPaused(false));
   $('speedBtn').addEventListener('click', () => { speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]; $('speedBtn').textContent = speed + '×'; });
   $('baseBtn').addEventListener('click', goBase);
   $('frontBtn').addEventListener('click', goFront);
-  function syncMute() { $('muteBtn').textContent = WM.Sound.muted ? 'Sound off' : 'Sound on'; $('muteBtn').classList.toggle('on', !WM.Sound.muted); }
+  function syncMute() { $('muteBtn').textContent = WM.Sound.muted ? WM.t('soundOff') : WM.t('soundOn'); $('muteBtn').classList.toggle('on', !WM.Sound.muted); }
   $('muteBtn').addEventListener('click', () => { WM.Sound.init(); WM.Sound.setMuted(!WM.Sound.muted); syncMute(); });
   syncMute();
   $('diff').addEventListener('click', (e) => {
@@ -282,7 +283,7 @@
     $('startScreen').classList.add('hidden');
     $('endScreen').classList.add('hidden');
     refreshPanel(true);
-    toast('Place your keep anywhere in your territory');
+    toast(WM.t('tStart'));
   }
 
   // ---- HUD ----------------------------------------------------------------------------
@@ -291,12 +292,12 @@
     $('gold').textContent = Math.floor(s.gold);
     $('income').textContent = '+' + g.income(0);
     if (g.phase === 'battle') {
-      $('waveLbl').textContent = g.wave ? 'Wave ' + (g.wave + 1) + ' in' : 'First wave in';
-      $('waveTime').textContent = Math.ceil(g.waveTimer) + 's';
+      $('waveLbl').textContent = g.wave ? WM.t('waveIn', { n: g.wave + 1 }) : WM.t('firstWave');
+      $('waveTime').textContent = WM.t('sec', { n: Math.ceil(g.waveTimer) });
       $('waveBar').style.width = (100 * (1 - g.waveTimer / (g.wave ? WM.WAVE_TIME : 8))) + '%';
     } else {
-      $('waveLbl').textContent = g.phase === 'setup' ? 'Placing keeps' : 'Battle in';
-      $('waveTime').textContent = g.phase === 'setup' ? (g.keep(0) ? 1 : 0) + (g.keep(1) ? 1 : 0) + '/2' : Math.ceil(g.countdown) + 's';
+      $('waveLbl').textContent = g.phase === 'setup' ? WM.t('placingKeeps') : WM.t('battleIn');
+      $('waveTime').textContent = g.phase === 'setup' ? (g.keep(0) ? 1 : 0) + (g.keep(1) ? 1 : 0) + '/2' : WM.t('sec', { n: Math.ceil(g.countdown) });
       $('waveBar').style.width = g.phase === 'setup' ? '0%' : (100 * (1 - g.countdown / WM.SETUP_COUNTDOWN)) + '%';
     }
     for (const i of [0, 1]) {
@@ -345,10 +346,10 @@
 
   function handleEvents() {
     for (const ev of game.events) {
-      if (ev.type === 'battle') toast('The battle begins! Build your army');
+      if (ev.type === 'battle') toast(WM.t('tBattle'));
       if (ev.type === 'alert') {
         const visible = ev.x > view.camX && ev.x < view.camX + view.vw;
-        if (!visible) { toast('Your base is under attack! Press H', true); WM.Sound.play('alarm'); }
+        if (!visible) { toast(WM.t('tAttack'), true); WM.Sound.play('alarm'); }
       }
     }
     game.events.length = 0;
@@ -360,10 +361,10 @@
     const g = game, s = g.sides[0], won = g.over.winner === 0;
     running = false;
     WM.Sound.play(won ? 'victory' : 'defeat');
-    $('endTitle').textContent = won ? 'Victory' : 'Defeat';
+    $('endTitle').textContent = won ? WM.t('victory') : WM.t('defeat');
     const m = Math.floor(g.time / 60), sec = String(Math.floor(g.time % 60)).padStart(2, '0');
-    $('endSub').textContent = won ? `The ${WM.SIDE_COLORS[1].name} host is broken after ${m}:${sec}.` : `Your last stronghold fell after ${m}:${sec}.`;
-    const st = [[s.stats.kills, 'Enemies slain'], [s.stats.lost, 'Soldiers lost'], [s.stats.built, 'Buildings raised'], [s.stats.earned, 'Gold earned'], [g.wave, 'Waves']];
+    $('endSub').textContent = WM.t(won ? 'won' : 'lost', { t: m + ':' + sec });
+    const st = [[s.stats.kills, WM.t('sKills')], [s.stats.lost, WM.t('sLost')], [s.stats.built, WM.t('sBuilt')], [s.stats.earned, WM.t('sGold')], [g.wave, WM.t('sWaves')]];
     $('endStats').innerHTML = st.map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('');
     setTimeout(() => $('endScreen').classList.remove('hidden'), 1200);
   }
@@ -402,7 +403,16 @@
   preview.placeKeep(0, 0, 5); preview.placeKeep(1, WM.COLS - 2, 5);
   WM.preview = preview;
 
-  buildCards();
+  // language switching
+  WM.onLang = function () {
+    buildCards();
+    syncMute();
+    $('pauseBtn').textContent = paused ? WM.t('resume') : WM.t('pause');
+    if (game) { refreshPanel(true); researchKey = ''; refreshResearch(); hud(); }
+  };
+  for (const id of ['langBtn', 'langBtn2']) $(id).addEventListener('click', () => { WM.Sound.play('click'); WM.setLang(WM.lang() === 'he' ? 'en' : 'he'); });
+
+  WM.applyLang();
   resize();
   requestAnimationFrame(frame);
 })();

@@ -8,6 +8,10 @@ Open `index.html` in a browser. No build step, no dependencies.
 
 Each side has its keep at the far end of the map, with the build courtyard in front of it and the open battlefield between the courtyards.
 
+## Languages
+
+The game is available in English and Hebrew (right-to-left). Switch with the language button in the top bar or on the start screen; the choice is remembered. Text lives in `src/i18n.js`.
+
 ## Setup
 
 Before the battle each side places its keep (2×2 tiles) anywhere in its 7×12 territory: at the back behind its buildings, in the middle to build around it, or at the front as a shield. The computer picks its spot hidden in the fog. When both keeps stand, a three-second countdown starts the battle.
@@ -43,6 +47,7 @@ Each building upgrades twice (stronger unit tier). The Blacksmith sells global W
 ## Code
 
 - `src/config.js` — balance numbers and layout
+- `src/i18n.js` — English and Hebrew text
 - `src/game.js` — simulation (units, combat, waves, economy, fog of war)
 - `src/ai.js` — computer opponent (uses the same commands as the player)
 - `src/audio.js` — sound effects synthesised with Web Audio

@@ -14,11 +14,11 @@ LAYOUT: HUD strip, battlefield, order dock; dock wraps on narrow screens.
 }
 * { box-sizing: border-box; min-width: 0; }
 html, body { margin: 0; height: 100%; }
-body { background: #17100b; color: var(--ink); font: 16px/1.4 "Alegreya Sans", system-ui, sans-serif; overflow: hidden; user-select: none; -webkit-user-select: none; }
+body { background: #17100b; color: var(--ink); font: 16px/1.4 "Alegreya Sans", "Assistant", system-ui, sans-serif; overflow: hidden; user-select: none; -webkit-user-select: none; }
 #app { height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
 
 .hud { display: flex; align-items: center; gap: 18px; padding: 8px 16px; background: linear-gradient(var(--wood3), var(--wood)); border-bottom: 3px solid #1a110b; box-shadow: inset 0 -1px 0 rgba(255,220,160,0.12); flex-wrap: wrap; }
-.brand { font: 900 24px/1 Cinzel, serif; color: var(--gold); letter-spacing: 0.04em; text-shadow: 0 2px 0 #000; }
+.brand { direction: ltr; font: 900 24px/1 Cinzel, "Frank Ruhl Libre", serif; color: var(--gold); letter-spacing: 0.04em; text-shadow: 0 2px 0 #000; }
 .stat { display: flex; align-items: baseline; gap: 6px; font-size: 15px; }
 .stat b { font-size: 22px; font-variant-numeric: tabular-nums; }
 .stat.gold b { color: var(--gold); }
@@ -35,13 +35,13 @@ body { background: #17100b; color: var(--ink); font: 16px/1.4 "Alegreya Sans", s
 .k1 .bar i { background: var(--crimson); }
 .ctrl { display: flex; gap: 6px; margin-left: auto; flex-wrap: wrap; }
 
-.btn { font: 700 15px "Alegreya Sans", sans-serif; color: var(--ink); background: linear-gradient(#5a3e29, #3c2819); border: 1px solid #1a110b; border-radius: 8px; padding: 10px 16px; min-height: 44px; cursor: pointer; box-shadow: inset 0 1px 0 rgba(255,220,160,0.18), 0 2px 0 #120c07; }
+.btn { font: 700 15px "Alegreya Sans", "Assistant", sans-serif; color: var(--ink); background: linear-gradient(#5a3e29, #3c2819); border: 1px solid #1a110b; border-radius: 8px; padding: 10px 16px; min-height: 44px; cursor: pointer; box-shadow: inset 0 1px 0 rgba(255,220,160,0.18), 0 2px 0 #120c07; }
 .btn:hover:not(:disabled) { background: linear-gradient(#6b4a31, #4a321f); }
 .btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .btn.on { background: linear-gradient(var(--gold), var(--gold-d)); color: #2a1d14; }
 .btn.sm { padding: 6px 12px; min-height: 36px; min-width: 64px; }
-.btn.big { font: 700 20px Cinzel, serif; padding: 14px 30px; background: linear-gradient(var(--gold), var(--gold-d)); color: #2a1d14; }
+.btn.big { font: 700 20px Cinzel, "Frank Ruhl Libre", serif; padding: 14px 30px; background: linear-gradient(var(--gold), var(--gold-d)); color: #2a1d14; }
 
 .stage { position: relative; background: #1d140d; overflow: hidden; }
 #cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
@@ -50,9 +50,9 @@ body { background: #17100b; color: var(--ink); font: 16px/1.4 "Alegreya Sans", s
 
 .overlay { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(15,10,6,0.62); backdrop-filter: blur(2px); padding: 16px; z-index: 5; }
 .overlay.hidden { display: none; }
-.card-pop { width: min(560px, 100%); max-height: 100%; overflow: auto; background: linear-gradient(#f3e6c8, #e2cfa4); color: #2a1d14; border: 4px solid var(--wood3); border-radius: 14px; padding: 26px 30px; box-shadow: 0 20px 60px rgba(0,0,0,0.6), inset 0 0 0 2px rgba(255,255,255,0.4); text-align: center; }
+.card-pop { position: relative; width: min(560px, 100%); max-height: 100%; overflow: auto; background: linear-gradient(#f3e6c8, #e2cfa4); color: #2a1d14; border: 4px solid var(--wood3); border-radius: 14px; padding: 26px 30px; box-shadow: 0 20px 60px rgba(0,0,0,0.6), inset 0 0 0 2px rgba(255,255,255,0.4); text-align: center; }
 .card-pop.small { width: min(320px, 100%); }
-.card-pop h1 { font: 900 clamp(34px, 6vw, 52px)/1.05 Cinzel, serif; margin: 0 0 6px; color: #5a1f14; text-wrap: balance; }
+.card-pop h1 { font: 900 clamp(34px, 6vw, 52px)/1.05 Cinzel, "Frank Ruhl Libre", serif; margin: 0 0 6px; color: #5a1f14; text-wrap: balance; }
 .tag { margin: 0 0 16px; font-size: 17px; color: #5b4630; }
 .how { text-align: left; margin: 0 0 18px; padding-left: 22px; font-size: 16px; }
 .how li { margin: 6px 0; }
@@ -80,7 +80,7 @@ body { background: #17100b; color: var(--ink); font: 16px/1.4 "Alegreya Sans", s
 .bcard .cs { font-size: 14px; color: var(--gold); font-weight: 800; font-variant-numeric: tabular-nums; }
 .bcard .hk { position: absolute; top: 3px; left: 5px; font-size: 11px; color: var(--muted); }
 .panel, .research { background: rgba(0,0,0,0.28); border: 1px solid #1a110b; border-radius: 8px; padding: 8px 10px; font-size: 14px; }
-.panel h3, .research h3 { margin: 0 0 4px; font: 700 16px Cinzel, serif; color: var(--gold); }
+.panel h3, .research h3 { margin: 0 0 4px; font: 700 16px Cinzel, "Frank Ruhl Libre", serif; color: var(--gold); }
 .panel p { margin: 2px 0; color: var(--muted); }
 .panel .row, .research .row { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
 .panel .btn, .research .btn { padding: 6px 10px; min-height: 38px; font-size: 14px; flex: 1; }
@@ -102,3 +102,13 @@ body { background: #17100b; color: var(--ink); font: 16px/1.4 "Alegreya Sans", s
   .dock { padding: 6px; gap: 6px; }
 }
 @media (prefers-reduced-motion: reduce) { .bar i, .toast { transition: none; } }
+
+/* language */
+.btn.lang { font-family: "Assistant", "Alegreya Sans", sans-serif; }
+.corner { position: absolute; top: 12px; inset-inline-end: 12px; background: linear-gradient(#e9d8b2, #d3bd8e); color: #2a1d14; border-color: #a58a5c; box-shadow: 0 2px 0 #8b7349; }
+[dir=rtl] .how { text-align: right; padding-left: 0; padding-right: 22px; }
+[dir=rtl] .ctrl { margin-left: 0; margin-right: auto; }
+[dir=rtl] .card-pop h1 { font-family: Cinzel, serif; }
+[dir=rtl] #endTitle, [dir=rtl] .card-pop.small h1 { font-family: "Frank Ruhl Libre", serif; }
+[dir=rtl] .bcard .hk { left: auto; right: 5px; }
+.stat b, .kv, .bcard .cs, #waveTime { unicode-bidi: plaintext; }

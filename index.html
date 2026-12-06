@@ -6,7 +6,7 @@
 <title>Warmarch</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Alegreya+Sans:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Alegreya+Sans:wght@400;500;700;800&family=Frank+Ruhl+Libre:wght@700;900&family=Assistant:wght@400;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -14,21 +14,22 @@
   <header class="hud">
     <div class="brand">Warmarch</div>
     <div class="stat gold" title="Gold"><span class="coin"></span><b id="gold">0</b></div>
-    <div class="stat" title="Gold you get every wave"><span class="lbl">Income</span><b id="income">0</b></div>
+    <div class="stat" title="Gold you get every wave"><span class="lbl" data-t="income">Income</span><b id="income">0</b></div>
     <div class="wave">
-      <div class="wave-top"><span id="waveLbl">First wave</span><b id="waveTime">0s</b></div>
+      <div class="wave-top"><span id="waveLbl" data-t="firstWave">First wave</span><b id="waveTime">0s</b></div>
       <div class="bar"><i id="waveBar"></i></div>
     </div>
     <div class="keeps">
-      <div class="keep k0"><span>You</span><div class="bar"><i id="hp0"></i></div></div>
-      <div class="keep k1"><span>Enemy</span><div class="bar"><i id="hp1"></i></div></div>
+      <div class="keep k0"><span data-t="you">You</span><div class="bar"><i id="hp0"></i></div></div>
+      <div class="keep k1"><span data-t="enemy">Enemy</span><div class="bar"><i id="hp1"></i></div></div>
     </div>
     <div class="ctrl">
-      <button id="baseBtn" class="btn sm" title="Jump to your base (H)">Base</button>
-      <button id="frontBtn" class="btn sm" title="Jump to your front line (F)">Front</button>
+      <button id="baseBtn" class="btn sm" title="H" data-t="base">Base</button>
+      <button id="frontBtn" class="btn sm" title="F" data-t="front">Front</button>
       <button id="muteBtn" class="btn sm" title="Sound on or off">Sound on</button>
-      <button id="pauseBtn" class="btn sm" title="Pause (Space)">Pause</button>
-      <button id="speedBtn" class="btn sm" title="Game speed">1×</button>
+      <button id="pauseBtn" class="btn sm" title="Space">Pause</button>
+      <button id="speedBtn" class="btn sm">1×</button>
+      <button id="langBtn" class="btn sm lang" data-t="lang" data-t-title="langTitle">עברית</button>
     </div>
   </header>
 
@@ -38,23 +39,24 @@
 
     <div class="overlay" id="startScreen">
       <div class="card-pop">
+        <button id="langBtn2" class="btn sm lang corner" data-t="lang" data-t-title="langTitle">עברית</button>
         <h1>Warmarch</h1>
-        <p class="tag">Build. Spawn. March. Burn their base to the ground.</p>
+        <p class="tag" data-t="tag"></p>
         <ol class="how">
-          <li>First, place your keep anywhere in your blue territory. The enemy does the same, hidden in the fog.</li>
-          <li>Pick a building below and click a tile around your keep. Your builder walks over and raises it.</li>
-          <li>Every 20 seconds each building sends its soldiers marching down a long road. They fight on their own.</li>
-          <li>The enemy hides in the fog. Drag the map, use A / D, or click the minimap to follow your army.</li>
-          <li>Every kill pays gold. Spend it on new buildings, upgrades and stronger troops.</li>
-          <li>Destroy every enemy building, including the keep, to win.</li>
+          <li data-t="how1"></li>
+          <li data-t="how2"></li>
+          <li data-t="how3"></li>
+          <li data-t="how4"></li>
+          <li data-t="how5"></li>
+          <li data-t="how6"></li>
         </ol>
         <div class="diff" id="diff">
-          <button class="btn" data-d="easy">Easy</button>
-          <button class="btn on" data-d="normal">Normal</button>
-          <button class="btn" data-d="hard">Hard</button>
+          <button class="btn" data-d="easy" data-t="easy">Easy</button>
+          <button class="btn on" data-d="normal" data-t="normal">Normal</button>
+          <button class="btn" data-d="hard" data-t="hard">Hard</button>
         </div>
-        <button class="btn big" id="startBtn">March to war</button>
-        <p class="keys">Keys: A / D move the camera · 1–9, 0, − choose a building · U upgrade · X sell · H base · F front · Space pause</p>
+        <button class="btn big" id="startBtn" data-t="start">March to war</button>
+        <p class="keys" data-t="keys"></p>
       </div>
     </div>
 
@@ -63,11 +65,11 @@
         <h1 id="endTitle">Victory</h1>
         <p class="tag" id="endSub"></p>
         <div class="stats" id="endStats"></div>
-        <button class="btn big" id="againBtn">Play again</button>
+        <button class="btn big" id="againBtn" data-t="again">Play again</button>
       </div>
     </div>
 
-    <div class="overlay hidden" id="pauseScreen"><div class="card-pop small"><h1>Paused</h1><button class="btn big" id="resumeBtn">Resume</button></div></div>
+    <div class="overlay hidden" id="pauseScreen"><div class="card-pop small"><h1 data-t="paused">Paused</h1><button class="btn big" id="resumeBtn" data-t="resume">Resume</button></div></div>
     <div class="toast" id="toast"></div>
   </main>
 
@@ -78,6 +80,7 @@
   </footer>
 </div>
 <script src="src/config.js"></script>
+<script src="src/i18n.js"></script>
 <script src="src/game.js"></script>
 <script src="src/ai.js"></script>
 <script src="src/audio.js"></script>

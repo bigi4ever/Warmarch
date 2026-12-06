@@ -248,7 +248,7 @@
         s.gold += inc;
         s.stats.earned += inc;
         const k0 = this.keep(0);
-        if (s.id === 0 && k0) this.floaters.push({ x: k0.x + 10, y: k0.y - 100, text: '+' + inc + ' income', t: 0, color: '#ffd76a' });
+        if (s.id === 0 && k0) this.floaters.push({ x: k0.x + 10, y: k0.y - 100, text: WM.t ? WM.t('incomeFloat', { n: inc }) : '+' + inc, t: 0, color: '#ffd76a' });
       }
       for (const b of this.buildings) {
         if (b.state !== 'active') continue;
