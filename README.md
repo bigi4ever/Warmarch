@@ -19,6 +19,7 @@ Before the battle each side places its keep (2×2 tiles) anywhere in its 7×12 t
 ## Controls
 
 - **A / D** or arrow keys, **drag** the map (mouse or finger), mouse wheel, or click the **minimap**: move the camera along the road
+- **Pinch** (phone) or **Ctrl + wheel** (computer): zoom in, up to a moderate close-up
 - **1–9, 0, −** or click a card: choose a building, then click a tile in your blue courtyard
 - **Click a building**: see its stats, upgrade (**U**) or sell (**X**)
 - **H** / Base button: jump to your base · **F** / Front button: jump to your front line

@@ -19,15 +19,34 @@
     // short screens (phones held sideways) zoom in and let the map scroll up and down too
     const visH = r.height < 420 ? 600 : WM.H;
     const firstFit = view.vh === 900 && visH < WM.H;
-    view.scale = Math.min(cv.height / visH, cv.width / 640);
-    view.vh = cv.height / view.scale;
-    view.oy = view.vh >= WM.H ? (cv.height - WM.H * view.scale) / 2 : 0;
-    view.vw = cv.width / view.scale;
+    view.base = Math.min(cv.height / visH, cv.width / 640);
+    applyScale();
     if (firstFit) view.camY = (WM.H - view.vh) / 2;
-    view.ox = view.vw > WM.W ? (cv.width - WM.W * view.scale) / 2 : 0;
     const mr = mm.getBoundingClientRect();
     mm.width = Math.round(mr.width * dpr); mm.height = Math.round(mr.height * dpr);
     clampCam();
+  }
+  // pinch (or ctrl + wheel) zoom: from the normal view up to a moderate close-up
+  const MAX_ZOOM = 1.7;
+  view.zoom = 1;
+  function applyScale() {
+    view.scale = view.base * view.zoom;
+    view.vh = cv.height / view.scale;
+    view.oy = view.vh >= WM.H ? (cv.height - WM.H * view.scale) / 2 : 0;
+    view.vw = cv.width / view.scale;
+    view.ox = view.vw > WM.W ? (cv.width - WM.W * view.scale) / 2 : 0;
+  }
+  // set the zoom keeping world point (wx, wy) under canvas pixel (px, py)
+  function zoomTo(z, wx, wy, px, py) {
+    view.zoom = Math.max(1, Math.min(MAX_ZOOM, z));
+    applyScale();
+    view.camX = wx - (px - view.ox) / view.scale;
+    view.camY = wy - (py - view.oy) / view.scale;
+    clampCam();
+  }
+  function canvasPx(e) {
+    const r = cv.getBoundingClientRect();
+    return { x: (e.clientX - r.left) * view.dpr, y: (e.clientY - r.top) * view.dpr };
   }
   function clampCam() {
     view.camX = Math.max(0, Math.min(WM.W - Math.min(view.vw, WM.W), view.camX));
@@ -208,14 +227,37 @@
   }
 
   const drag = { id: null, sx: 0, sy: 0, cam: 0, camY: 0, moved: false };
+  const touches = new Map();
+  let pinch = null;
+  function pinchInfo() {
+    const [a, b] = [...touches.values()];
+    const mid = { clientX: (a.x + b.x) / 2, clientY: (a.y + b.y) / 2 };
+    return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, mid };
+  }
   cv.addEventListener('pointerdown', (e) => {
     if (!game || paused) return;
     if (e.button === 2) return;
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (touches.size === 2) {
+      // second finger: switch from dragging to pinch zoom
+      const { d, mid } = pinchInfo();
+      pinch = { d0: d, z0: view.zoom, w: toWorld(mid) };
+      drag.id = null; drag.moved = true;
+      cv.setPointerCapture(e.pointerId);
+      return;
+    }
+    if (touches.size > 2) return;
     drag.id = e.pointerId; drag.sx = e.clientX; drag.sy = e.clientY; drag.cam = view.camX; drag.camY = view.camY; drag.moved = false;
     cv.setPointerCapture(e.pointerId);
   });
   cv.addEventListener('pointermove', (e) => {
     if (!game) return;
+    if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch && touches.size >= 2) {
+      const { d, mid } = pinchInfo(), m = canvasPx(mid);
+      zoomTo(pinch.z0 * d / pinch.d0, pinch.w.x, pinch.w.y, m.x, m.y);
+      return;
+    }
     ui.hover = toWorld(e);
     if (drag.id === e.pointerId) {
       const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
@@ -227,17 +269,27 @@
       }
     }
   });
+  function endTouch(e) {
+    touches.delete(e.pointerId);
+    if (touches.size < 2) pinch = null;
+  }
   cv.addEventListener('pointerup', (e) => {
+    endTouch(e);
     if (drag.id !== e.pointerId) return;
     drag.id = null; cv.classList.remove('grabbing');
     if (!drag.moved && game && !game.over && !paused) tapAt(toWorld(e), e.shiftKey);
   });
-  cv.addEventListener('pointercancel', () => { drag.id = null; cv.classList.remove('grabbing'); });
+  cv.addEventListener('pointercancel', (e) => { endTouch(e); drag.id = null; cv.classList.remove('grabbing'); });
   cv.addEventListener('pointerleave', () => { if (drag.id == null) ui.hover = null; });
   cv.addEventListener('contextmenu', (e) => { e.preventDefault(); ui.placing = null; if (game) refreshPanel(true); });
   cv.addEventListener('wheel', (e) => {
     if (!game) return;
     e.preventDefault();
+    if (e.ctrlKey) { // trackpad pinch / ctrl + wheel zooms
+      const w = toWorld(e), m = canvasPx(e);
+      zoomTo(view.zoom * Math.exp(-e.deltaY * 0.01), w.x, w.y, m.x, m.y);
+      return;
+    }
     view.camX += (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) * 1.5;
     clampCam();
   }, { passive: false });
