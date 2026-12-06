@@ -3,7 +3,7 @@
   const $ = (id) => document.getElementById(id);
   const cv = $('cv'), ctx = cv.getContext('2d');
   const mm = $('minimap'), mctx = mm.getContext('2d');
-  const view = { scale: 1, ox: 0, oy: 0, camX: 0, vw: 1600, dpr: 1 };
+  const view = { scale: 1, ox: 0, oy: 0, camX: 0, camY: 0, vw: 1600, vh: 900, dpr: 1 };
   const ui = { placing: null, hover: null, selected: null };
   let game = null, ai = null, difficulty = 'normal';
   let paused = false, speed = 1, running = false;
@@ -16,22 +16,30 @@
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
     view.dpr = dpr;
-    view.scale = Math.min(cv.height / WM.H, cv.width / 640);
-    view.oy = Math.max(0, (cv.height - WM.H * view.scale) / 2);
+    // short screens (phones held sideways) zoom in and let the map scroll up and down too
+    const visH = r.height < 420 ? 600 : WM.H;
+    const firstFit = view.vh === 900 && visH < WM.H;
+    view.scale = Math.min(cv.height / visH, cv.width / 640);
+    view.vh = cv.height / view.scale;
+    view.oy = view.vh >= WM.H ? (cv.height - WM.H * view.scale) / 2 : 0;
     view.vw = cv.width / view.scale;
+    if (firstFit) view.camY = (WM.H - view.vh) / 2;
     view.ox = view.vw > WM.W ? (cv.width - WM.W * view.scale) / 2 : 0;
     const mr = mm.getBoundingClientRect();
     mm.width = Math.round(mr.width * dpr); mm.height = Math.round(mr.height * dpr);
     clampCam();
   }
-  function clampCam() { view.camX = Math.max(0, Math.min(WM.W - Math.min(view.vw, WM.W), view.camX)); }
+  function clampCam() {
+    view.camX = Math.max(0, Math.min(WM.W - Math.min(view.vw, WM.W), view.camX));
+    view.camY = Math.max(0, Math.min(Math.max(0, WM.H - view.vh), view.camY));
+  }
   function centerOn(x) { view.camX = x - view.vw / 2; clampCam(); }
   new ResizeObserver(resize).observe($('stage'));
 
   function toWorld(e) {
     const r = cv.getBoundingClientRect();
     const px = (e.clientX - r.left) * view.dpr, py = (e.clientY - r.top) * view.dpr;
-    return { x: (px - view.ox) / view.scale + view.camX, y: (py - view.oy) / view.scale };
+    return { x: (px - view.ox) / view.scale + view.camX, y: (py - view.oy) / view.scale + view.camY };
   }
 
   // sound with distance falloff from the camera
@@ -87,6 +95,7 @@
         : `<h3>${WM.t('placeKeep')}</h3><p>${WM.t('placeKeepHelp')}</p>`;
     } else if (sel && sel.type === 'keep') {
       html = `<h3>${sel.side === 0 ? WM.t('yourKeep') : WM.t('enemyKeep')}</h3><div class="kv"><span>${WM.t('health')}</span>${Math.ceil(sel.hp)} / ${sel.maxHp}</div><p>${WM.t('keepHelp')}</p>`;
+      if (sel.side === 0) html += `<div class="keep-smith"><h3>${WM.t('blacksmith')}</h3><div class="row">${researchButtons()}</div></div>`;
     } else if (sel) {
       const def = WM.BUILDINGS[sel.type];
       const mine = sel.side === 0;
@@ -116,21 +125,27 @@
       html = `<h3>${WM.t('orders')}</h3><p>${WM.t('ordersHelp')}</p>`;
     }
     if (force || html !== panelKey) { $('panel').innerHTML = html; panelKey = html; }
+    $('panel').classList.toggle('idle', !sel && !ui.placing && g.phase !== 'setup');
   }
 
   let researchKey = '';
-  function refreshResearch() {
+  function researchButtons() {
     const s = game.sides[0];
-    const rows = Object.entries(WM.UPGRADES).map(([k, u]) => {
+    return Object.entries(WM.UPGRADES).map(([k]) => {
       const c = game.upgradeCostGlobal(0, k);
       return `<button class="btn" data-r="${k}" title="${WM.upDesc(k)}" ${c == null || s.gold < c ? 'disabled' : ''}>${WM.upName(k)} ${s.upgrades[k]}/3${c != null ? ' · ' + c : ''}</button>`;
     }).join('');
+  }
+  function refreshResearch() {
+    const rows = researchButtons();
     const html = `<h3>${WM.t('blacksmith')}</h3><div class="row">${rows}</div>`;
     if (html !== researchKey) { $('research').innerHTML = html; researchKey = html; }
   }
 
   // pointerdown (not click): the panel re-renders as health changes, which would swallow a click
   $('panel').addEventListener('pointerdown', (e) => {
+    const r = e.target.closest('[data-r]');
+    if (r && !r.disabled && game.research(0, r.dataset.r)) { WM.Sound.play('build'); toast(WM.t('tUpgraded', { name: WM.upName(r.dataset.r) })); refreshPanel(true); return; }
     const a = e.target.closest('[data-act]');
     if (!a || a.disabled || !ui.selected) return;
     if (a.dataset.act === 'up') doUpgrade(); else doSell();
@@ -192,20 +207,24 @@
     refreshPanel(true);
   }
 
-  const drag = { id: null, sx: 0, cam: 0, moved: false };
+  const drag = { id: null, sx: 0, sy: 0, cam: 0, camY: 0, moved: false };
   cv.addEventListener('pointerdown', (e) => {
     if (!game || paused) return;
     if (e.button === 2) return;
-    drag.id = e.pointerId; drag.sx = e.clientX; drag.cam = view.camX; drag.moved = false;
+    drag.id = e.pointerId; drag.sx = e.clientX; drag.sy = e.clientY; drag.cam = view.camX; drag.camY = view.camY; drag.moved = false;
     cv.setPointerCapture(e.pointerId);
   });
   cv.addEventListener('pointermove', (e) => {
     if (!game) return;
     ui.hover = toWorld(e);
     if (drag.id === e.pointerId) {
-      const dx = e.clientX - drag.sx;
-      if (Math.abs(dx) > 8) drag.moved = true;
-      if (drag.moved) { view.camX = drag.cam - (dx * view.dpr) / view.scale; clampCam(); cv.classList.add('grabbing'); }
+      const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
+      if (Math.abs(dx) > 8 || Math.abs(dy) > 8) drag.moved = true;
+      if (drag.moved) {
+        view.camX = drag.cam - (dx * view.dpr) / view.scale;
+        view.camY = drag.camY - (dy * view.dpr) / view.scale;
+        clampCam(); cv.classList.add('grabbing');
+      }
     }
   });
   cv.addEventListener('pointerup', (e) => {
@@ -296,8 +315,9 @@
     if (g.phase === 'battle') {
       const k = g.keep(0);
       $('waveLbl').textContent = WM.t('incomeIn');
-      $('waveTime').textContent = k ? WM.t('sec', { n: Math.ceil(k.prod) }) : '';
-      $('waveBar').style.width = k ? (100 * (1 - k.prod / k.every)) + '%' : '0%';
+      const ok = k && k.every;
+      $('waveTime').textContent = ok ? WM.t('sec', { n: Math.ceil(k.prod) }) : '';
+      $('waveBar').style.width = ok ? (100 * (1 - k.prod / k.every)) + '%' : '0%';
     } else {
       $('waveLbl').textContent = g.phase === 'setup' ? WM.t('placingKeeps') : WM.t('battleIn');
       $('waveTime').textContent = g.phase === 'setup' ? (g.keep(0) ? 1 : 0) + (g.keep(1) ? 1 : 0) + '/2' : WM.t('sec', { n: Math.ceil(g.countdown) });
@@ -415,6 +435,7 @@
   };
   for (const id of ['langBtn', 'langBtn2']) $(id).addEventListener('click', () => { WM.Sound.play('click'); WM.setLang(WM.lang() === 'he' ? 'en' : 'he'); });
 
+  $('rotateOk').addEventListener('click', () => $('rotateHint').classList.add('off'));
   WM.applyLang();
   resize();
   requestAnimationFrame(frame);

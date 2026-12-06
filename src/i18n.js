@@ -37,6 +37,7 @@
       won: 'The Crimson host is broken after {t}.', lost: 'Your last stronghold fell after {t}.',
       sKills: 'Enemies slain', sLost: 'Soldiers lost', sBuilt: 'Buildings raised', sGold: 'Gold earned', sWaves: 'Waves',
       timer: 'Timer', everySec: 'every {s}s', incomeIn: 'Keep income in', nextIn: 'Next in', secOf: '{n}s of {s}s', perCycle: '+{n} every {s}s', goldFloat: '+{n}', sTime: 'Battle time',
+      rotate: 'Turn your phone sideways for the best view', rotateOk: 'Continue anyway',
       prepare: 'Prepare for battle', incomeFloat: '+{n} income',
     },
     he: {
@@ -75,6 +76,7 @@
       won: 'צבא הארגמן הובס אחרי {t}.', lost: 'המעוז האחרון שלכם נפל אחרי {t}.',
       sKills: 'אויבים שהובסו', sLost: 'חיילים שאבדו', sBuilt: 'מבנים שנבנו', sGold: 'זהב שהורווח', sWaves: 'גלים',
       timer: 'טיימר', everySec: 'כל {s} שנ׳', incomeIn: 'הכנסת המבצר בעוד', nextIn: 'הבא בעוד', secOf: '{n} מתוך {s} שנ׳', perCycle: '⁦+{n}⁩ כל {s} שנ׳', goldFloat: '+{n}', sTime: 'זמן הקרב',
+      rotate: 'סובבו את הטלפון לרוחב לתצוגה הכי טובה', rotateOk: 'להמשיך בכל זאת',
       prepare: 'היכונו לקרב', incomeFloat: '⁦+{n}⁩ הכנסה',
     },
   };

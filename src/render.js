@@ -200,7 +200,7 @@
     if (!chunks) buildChunks();
     const t = game.time;
     const L = view.camX, R = view.camX + view.vw;
-    ctx.setTransform(view.scale, 0, 0, view.scale, view.ox - view.camX * view.scale, view.oy);
+    ctx.setTransform(view.scale, 0, 0, view.scale, view.ox - view.camX * view.scale, view.oy - (view.camY || 0) * view.scale);
     for (const ch of chunks) if (ch.x + CHUNK >= L && ch.x <= R) ctx.drawImage(ch.c, ch.x, 0, CHUNK, WM.H);
     const inView = (px, m) => px > L - (m || 80) && px < R + (m || 80);
     const fogOn = !ui.noFog;

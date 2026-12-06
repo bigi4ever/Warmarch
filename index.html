@@ -2,8 +2,17 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Warmarch</title>
+<meta name="theme-color" content="#2a1d14">
+<meta name="description" content="Build. Spawn. March. A two-base lane battle game.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Warmarch">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Alegreya+Sans:wght@400;500;700;800&family=Frank+Ruhl+Libre:wght@700;900&family=Assistant:wght@400;600;700;800&display=swap" rel="stylesheet">
@@ -71,6 +80,7 @@
 
     <div class="overlay hidden" id="pauseScreen"><div class="card-pop small"><h1 data-t="paused">Paused</h1><button class="btn big" id="resumeBtn" data-t="resume">Resume</button></div></div>
     <div class="toast" id="toast"></div>
+    <div class="rotate" id="rotateHint"><div><b data-t="rotate">Turn your phone sideways</b><button class="btn sm" id="rotateOk" data-t="rotateOk">Continue</button></div></div>
   </main>
 
   <footer class="dock">
@@ -88,5 +98,11 @@
 <script src="src/sprites-units.js"></script>
 <script src="src/render.js"></script>
 <script src="src/main.js"></script>
+<script>
+  // installable app: register the service worker where the page allows it
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+    window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+  }
+</script>
 </body>
 </html>

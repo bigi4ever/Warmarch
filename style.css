@@ -112,3 +112,58 @@ body { background: #17100b; color: var(--ink); font: 16px/1.4 "Alegreya Sans", "
 [dir=rtl] #endTitle, [dir=rtl] .card-pop.small h1 { font-family: "Frank Ruhl Libre", serif; }
 [dir=rtl] .bcard .hk { left: auto; right: 5px; }
 .stat b, .kv, .bcard .cs, #waveTime { unicode-bidi: plaintext; }
+
+/* phone held upright: suggest landscape */
+.rotate { display: none; }
+@media (orientation: portrait) and (max-width: 700px) {
+  .rotate { display: grid; position: absolute; inset: 0; z-index: 9; place-items: center; background: rgba(15,10,6,0.88); text-align: center; padding: 20px; }
+  .rotate div { display: grid; gap: 14px; justify-items: center; font-size: 20px; }
+  .rotate div::before { content: ""; width: 56px; height: 90px; border: 4px solid var(--gold); border-radius: 10px; animation: wm-rot 2s ease-in-out infinite; }
+  .rotate.off { display: none; }
+}
+@keyframes wm-rot { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
+@media (prefers-reduced-motion: reduce) { .rotate div::before { animation: none; } }
+html, body { overscroll-behavior: none; }
+#app { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+
+/* desktop: the keep panel's blacksmith copy is only needed on phones */
+.keep-smith { display: none; margin-top: 8px; }
+
+/* phones held sideways: slim bars, the map gets the screen */
+@media (max-height: 520px) and (orientation: landscape) {
+  .hud { flex-wrap: nowrap; gap: 8px; padding: 3px 8px; }
+  .brand, .stat .lbl, .keep span { display: none; }
+  .stat b { font-size: 16px; }
+  .coin { width: 13px; height: 13px; }
+  .wave { flex: 1 1 90px; max-width: 150px; }
+  .wave-top { font-size: 11px; }
+  .wave-top span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .keeps { flex: 1 1 80px; max-width: 150px; gap: 6px; }
+  .ctrl { flex-wrap: nowrap; gap: 4px; }
+  .ctrl .btn.sm { min-height: 32px; min-width: 0; padding: 3px 8px; font-size: 12px; }
+  .dock { display: block; padding: 4px 6px; }
+  .cards { display: flex; overflow-x: auto; gap: 4px; scrollbar-width: none; }
+  .cards::-webkit-scrollbar { display: none; }
+  .bcard { flex: 0 0 auto; display: grid; grid-template-columns: 28px auto; grid-template-rows: auto auto; column-gap: 4px; align-items: center; padding: 3px 7px 3px 4px; text-align: start; }
+  .bcard canvas { width: 28px; height: 28px; grid-row: 1 / 3; }
+  .bcard .nm { font-size: 11px; white-space: nowrap; line-height: 1.1; }
+  .bcard .cs { font-size: 12px; line-height: 1.1; }
+  .panel:empty { display: none; }
+  .card-pop { max-height: calc(100dvh - 70px); overflow-y: auto; }
+  .bcard .hk { display: none; }
+  .research { display: none; }
+  .panel { position: fixed; top: 46px; inset-inline-end: 8px; width: 250px; max-height: calc(100dvh - 140px); overflow: auto; z-index: 6; background: rgba(24,16,10,0.93); box-shadow: 0 6px 20px rgba(0,0,0,0.5); font-size: 13px; }
+  .panel.idle { display: none; }
+  .panel .btn { min-height: 36px; font-size: 13px; }
+  .keep-smith { display: block; }
+  .toast { left: 10px; transform: none; top: 8px; font-size: 13px; padding: 6px 12px; white-space: normal; max-width: calc(100% - 290px); }
+  [dir=rtl] .toast { left: auto; right: 10px; }
+  #minimap { height: 30px; bottom: 4px; width: min(420px, calc(100% - 24px)); }
+  .card-pop { padding: 14px 18px; }
+  .card-pop h1 { font-size: 30px; }
+  .how { font-size: 13.5px; margin-bottom: 10px; }
+  .how li { margin: 3px 0; }
+  .tag { margin-bottom: 8px; font-size: 14px; }
+  .btn.big { padding: 10px 24px; font-size: 18px; }
+  .keys { display: none; }
+}
