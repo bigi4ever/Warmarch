@@ -338,6 +338,20 @@
   function syncMute() { $('muteBtn').textContent = WM.Sound.muted ? WM.t('soundOff') : WM.t('soundOn'); $('muteBtn').classList.toggle('on', !WM.Sound.muted); }
   $('muteBtn').addEventListener('click', () => { WM.Sound.init(); WM.Sound.setMuted(!WM.Sound.muted); syncMute(); });
   syncMute();
+  // music: each tap moves to the next track (1-4, then off)
+  function syncMusic() {
+    const i = WM.Music.track, name = WM.t(WM.Music.key(i));
+    $('musicBtn').textContent = i ? '♪ ' + i : '♪ ✕';
+    $('musicBtn').title = WM.t('music') + ': ' + name;
+    $('musicBtn').classList.toggle('on', i > 0);
+    $('musicBtn2').textContent = '♪ ' + name;
+    $('musicBtn2').title = WM.t('music');
+  }
+  for (const id of ['musicBtn', 'musicBtn2']) $(id).addEventListener('click', () => {
+    const i = WM.Music.next(); syncMusic();
+    if (id === 'musicBtn') toast(WM.t('tMusic', { name: WM.t(WM.Music.key(i)) }));
+  });
+  syncMusic();
   $('diff').addEventListener('click', (e) => {
     const b = e.target.closest('[data-d]'); if (!b) return;
     difficulty = b.dataset.d;
@@ -502,7 +516,7 @@
   // language switching
   WM.onLang = function () {
     buildCards(); syncFaction();
-    syncMute();
+    syncMute(); syncMusic();
     $('pauseBtn').textContent = paused ? WM.t('resume') : WM.t('pause');
     if (game) { refreshPanel(true); researchKey = ''; refreshResearch(); hud(); }
   };

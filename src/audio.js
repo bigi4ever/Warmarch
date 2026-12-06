@@ -112,5 +112,9 @@
   };
 
   S.state = () => (ac ? ac.state : 'none');
+  // used by music.js, which shares the same audio context and master volume
+  S.ctx = () => ac;
+  S.out = () => master;
+  S.noiseBuf = () => noiseBuf;
   WM.Sound = S;
 })();

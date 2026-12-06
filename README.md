@@ -39,6 +39,10 @@ Pick your people on the start screen. The enemy's people is random. Every people
 
 The table below shows the Kingdom names. Orcs and Undead have their own name for each slot (for example, the Barracks is a War Camp or a Crypt).
 
+## Music
+
+Four original background tracks, synthesised live in the browser (no audio files): War March, Battle Fury, Tavern Jig and Dark Mist. Tap the ♪ button on the start screen or in the top bar to move to the next track or turn the music off. Your choice is remembered, and the Sound button mutes music too.
+
 ## Buildings
 
 | Building | Cost | Produces (timer) |
