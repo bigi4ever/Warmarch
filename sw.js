@@ -1,6 +1,6 @@
 // Warmarch service worker: makes the game installable and playable offline.
 // Game files: served from cache at once, refreshed in the background (bump VERSION to force).
-const VERSION = 'warmarch-v2';
+const VERSION = 'warmarch-v3';
 const FILES = [
   './', 'index.html', 'style.css', 'manifest.webmanifest',
   'src/config.js', 'src/i18n.js', 'src/game.js', 'src/ai.js', 'src/audio.js',

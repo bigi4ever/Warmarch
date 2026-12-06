@@ -110,7 +110,9 @@ body { background: #17100b; color: var(--ink); font: 16px/1.4 "Alegreya Sans", "
 [dir=rtl] .ctrl { margin-left: 0; margin-right: auto; }
 [dir=rtl] .card-pop h1 { font-family: Cinzel, serif; }
 [dir=rtl] #endTitle, [dir=rtl] .card-pop.small h1 { font-family: "Frank Ruhl Libre", serif; }
-[dir=rtl] .bcard .hk { left: auto; right: 5px; }
+/* buildings keep the same left-to-right order as the map in every language */
+[dir=rtl] .dock, [dir=rtl] .cards { direction: ltr; }
+[dir=rtl] .bcard, [dir=rtl] .panel, [dir=rtl] .research { direction: rtl; }
 .stat b, .kv, .bcard .cs, #waveTime { unicode-bidi: plaintext; }
 
 /* phone held upright: suggest landscape */
@@ -152,12 +154,11 @@ html, body { overscroll-behavior: none; }
   .card-pop { max-height: calc(100dvh - 70px); overflow-y: auto; }
   .bcard .hk { display: none; }
   .research { display: none; }
-  .panel { position: fixed; top: 46px; inset-inline-end: 8px; width: 250px; max-height: calc(100dvh - 140px); overflow: auto; z-index: 6; background: rgba(24,16,10,0.93); box-shadow: 0 6px 20px rgba(0,0,0,0.5); font-size: 13px; }
+  .panel { position: fixed; top: 46px; right: 8px; width: 250px; max-height: calc(100dvh - 140px); overflow: auto; z-index: 6; background: rgba(24,16,10,0.93); box-shadow: 0 6px 20px rgba(0,0,0,0.5); font-size: 13px; }
   .panel.idle { display: none; }
   .panel .btn { min-height: 36px; font-size: 13px; }
   .keep-smith { display: block; }
   .toast { left: 10px; transform: none; top: 8px; font-size: 13px; padding: 6px 12px; white-space: normal; max-width: calc(100% - 290px); }
-  [dir=rtl] .toast { left: auto; right: 10px; }
   #minimap { height: 30px; bottom: 4px; width: min(420px, calc(100% - 24px)); }
   .card-pop { padding: 14px 18px; }
   .card-pop h1 { font-size: 30px; }
