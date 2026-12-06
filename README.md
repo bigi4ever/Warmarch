@@ -27,6 +27,18 @@ Before the battle each side places its keep (2×2 tiles) anywhere in its 7×12 t
 
 The map is three screens long. The enemy base starts hidden in fog; your soldiers, buildings and builder reveal what is around them, and explored ground stays dimly visible.
 
+## Peoples
+
+Pick your people on the start screen. The enemy's people is random. Every people uses the same building slots and costs, but trains different soldiers, and each one counters another:
+
+**Kingdom beats Undead, Undead beats Orcs, Orcs beat Kingdom.**
+
+- **Kingdom**: armoured soldiers, knights and healing clerics. Holy damage (knights, mages, clerics) hits the undead hard, and clerics cure plague.
+- **Orcs**: no armour, but their axes pierce armour. Blood Pit warriors cleave several foes at once, War Drums make nearby orcs hit 25% harder and heal, grunts and wolf riders smash buildings. Wolf riders, axe throwers, shamans with fireballs, vultures and boulder throwers.
+- **Undead**: cheap skeletons that come in numbers, and plague that drains a share of max HP (so it hurts big orcs most). Ghouls and wraiths steal life, necromancers raise fallen soldiers as skeletons. Undead are immune to plague.
+
+The table below shows the Kingdom names. Orcs and Undead have their own name for each slot (for example, the Barracks is a War Camp or a Crypt).
+
 ## Buildings
 
 | Building | Cost | Produces (timer) |

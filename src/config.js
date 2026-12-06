@@ -34,26 +34,104 @@ WM.SIDE_COLORS = [
 WM.TIER_MULT = [1, 1.6, 2.4];
 
 WM.UNITS = {
-  footman:   { names: ['Footman', 'Swordsman', 'Champion'],      hp: 130, armor: 2, dmg: 11, range: 22,  cd: 1.0, speed: 84,  radius: 12, bounty: 6,  sfx: 'sword' },
-  archer:    { names: ['Archer', 'Longbowman', 'Ranger'],        hp: 70,  armor: 0, dmg: 9,  range: 150, cd: 1.1, speed: 80,  radius: 11, bounty: 6,  proj: 'arrow', sfx: 'bow' },
-  spearman:  { names: ['Spearman', 'Pikeman', 'Halberdier'],     hp: 120, armor: 2, dmg: 10, range: 34,  cd: 1.0, speed: 82,  radius: 12, bounty: 7,  vsMounted: 2.5, sfx: 'stab' },
+  footman:   { names: ['Footman', 'Swordsman', 'Champion'],      hp: 130, armor: 2, dmg: 11, range: 22,  cd: 1.0, speed: 84,  radius: 12, bounty: 6,  sfx: 'sword', vsUndead: 1.15},
+  archer:    { names: ['Archer', 'Longbowman', 'Ranger'],        hp: 70,  armor: 0, dmg: 9,  range: 150, cd: 1.1, speed: 80,  radius: 11, bounty: 6,  proj: 'arrow', sfx: 'bow', vsUndead: 1.15},
+  spearman:  { names: ['Spearman', 'Pikeman', 'Halberdier'],     hp: 120, armor: 2, dmg: 10, range: 34,  cd: 1.0, speed: 82,  radius: 12, bounty: 7,  vsMounted: 2.5, sfx: 'stab', vsUndead: 1.15},
   berserker: { names: ['Berserker', 'Raider', 'Warchief'],       hp: 200, armor: 0, dmg: 24, range: 22,  cd: 0.9, speed: 96,  radius: 13, bounty: 10, sfx: 'axe' },
-  knight:    { names: ['Knight', 'Paladin', 'Warlord'],          hp: 320, armor: 4, dmg: 20, range: 26,  cd: 1.2, speed: 118, radius: 16, bounty: 14, mounted: true, sfx: 'sword' },
-  mage:      { names: ['Mage', 'Sorcerer', 'Archmage'],          hp: 80,  armor: 0, dmg: 18, range: 170, cd: 1.8, speed: 74,  radius: 12, bounty: 14, proj: 'fire', splash: 45, sfx: 'fire' },
-  cleric:    { names: ['Cleric', 'Priest', 'High Priest'],       hp: 95,  armor: 1, dmg: 5,  range: 120, cd: 1.2, speed: 76,  radius: 12, bounty: 12, proj: 'holy', heal: 16, healRange: 150 },
+  knight:    { names: ['Knight', 'Paladin', 'Warlord'],          hp: 320, armor: 4, dmg: 20, range: 26,  cd: 1.2, speed: 118, radius: 16, bounty: 14, mounted: true, vsUndead: 2.2, sfx: 'sword' },
+  mage:      { names: ['Mage', 'Sorcerer', 'Archmage'],          hp: 80,  armor: 0, dmg: 18, range: 170, cd: 1.8, speed: 74,  radius: 12, bounty: 14, proj: 'fire', splash: 45, vsUndead: 2.2, sfx: 'fire' },
+  cleric:    { names: ['Cleric', 'Priest', 'High Priest'],       hp: 95,  armor: 1, dmg: 5,  range: 120, cd: 1.2, speed: 76,  radius: 12, bounty: 12, proj: 'holy', heal: 16, healRange: 150, vsUndead: 3},
   gryphon:   { names: ['Gryphon Rider', 'Sky Knight', 'Storm Lord'], hp: 260, armor: 2, dmg: 22, range: 40, cd: 1.1, speed: 140, radius: 16, bounty: 22, mounted: true, flying: true, sfx: 'screech' },
   catapult:  { names: ['Catapult', 'Trebuchet', 'Bombard'],      hp: 170, armor: 2, dmg: 38, range: 320, cd: 3.2, speed: 56,  radius: 17, bounty: 20, proj: 'rock', splash: 50, vsBuilding: 3, sfx: 'launch' },
 };
 
+// ---- Orc clans: tough, hard-hitting, axes that ignore armour ---------------
+Object.assign(WM.UNITS, {
+  grunt:      { names: ['Grunt', 'Brute', 'Ravager'],                 hp: 160, armor: 0, dmg: 11, range: 22,  cd: 1.0, speed: 78,  radius: 13, bounty: 7,  pierce: true, sfx: 'axe', raze: 1.5 },
+  axethrower: { names: ['Axe Thrower', 'Headhunter', 'Skullsplitter'], hp: 85,  armor: 0, dmg: 11, range: 120, cd: 1.2, speed: 78,  radius: 12, bounty: 7,  proj: 'axe', pierce: true, sfx: 'bow' },
+  trapper:    { names: ['Trapper', 'Beast Hunter', 'Beastmaster'],    hp: 160, armor: 0, dmg: 11, range: 32,  cd: 1.0, speed: 80,  radius: 12, bounty: 7,  vsMounted: 2.5, sfx: 'stab' },
+  bloodrager: { names: ['Bloodrager', 'Reaver', 'Blood King'],        hp: 260, armor: 0, dmg: 26, range: 24,  cd: 1.0, speed: 100, radius: 14, bounty: 11, cleave: 0.6, sfx: 'axe', raze: 1.5 },
+  wolfrider:  { names: ['Wolf Rider', 'Pack Leader', 'Alpha Rider'],  hp: 320, armor: 1, dmg: 20, range: 26,  cd: 1.1, speed: 135, radius: 16, bounty: 14, mounted: true, pierce: true, sfx: 'axe', raze: 1.3 },
+  shaman:     { names: ['Fire Shaman', 'Flame Caller', 'Ash Prophet'], hp: 110,  armor: 0, dmg: 18, range: 150, cd: 1.9, speed: 74,  radius: 12, bounty: 14, proj: 'fire', splash: 45, sfx: 'fire' },
+  drummer:    { names: ['War Drummer', 'Drum Master', 'Thunder Drummer'], hp: 140, armor: 1, dmg: 6, range: 24, cd: 1.2, speed: 76, radius: 13, bounty: 12, aura: 0.25, auraRange: 150, sfx: 'stab', regen: 0.012 },
+  vulture:    { names: ['Vulture Rider', 'Sky Raider', 'Storm Vulture'], hp: 280, armor: 1, dmg: 22, range: 40, cd: 1.1, speed: 140, radius: 16, bounty: 22, mounted: true, flying: true, pierce: true, sfx: 'screech' },
+  boulder:    { names: ['Boulder Thrower', 'Rock Hurler', 'Mountain Breaker'], hp: 200, armor: 1, dmg: 44, range: 280, cd: 3.4, speed: 52, radius: 17, bounty: 20, proj: 'rock', splash: 50, vsBuilding: 3, sfx: 'launch' },
+});
+
+// ---- The undead: swarms, plague that eats a share of health, raised dead ----
+Object.assign(WM.UNITS, {
+  skeleton:   { names: ['Skeleton', 'Skeleton Warrior', 'Bone Knight'], hp: 80, armor: 1, dmg: 9, range: 22, cd: 1.0, speed: 82, radius: 11, bounty: 3, undead: true, sfx: 'sword' },
+  bonearcher: { names: ['Bone Archer', 'Grave Archer', 'Death Archer'], hp: 65, armor: 0, dmg: 10, range: 155, cd: 1.1, speed: 80, radius: 11, bounty: 5, proj: 'arrow', undead: true, sfx: 'bow', plague: 0},
+  bonepike:   { names: ['Bone Pikeman', 'Grave Guard', 'Crypt Lord'], hp: 105, armor: 2, dmg: 10, range: 34, cd: 1.0, speed: 82, radius: 12, bounty: 6, vsMounted: 2.5, undead: true, sfx: 'stab', plague: 0},
+  ghoul:      { names: ['Ghoul', 'Ghast', 'Flesh Fiend'],             hp: 140, armor: 0, dmg: 14, range: 22,  cd: 0.7, speed: 110, radius: 12, bounty: 7,  lifesteal: 0.5, plague: 0.03, undead: true, sfx: 'stab' },
+  deathrider: { names: ['Death Rider', 'Dread Knight', 'Doom Rider'], hp: 300, armor: 3, dmg: 19, range: 26,  cd: 1.2, speed: 120, radius: 16, bounty: 14, mounted: true, plague: 0.03, undead: true, sfx: 'sword' },
+  hexer:      { names: ['Hexer', 'Plaguecaller', 'Lich'],             hp: 80,  armor: 0, dmg: 14, range: 165, cd: 1.8, speed: 74,  radius: 12, bounty: 14, proj: 'plague', splash: 50, plague: 0.025, undead: true, sfx: 'fire' },
+  necro:      { names: ['Necromancer', 'Bone Master', 'Death Lord'],  hp: 100, armor: 0, dmg: 6,  range: 130, cd: 1.4, speed: 74,  radius: 12, bounty: 12, proj: 'plague', raise: 3.5, raiseRange: 180, undead: true },
+  wraith:     { names: ['Wraith', 'Specter', 'Banshee Queen'],        hp: 220, armor: 1, dmg: 20, range: 40,  cd: 1.0, speed: 145, radius: 15, bounty: 22, flying: true, lifesteal: 0.6, undead: true, sfx: 'screech' },
+  bonecart:   { names: ['Corpse Cart', 'Plague Cart', 'Doom Engine'], hp: 170, armor: 2, dmg: 36, range: 320, cd: 3.2, speed: 56,  radius: 17, bounty: 20, proj: 'corpse', splash: 55, plague: 0.025, vsBuilding: 3, undead: true, sfx: 'launch' },
+});
+
+// Peoples. Each fills the same building slots with its own soldiers and names.
+// Kingdom beats the undead (holy damage), the undead beat orcs (plague eats big
+// health pools), orcs beat the kingdom (axes ignore armour).
+WM.FACTIONS = {
+  kingdom: {
+    name: 'Kingdom',
+    units: { barracks: 'footman', range: 'archer', pikeyard: 'spearman', warlodge: 'berserker', stable: 'knight', magetower: 'mage', temple: 'cleric', aerie: 'gryphon', workshop: 'catapult' },
+    counts: {},
+    b: {}, // uses WM.BUILDINGS names
+  },
+  orcs: {
+    name: 'Orc Clans',
+    units: { barracks: 'grunt', range: 'axethrower', pikeyard: 'trapper', warlodge: 'bloodrager', stable: 'wolfrider', magetower: 'shaman', temple: 'drummer', aerie: 'vulture', workshop: 'boulder' },
+    counts: {},
+    b: {
+      barracks: ['War Camp', 'Two tough grunts. Their axes ignore armour.'],
+      range: ['Axe Range', 'Two axe throwers. Short range; axes ignore armour.'],
+      pikeyard: ['Hunter Lodge', 'Two trappers. Deal 2.5× damage to riders.'],
+      warlodge: ['Blood Pit', 'A bloodrager whose swings hit everyone around.'],
+      stable: ['Wolf Den', 'A fast wolf rider whose blade ignores armour.'],
+      magetower: ['Shaman Hut', 'A fire shaman whose blasts hit groups.'],
+      temple: ['War Drums', 'A drummer. Nearby allies hit 25% harder and slowly heal.'],
+      aerie: ['Vulture Roost', 'A flying vulture rider. Flies over buildings.'],
+      workshop: ['Boulder Works', 'Hurls boulders: long range, triple damage to buildings.'],
+      tower: ['Spike Tower', 'Shoots enemies that reach your base.'],
+      market: ['Trade Post', 'Pays gold each time its timer fills.'],
+    },
+  },
+  undead: {
+    name: 'The Undead',
+    units: { barracks: 'skeleton', range: 'bonearcher', pikeyard: 'bonepike', warlodge: 'ghoul', stable: 'deathrider', magetower: 'hexer', temple: 'necro', aerie: 'wraith', workshop: 'bonecart' },
+    counts: { barracks: 3, warlodge: 2 },
+    b: {
+      barracks: ['Crypt', 'Three skeletons. Weak alone, deadly in a swarm.'],
+      range: ['Ossuary', 'Two bone archers.'],
+      pikeyard: ['Barrow', 'Two bone pikemen. Deal 2.5× damage to riders.'],
+      warlodge: ['Ghoul Pit', 'Two fast ghouls that heal by biting and spread plague.'],
+      stable: ['Dread Stable', 'A death rider whose strikes spread plague.'],
+      magetower: ['Hex Spire', 'A hexer whose plague bolts hit groups.'],
+      temple: ['Bone Altar', 'A necromancer who raises the fallen as skeletons.'],
+      aerie: ['Haunted Tower', 'A flying wraith that drains life.'],
+      workshop: ['Corpse Works', 'Hurls plagued corpses: long range, triple damage to buildings.'],
+      tower: ['Bone Tower', 'Shoots enemies that reach your base.'],
+      market: ['Grave Market', 'Pays gold each time its timer fills.'],
+    },
+  },
+};
+WM.FACTION_ORDER = ['kingdom', 'orcs', 'undead'];
+WM.PLAGUE_TIME = 4; // seconds a plague lasts (refreshed by new hits); undead are immune
+WM.unitFor = (fac, type) => (WM.FACTIONS[fac] || WM.FACTIONS.kingdom).units[type] || (WM.BUILDINGS[type] && WM.BUILDINGS[type].unit);
+WM.countFor = (fac, type) => ((WM.FACTIONS[fac] || WM.FACTIONS.kingdom).counts[type]) || (WM.BUILDINGS[type] && WM.BUILDINGS[type].count) || 1;
+
 WM.BUILDINGS = {
   barracks:  { name: 'Barracks',       cost: 100, every: 22, hp: 800, unit: 'footman',  count: 2, up: [150, 250], desc: 'Two sturdy melee soldiers.' },
   range:     { name: 'Archery Range',  cost: 120, every: 22, hp: 720, unit: 'archer',   count: 2, up: [170, 280], desc: 'Two archers. Fragile, good damage.' },
-  stable:    { name: 'Stable',         cost: 180, every: 26, hp: 880, unit: 'knight',   count: 1, up: [220, 340], desc: 'A fast, heavily armoured knight.' },
-  magetower: { name: 'Mage Tower',     cost: 220, every: 28, hp: 720, unit: 'mage',     count: 1, up: [260, 380], desc: 'A mage whose fireballs hit groups.' },
+  stable:    { name: 'Stable',         cost: 180, every: 26, hp: 880, unit: 'knight',   count: 1, up: [220, 340], desc: 'A fast, armoured knight. Holy strikes hurt the undead.' },
+  magetower: { name: 'Mage Tower',     cost: 220, every: 28, hp: 720, unit: 'mage',     count: 1, up: [260, 380], desc: 'A mage whose fireballs hit groups and burn the undead.' },
   pikeyard:  { name: 'Pike Yard',      cost: 130, every: 22, hp: 760, unit: 'spearman', count: 2, up: [170, 270], desc: 'Two spearmen. Deal 2.5× damage to riders.' },
   warlodge:  { name: 'War Lodge',      cost: 200, every: 26, hp: 800, unit: 'berserker', count: 1, up: [240, 360], desc: 'A fast berserker who hits very hard but wears no armour.' },
   aerie:     { name: 'Gryphon Aerie',  cost: 320, every: 32, hp: 800, unit: 'gryphon',  count: 1, up: [340, 460], desc: 'A flying gryphon rider. Fast, flies over buildings.' },
-  temple:    { name: 'Temple',         cost: 160, every: 26, hp: 720, unit: 'cleric',   count: 1, up: [200, 300], desc: 'A cleric who heals nearby allies.' },
+  temple:    { name: 'Temple',         cost: 160, every: 26, hp: 720, unit: 'cleric',   count: 1, up: [200, 300], desc: 'A cleric who heals allies and smites the undead.' },
   workshop:  { name: 'Siege Workshop', cost: 260, every: 34, hp: 880, unit: 'catapult', count: 1, up: [280, 400], desc: 'Long range, triple damage to buildings.' },
   tower:     { name: 'Watchtower',     cost: 140, hp: 1200, defense: { dmg: 16, range: 240, cd: 1.0 }, up: [160, 260], desc: 'Shoots enemies that reach your base.' },
   market:    { name: 'Market',         cost: 120, every: 20, hp: 640, income: [12, 24, 40], up: [150, 220], desc: 'Pays gold each time its timer fills.' },

@@ -13,6 +13,19 @@
     const f = (c) => Math.max(0, Math.min(255, Math.round(amt < 0 ? c * (1 + amt) : c + (255 - c) * amt)));
     return '#' + ((1 << 24) + (f(r) << 16) + (f(g) << 8) + f(b)).toString(16).slice(1);
   }
+  function mix(a, b, t) {
+    const p = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+    const A = p(a), B = p(b);
+    return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join('');
+  }
+  // Each people builds with its own materials; the team colour stays on roofs and banners.
+  const THEMES = {
+    kingdom: { stone: (c) => c, wood: (c) => c, log: ['#9b6b3c', '#5e3d1f', '#c49a64', '#b08350'], thatch: null, glow: null },
+    orcs: { stone: (c) => mix(c, '#6e5843', 0.82), wood: (c) => mix(c, '#5b3a1e', 0.6), log: ['#7a5230', '#40260f', '#9a7a52', '#86643e'], thatch: '#6b5636', glow: '#ff9a3a' },
+    undead: { stone: (c) => mix(c, '#4c4757', 0.85), wood: (c) => mix(c, '#3b3340', 0.8), log: ['#4f4656', '#28222e', '#6c6476', '#5c5466'], thatch: '#3d3846', glow: '#7dff8a' },
+  };
+  let TH = THEMES.kingdom;
+
   function shadow(x, cx, cy, rx, ry) {
     x.fillStyle = 'rgba(0,0,0,0.32)'; x.beginPath(); x.ellipse(cx, cy, rx, ry, 0, 0, TAU); x.fill();
   }
@@ -22,7 +35,8 @@
   function poly(x, pts, c) { x.fillStyle = c; x.beginPath(); x.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) x.lineTo(pts[i], pts[i + 1]); x.closePath(); x.fill(); }
 
   function stoneWall(x, px, py, w, h, base) {
-    base = base || '#d3c8ae';
+    if (TH === THEMES.orcs && h < 40) { logWall(x, px, py, w, h); return; } // orcs build with logs
+    base = TH.stone(base || '#d3c8ae');
     const g = x.createLinearGradient(px, 0, px + w, 0);
     g.addColorStop(0, shade(base, 0.12)); g.addColorStop(0.7, base); g.addColorStop(1, shade(base, -0.18));
     x.fillStyle = g; x.fillRect(px, py, w, h);
@@ -35,7 +49,7 @@
     rect(x, px, py, w, 1.2, 'rgba(255,255,255,0.35)');
   }
   function woodWall(x, px, py, w, h, base) {
-    base = base || '#a8763f';
+    base = TH.wood(base || '#a8763f');
     const g = x.createLinearGradient(px, 0, px + w, 0);
     g.addColorStop(0, shade(base, 0.1)); g.addColorStop(1, shade(base, -0.2));
     x.fillStyle = g; x.fillRect(px, py, w, h);
@@ -46,12 +60,15 @@
   function logWall(x, px, py, w, h) {
     for (let yy = py; yy < py + h; yy += 4.4) {
       const g = x.createLinearGradient(0, yy, 0, yy + 4.4);
-      g.addColorStop(0, '#9b6b3c'); g.addColorStop(1, '#5e3d1f');
+      g.addColorStop(0, TH.log[0]); g.addColorStop(1, TH.log[1]);
       x.fillStyle = g; x.fillRect(px, yy, w, 4.4);
-      disc(x, px, yy + 2.2, 2.2, '#c49a64'); disc(x, px + w, yy + 2.2, 2.2, '#b08350');
+      disc(x, px, yy + 2.2, 2.2, TH.log[2]); disc(x, px + w, yy + 2.2, 2.2, TH.log[3]);
     }
   }
   function hipRoof(x, cx, y0, w, h, color, thatch) {
+    if (thatch && TH.thatch) color = TH.thatch;
+    if (TH === THEMES.orcs) return hideRoof(x, cx, y0, w, h, color);
+    if (TH === THEMES.undead) return gothicRoof(x, cx, y0, w, h, color);
     const inset = w * 0.2;
     poly(x, [cx - w / 2, y0, cx + w / 2, y0, cx + w / 2 - inset, y0 - h, cx - w / 2 + inset, y0 - h], color);
     poly(x, [cx, y0, cx + w / 2, y0, cx + w / 2 - inset, y0 - h, cx, y0 - h], shade(color, -0.22));
@@ -64,12 +81,44 @@
     line(x, cx - w / 2 + inset, y0 - h, cx + w / 2 - inset, y0 - h, 1.6, shade(color, 0.3));
     rect(x, cx - w / 2, y0 - 1, w, 2, shade(color, -0.4));
   }
+  // orcs: stitched hide stretched over poles, bone tusks at the ridge
+  function hideRoof(x, cx, y0, w, h, color) {
+    h *= 1.25;
+    const hw = w / 2;
+    x.fillStyle = color;
+    x.beginPath(); x.moveTo(cx - hw - 2, y0 + 2);
+    for (let i = 0; i <= 6; i++) x.lineTo(cx - hw + (w * i) / 6, y0 + (i % 2 ? 4 : 1));
+    x.lineTo(cx + hw * 0.18, y0 - h); x.lineTo(cx - hw * 0.18, y0 - h); x.closePath(); x.fill();
+    x.fillStyle = shade(color, -0.28);
+    x.beginPath(); x.moveTo(cx, y0 + 2); x.lineTo(cx + hw + 2, y0 + 2); x.lineTo(cx + hw * 0.18, y0 - h); x.lineTo(cx, y0 - h); x.closePath(); x.fill();
+    x.strokeStyle = 'rgba(40,20,8,0.55)'; x.lineWidth = 0.8; x.setLineDash([1.6, 1.4]);
+    for (const f of [0.33, 0.66]) { x.beginPath(); x.moveTo(cx - hw + w * f, y0 + 2); x.lineTo(cx - hw * 0.18 + hw * 0.36 * f, y0 - h); x.stroke(); }
+    x.setLineDash([]);
+    rect(x, cx - hw * 0.5, y0 - h * 0.55, 6, 5, shade(color, 0.18)); rect(x, cx + hw * 0.25, y0 - h * 0.3, 5, 4, shade(color, -0.4));
+    line(x, cx - hw * 0.3, y0 - h - 7, cx + hw * 0.1, y0 - h + 3, 1.6, '#5e3d1f'); line(x, cx + hw * 0.3, y0 - h - 7, cx - hw * 0.1, y0 - h + 3, 1.6, '#5e3d1f');
+    tusk(x, cx - hw * 0.2, y0 - h + 1, -1, 9); tusk(x, cx + hw * 0.2, y0 - h + 1, 1, 9);
+  }
+  // undead: steep slate roofs with iron spikes
+  function gothicRoof(x, cx, y0, w, h, color) {
+    h *= 1.7;
+    const c = shade(color, -0.35), hw = w / 2 - 2;
+    poly(x, [cx - hw, y0, cx + hw, y0, cx, y0 - h], c);
+    poly(x, [cx, y0, cx + hw, y0, cx, y0 - h], shade(c, -0.3));
+    x.strokeStyle = 'rgba(0,0,0,0.3)'; x.lineWidth = 0.7;
+    for (let i = 1; i < 5; i++) { const yy = y0 - (h * i) / 5, k = hw * (1 - i / 5); x.beginPath(); x.moveTo(cx - k, yy); x.lineTo(cx + k, yy); x.stroke(); }
+    rect(x, cx - hw - 1, y0 - 1, w - 2, 2, '#1e1a22');
+    line(x, cx, y0 - h, cx, y0 - h - 8, 1.2, '#2a2430'); poly(x, [cx - 2, y0 - h - 6, cx + 2, y0 - h - 6, cx, y0 - h - 11], '#2a2430');
+    windowLit(x, cx, y0 - h * 0.35, 4, 6, '#7dff8a');
+  }
+
   function coneRoof(x, cx, y0, r, h, color) {
+    if (TH === THEMES.undead) { h *= 1.5; r *= 0.85; color = shade(color, -0.35); }
     const g = x.createLinearGradient(cx - r, 0, cx + r, 0);
     g.addColorStop(0, shade(color, 0.2)); g.addColorStop(0.55, color); g.addColorStop(1, shade(color, -0.35));
     x.fillStyle = g; x.beginPath(); x.moveTo(cx - r, y0); x.lineTo(cx, y0 - h); x.lineTo(cx + r, y0); x.quadraticCurveTo(cx, y0 + r * 0.25, cx - r, y0); x.fill();
   }
   function cylinder(x, cx, top, r, h, base) {
+    base = TH.stone(base);
     const g = x.createLinearGradient(cx - r, 0, cx + r, 0);
     g.addColorStop(0, shade(base, 0.15)); g.addColorStop(0.45, base); g.addColorStop(1, shade(base, -0.3));
     x.fillStyle = g; x.fillRect(cx - r, top, r * 2, h);
@@ -78,6 +127,8 @@
     for (let yy = top + 5; yy < top + h; yy += 5) { x.beginPath(); x.moveTo(cx - r, yy); x.lineTo(cx + r, yy); x.stroke(); }
   }
   function crenels(x, px, py, w, base) {
+    if (TH === THEMES.orcs) { for (let xx = px + 2; xx < px + w; xx += 5) stake(x, xx, py + 2, 9, '#7a5230'); return; }
+    if (TH === THEMES.undead) { rect(x, px, py, w, 3, '#2a2430'); for (let xx = px + 2; xx < px + w; xx += 4.5) poly(x, [xx - 1.3, py, xx + 1.3, py, xx, py - 7], '#2a2430'); return; }
     rect(x, px, py, w, 4, shade(base, -0.08));
     for (let xx = px; xx < px + w - 2; xx += 6) { rect(x, xx, py - 4, 3.6, 4, shade(base, 0.05)); rect(x, xx + 2.6, py - 4, 1, 4, 'rgba(0,0,0,0.15)'); }
   }
@@ -87,6 +138,7 @@
     line(x, cx, by, cx, by - h + 2, 0.6, 'rgba(255,220,160,0.25)');
   }
   function windowLit(x, cx, cy, w, h, glow) {
+    if (glow && TH.glow) glow = TH.glow;
     archDoor(x, cx, cy + h / 2, w, h, glow || '#2a1c10');
     if (glow) { x.fillStyle = 'rgba(255,230,150,0.25)'; x.beginPath(); x.arc(cx, cy, w * 1.4, 0, TAU); x.fill(); }
   }
@@ -273,6 +325,134 @@
     shieldEmblem(x, 0, -20, 6, col);
   }
 
+  // ---- people-specific touches drawn over every building ---------------------
+  function tusk(x, bx, by, s, len) {
+    x.fillStyle = '#efe6cf';
+    x.beginPath(); x.moveTo(bx - 2.2, by); x.quadraticCurveTo(bx - 1 + s * len * 0.2, by - len * 0.6, bx + s * len * 0.45, by - len);
+    x.quadraticCurveTo(bx + s * len * 0.05, by - len * 0.55, bx + 2.2, by); x.closePath(); x.fill();
+    x.strokeStyle = 'rgba(120,100,70,0.5)'; x.lineWidth = 0.6; x.stroke();
+  }
+  function stake(x, bx, by, h, c) {
+    poly(x, [bx - 2.2, by, bx + 2.2, by, bx + 2.2, by - h + 3, bx, by - h, bx - 2.2, by - h + 3], c || '#7a5230');
+    line(x, bx - 1, by - 1, bx - 1, by - h + 4, 0.6, 'rgba(255,220,160,0.25)');
+  }
+  function gravestone(x, bx, by, s) {
+    x.fillStyle = '#8e8a98'; x.beginPath(); x.moveTo(bx - 4 * s, by); x.lineTo(bx - 4 * s, by - 6 * s); x.arc(bx, by - 6 * s, 4 * s, Math.PI, 0); x.lineTo(bx + 4 * s, by); x.closePath(); x.fill();
+    rect(x, bx - 4 * s, by - 1, 8 * s, 1.4, 'rgba(0,0,0,0.25)');
+    line(x, bx - 1.6 * s, by - 7 * s, bx + 1.6 * s, by - 7 * s, 0.7, '#5e5a68'); line(x, bx - 1.2 * s, by - 5 * s, bx + 1.2 * s, by - 5 * s, 0.7, '#5e5a68');
+  }
+  function skull(x, cx, cy, s) {
+    disc(x, cx, cy, 2.6 * s, '#e8e2cc'); rect(x, cx - 1.6 * s, cy + 1.4 * s, 3.2 * s, 1.8 * s, '#e8e2cc');
+    disc(x, cx - 1 * s, cy - 0.2 * s, 0.7 * s, '#1b1420'); disc(x, cx + 1 * s, cy - 0.2 * s, 0.7 * s, '#1b1420');
+  }
+  function wisp(x, cx, cy, r) {
+    const g = x.createRadialGradient(cx, cy, 0, cx, cy, r);
+    g.addColorStop(0, 'rgba(170,255,170,0.75)'); g.addColorStop(1, 'rgba(90,255,120,0)');
+    x.fillStyle = g; x.beginPath(); x.arc(cx, cy, r, 0, TAU); x.fill();
+  }
+  function decorate(x, fac, type, col) {
+    if (fac === 'orcs') {
+      tusk(x, -23, 25, -1, 16); tusk(x, 23, 25, 1, 16);
+      if (type !== 'tower') {
+        line(x, -27, 25, -27, -14, 1.6, '#4a3020');
+        poly(x, [-27, -14, -17, -12, -19, -8, -17, -4, -27, -6], col.main);
+        tusk(x, -27, -14, 1, 6);
+      }
+    } else if (fac === 'undead') {
+      gravestone(x, -21, 25, 0.9); gravestone(x, 22, 25, 0.75);
+      skull(x, -21, 17, 0.7);
+      wisp(x, 18, -12, 5); wisp(x, -14, -20, 4);
+      for (let sx = -12; sx <= 12; sx += 6) { line(x, sx, 26, sx, 19, 0.9, '#2a2430'); poly(x, [sx - 1.2, 19, sx + 1.2, 19, sx, 16.5], '#2a2430'); }
+      line(x, -13, 21, 13, 21, 0.8, '#2a2430');
+    }
+  }
+
+  // a few buildings that look nothing like the kingdom's
+  const SPECIAL = {
+    orcs: {
+      temple(x, col) { // war drums on a log platform
+        shadow(x, 3, 20, 30, 9);
+        logWall(x, -24, 8, 48, 14);
+        for (const [dx, r] of [[-11, 10], [11, 8]]) {
+          x.fillStyle = '#7a5230'; x.beginPath(); x.ellipse(dx, 0, r, r * 0.9, 0, 0, TAU); x.fill();
+          x.fillStyle = '#e9dcbc'; x.beginPath(); x.ellipse(dx, -r * 0.7, r, r * 0.35, 0, 0, TAU); x.fill();
+          x.strokeStyle = col.main; x.lineWidth = 1.4; x.beginPath(); x.moveTo(dx - r, -r * 0.2); x.lineTo(dx, r * 0.6); x.lineTo(dx + r, -r * 0.2); x.stroke();
+        }
+        line(x, -18, -18, -8, -8, 1.6, '#5e3d1f'); disc(x, -18, -18, 2, '#efe6cf');
+        line(x, 20, -16, 12, -6, 1.6, '#5e3d1f'); disc(x, 20, -16, 2, '#efe6cf');
+        for (const sx of [-26, 26]) { line(x, sx, 22, sx, -30, 1.8, '#4a3020'); poly(x, [sx, -30, sx + (sx < 0 ? 10 : -10), -27, sx, -22], col.main); tusk(x, sx, -30, sx < 0 ? -1 : 1, 7); }
+      },
+    },
+    undead: {
+      temple(x, col) { // bone altar with a green flame
+        shadow(x, 3, 20, 30, 9);
+        stoneWall(x, -26, 12, 52, 10, '#9a94a6');
+        stoneWall(x, -18, -2, 36, 14, '#8a8496');
+        rect(x, -21, -4, 42, 3, '#2a2430');
+        for (let i = 0; i < 7; i++) skull(x, -12 + (i % 4) * 8 + (i > 3 ? 4 : 0), i > 3 ? -10 : -6, 1.1);
+        wisp(x, 0, -24, 12);
+        x.fillStyle = '#9dff9a'; x.beginPath(); x.moveTo(-5, -12); x.quadraticCurveTo(-3, -26, 0, -32); x.quadraticCurveTo(3, -24, 5, -12); x.fill();
+        x.fillStyle = '#e8fff0'; x.beginPath(); x.moveTo(-2, -12); x.quadraticCurveTo(0, -20, 1, -24); x.quadraticCurveTo(2, -18, 2.5, -12); x.fill();
+        for (const sx of [-24, 24]) { line(x, sx, 20, sx, -22, 2, '#2a2430'); rect(x, sx - 4, -20, 8, 16, col.main); poly(x, [sx - 4, -4, sx, -8, sx + 4, -4, sx + 4, 0, sx - 4, 0], col.main); }
+      },
+    },
+  };
+
+  function drawKeepOrcs(x, col) {
+    shadow(x, 6, 48, 94, 22);
+    // great hall behind
+    logWall(x, -40, -60, 80, 52);
+    x.fillStyle = col.main; x.beginPath(); x.moveTo(-50, -58); x.lineTo(0, -100); x.lineTo(50, -58); x.closePath(); x.fill();
+    x.fillStyle = shade(col.main, -0.25); x.beginPath(); x.moveTo(0, -100); x.lineTo(50, -58); x.lineTo(0, -58); x.closePath(); x.fill();
+    x.strokeStyle = 'rgba(0,0,0,0.25)'; x.lineWidth = 1; for (let i = -40; i <= 40; i += 10) { x.beginPath(); x.moveTo(i, -58); x.lineTo(i * 0.2, -96); x.stroke(); }
+    tusk(x, -8, -98, -1, 22); tusk(x, 8, -98, 1, 22);
+    windowLit(x, 0, -40, 10, 14, '#ff9a3a');
+    // watch platforms on stilts
+    for (const sx of [-62, 62]) {
+      for (const dx of [-8, 8]) line(x, sx + dx, 40, sx + dx * 0.6, -40, 3, '#5e3d1f');
+      line(x, sx - 8, 10, sx + 8, -20, 1.6, '#4a3020'); line(x, sx + 8, 10, sx - 8, -20, 1.6, '#4a3020');
+      rect(x, sx - 13, -46, 26, 8, '#7a5230');
+      for (let k = -12; k <= 12; k += 4) stake(x, sx + k, -44, 12, '#8a5f37');
+      flag(x, sx, -56, 24, col.main);
+    }
+    // sharpened palisade
+    for (let px = -72; px <= 72; px += 6.5) stake(x, px, 44, 40 + ((px * 7) % 9), px % 13 < 6 ? '#7a5230' : '#6b4526');
+    rect(x, -74, 22, 148, 4, '#4a3020');
+    // tusk gate
+    archDoor(x, 0, 44, 24, 34, '#1e130a');
+    tusk(x, -16, 44, -1, 30); tusk(x, 16, 44, 1, 30);
+    for (const sx of [-30, 30]) { rect(x, sx - 6, 4, 12, 26, col.main); poly(x, [sx - 6, 30, sx + 6, 30, sx, 36], col.main); disc(x, sx, 14, 3, '#efe6cf'); }
+  }
+
+  function drawKeepUndead(x, col) {
+    shadow(x, 6, 48, 92, 22);
+    const base = '#c8c2d0';
+    // side spires
+    for (const sx of [-54, 54]) {
+      cylinder(x, sx, -60, 12, 104, base);
+      x.fillStyle = col.dark; x.beginPath(); x.moveTo(sx - 16, -60); x.lineTo(sx, -112); x.lineTo(sx + 16, -60); x.closePath(); x.fill();
+      x.fillStyle = shade(col.dark, -0.3); x.beginPath(); x.moveTo(sx, -112); x.lineTo(sx + 16, -60); x.lineTo(sx, -60); x.closePath(); x.fill();
+      windowLit(x, sx, -34, 5, 10, '#7dff8a');
+      windowLit(x, sx, -6, 5, 10, '#7dff8a');
+    }
+    // central tower
+    stoneWall(x, -24, -106, 48, 96, '#b8b2c4');
+    x.fillStyle = col.main; x.beginPath(); x.moveTo(-30, -104); x.lineTo(0, -168); x.lineTo(30, -104); x.closePath(); x.fill();
+    x.fillStyle = shade(col.main, -0.3); x.beginPath(); x.moveTo(0, -168); x.lineTo(30, -104); x.lineTo(0, -104); x.closePath(); x.fill();
+    for (const sx of [-30, 30]) poly(x, [sx - 4, -104, sx + 4, -104, sx, -122], '#3b3340');
+    windowLit(x, 0, -78, 10, 18, '#7dff8a');
+    // curtain wall
+    stoneWall(x, -44, -14, 88, 58, base); crenels(x, -44, -14, 88, base);
+    for (const sx of [-30, 30]) { rect(x, sx - 5, -8, 10, 26, col.main); poly(x, [sx - 5, 18, sx, 13, sx + 5, 18, sx + 5, 22, sx - 5, 22], col.main); skull(x, sx, -1, 1.1); }
+    // bone arch gate
+    archDoor(x, 0, 44, 22, 34, '#120c16');
+    x.strokeStyle = '#e8e2cc'; x.lineWidth = 2.4; x.beginPath(); x.arc(0, 21, 14, Math.PI, 0); x.stroke();
+    for (let a = 0; a <= 6; a++) { const t = Math.PI + (a * Math.PI) / 6; disc(x, Math.cos(t) * 14, 21 + Math.sin(t) * 14, 2, '#efe9d6'); }
+    skull(x, 0, 4, 1.6);
+    wisp(x, -18, 30, 7); wisp(x, 20, 26, 6); wisp(x, 0, -132, 6);
+    gravestone(x, -70, 46, 1.2); gravestone(x, 72, 44, 1); gravestone(x, -60, 50, 0.8);
+  }
+
   function makeSprite(key, box, draw) {
     const c = document.createElement('canvas');
     c.width = Math.ceil(box.w * RES); c.height = Math.ceil(box.h * RES);
@@ -283,18 +463,23 @@
     return c;
   }
 
-  function sprite(type, side) {
-    const key = type + side;
+  function sprite(type, side, fac) {
+    fac = THEMES[fac] ? fac : 'kingdom';
+    const key = type + side + fac;
     if (cache[key]) return cache[key];
     const col = WM.SIDE_COLORS[side];
-    if (type === 'keep') return makeSprite(key, KBOX, (x) => drawKeepArt(x, col));
-    return makeSprite(key, BOX, (x) => DESIGNS[type](x, col));
+    TH = THEMES[fac];
+    let c;
+    if (type === 'keep') c = makeSprite(key, KBOX, (x) => (fac === 'orcs' ? drawKeepOrcs : fac === 'undead' ? drawKeepUndead : drawKeepArt)(x, col));
+    else c = makeSprite(key, BOX, (x) => { const own = SPECIAL[fac] && SPECIAL[fac][type]; (own || DESIGNS[type])(x, col); decorate(x, fac, type, col); });
+    TH = THEMES.kingdom;
+    return c;
   }
 
   // Draw a building sprite centred on (cx, cy) in the current transform.
-  WM.drawBuildingSprite = function (x, type, side, cx, cy, scale, clipFrac) {
+  WM.drawBuildingSprite = function (x, type, side, cx, cy, scale, clipFrac, fac) {
     const box = type === 'keep' ? KBOX : BOX;
-    const s = sprite(type, side);
+    const s = sprite(type, side, fac || (WM.game ? WM.game.sides[side].faction : side === 0 ? WM.playerFaction : 'kingdom'));
     scale = scale || 1;
     const w = box.w * scale, h = box.h * scale, dx = cx - box.ox * scale, dy = cy - box.oy * scale;
     if (clipFrac != null && clipFrac < 1) {

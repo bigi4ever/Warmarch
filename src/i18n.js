@@ -7,6 +7,8 @@
       how3: 'Buildings send soldiers or gold on their own timer. Drag the map to follow them.',
       how4: 'Kills pay gold. Destroy every enemy building to win.',
       easy: 'Easy', normal: 'Normal', hard: 'Hard', expert: 'Expert',
+      fac_kingdom: 'Kingdom', fac_orcs: 'Orcs', fac_undead: 'Undead', fac_random: 'Random', people: 'Your people', foe: 'Enemy', enemyIs: 'Your enemy: {name}',
+      facHint_kingdom: 'Armoured soldiers and healers. Strong against the undead.', facHint_orcs: 'Tough brutes whose axes ignore armour. Strong against the kingdom.', facHint_undead: 'Swarms, plague and raised dead. Strong against orcs.',
       start: 'March to war', again: 'Play again', paused: 'Paused', resume: 'Resume', pause: 'Pause',
       keys: 'Keys: A / D move the camera · 1–9, 0, − choose a building · U upgrade · X sell · H base · F front · Space pause',
       income: 'Income', you: 'You', enemy: 'Enemy', base: 'Base', front: 'Front', soundOn: 'Sound on', soundOff: 'Sound off',
@@ -43,6 +45,8 @@
       how3: 'כל מבנה שולח חיילים או זהב לפי הטיימר שלו. גררו את המפה כדי לעקוב.',
       how4: 'כל הריגה מכניסה זהב. השמידו את כל מבני האויב כדי לנצח.',
       easy: 'קל', normal: 'רגיל', hard: 'קשה', expert: 'מומחה',
+      fac_kingdom: 'ממלכה', fac_orcs: 'אורקים', fac_undead: 'על-מתים', fac_random: 'אקראי', people: 'העם שלך', foe: 'אויב', enemyIs: 'האויב שלך: {name}',
+      facHint_kingdom: 'חיילים משוריינים ומרפאים. חזקים נגד העל-מתים.', facHint_orcs: 'בריונים קשוחים שהגרזנים שלהם מתעלמים משריון. חזקים נגד הממלכה.', facHint_undead: 'נחילים, מגפה ומתים שקמים. חזקים נגד האורקים.',
       start: 'צאו למלחמה', again: 'שחקו שוב', paused: 'מושהה', resume: 'המשך', pause: 'השהה',
       keys: 'מקשים: A / D הזזת המצלמה · 1–9, 0, − בחירת מבנה · U שדרוג · X מכירה · H בסיס · F חזית · רווח השהיה',
       income: 'הכנסה', you: 'אתם', enemy: 'האויב', base: 'בסיס', front: 'חזית', soundOn: 'צליל פועל', soundOff: 'צליל כבוי',
@@ -81,9 +85,9 @@
       range: ['מטווח קשתים', 'שני קשתים. שבירים, אבל פוגעים חזק.'],
       pikeyard: ['חצר הרמחים', 'שני נושאי רומח. נזק פי 2.5 לרוכבים.'],
       warlodge: ['בקתת הלוחמים', 'ברסרקר מהיר שמכה חזק מאוד, אבל בלי שריון.'],
-      stable: ['אורווה', 'אביר מהיר ומשוריין.'],
-      magetower: ['מגדל הקוסמים', 'קוסם שכדורי האש שלו פוגעים בקבוצות.'],
-      temple: ['מקדש', 'כוהן שמרפא חיילים קרובים.'],
+      stable: ['אורווה', 'אביר מהיר ומשוריין. מכות קדושות פוגעות בעל-מתים.'],
+      magetower: ['מגדל הקוסמים', 'קוסם שכדורי האש שלו פוגעים בקבוצות ושורפים על-מתים.'],
+      temple: ['מקדש', 'כוהן שמרפא חיילים, מרפא מגפה ומכה בעל-מתים.'],
       aerie: ['קן הגריפונים', 'רוכב גריפון מעופף. מהיר, עף מעל מבנים.'],
       workshop: ['סדנת מצור', 'טווח ארוך, נזק משולש למבנים.'],
       tower: ['מגדל שמירה', 'יורה באויבים שמגיעים לבסיס שלכם.'],
@@ -99,6 +103,52 @@
       cleric: ['כוהן', 'כומר', 'כוהן גדול'],
       gryphon: ['רוכב גריפון', 'אביר השמיים', 'אדון הסערה'],
       catapult: ['קטפולטה', 'טרבושה', 'מרגמה'],
+      grunt: ['גראנט', 'בריון', 'משחית'],
+      axethrower: ['זורק גרזנים', 'צייד ראשים', 'מפצח גולגולות'],
+      trapper: ['לוכד', 'צייד חיות', 'אדון החיות'],
+      bloodrager: ['משתולל דם', 'בוזז', 'מלך הדם'],
+      wolfrider: ['רוכב זאב', 'מנהיג להקה', 'רוכב האלפא'],
+      shaman: ['שמאן אש', 'קורא הלהבות', 'נביא האפר'],
+      drummer: ['מתופף מלחמה', 'אמן התופים', 'מתופף הרעם'],
+      vulture: ['רוכב עיט', 'שודד שמיים', 'עיט הסערה'],
+      boulder: ['זורק סלעים', 'מטיל סלעים', 'שובר הרים'],
+      skeleton: ['שלד', 'לוחם שלד', 'אביר עצמות'],
+      bonearcher: ['קשת עצמות', 'קשת הקברים', 'קשת המוות'],
+      bonepike: ['רמח עצמות', 'שומר קברים', 'אדון הקריפטה'],
+      ghoul: ['גול', 'גאסט', 'שד בשר'],
+      deathrider: ['רוכב מוות', 'אביר אימה', 'רוכב האבדון'],
+      hexer: ['מקלל', 'קורא המגפה', 'ליץ׳'],
+      necro: ['נקרומנסר', 'אדון העצמות', 'אדון המוות'],
+      wraith: ['רוח רפאים', 'צל', 'מלכת הבנשיות'],
+      bonecart: ['עגלת גוויות', 'עגלת מגפה', 'מכונת אבדון'],
+    },
+    fbuildings: {
+      orcs: {
+        barracks: ['מחנה מלחמה', 'שני גראנטים קשוחים. הגרזנים שלהם מתעלמים משריון.'],
+        range: ['מטווח גרזנים', 'שני זורקי גרזנים. טווח קצר; הגרזנים מתעלמים משריון.'],
+        pikeyard: ['בקתת הציידים', 'שני לוכדים. נזק פי 2.5 לרוכבים.'],
+        warlodge: ['בור הדם', 'משתולל דם שכל מכה שלו פוגעת בכל מי שסביבו.'],
+        stable: ['מאורת הזאבים', 'רוכב זאב מהיר שהלהב שלו מתעלם משריון.'],
+        magetower: ['בקתת השמאן', 'שמאן אש שהפיצוצים שלו פוגעים בקבוצות.'],
+        temple: ['תופי המלחמה', 'מתופף. בני ברית סביבו מכים חזק יותר ב־25% ומתרפאים לאט.'],
+        aerie: ['קן העיטים', 'רוכב עיט מעופף. עף מעל מבנים.'],
+        workshop: ['סדנת הסלעים', 'משליך סלעים: טווח ארוך, נזק משולש למבנים.'],
+        tower: ['מגדל קוצים', 'יורה באויבים שמגיעים לבסיס שלכם.'],
+        market: ['עמדת סחר', 'מכניס זהב בכל פעם שהטיימר שלו מתמלא.'],
+      },
+      undead: {
+        barracks: ['קריפטה', 'שלושה שלדים. חלשים לבד, קטלניים בנחיל.'],
+        range: ['בית העצמות', 'שני קשתי עצמות.'],
+        pikeyard: ['תל הקבורה', 'שני רמחי עצמות. נזק פי 2.5 לרוכבים.'],
+        warlodge: ['בור הגולים', 'שני גולים מהירים שמתרפאים מנשיכות ומפיצים מגפה.'],
+        stable: ['אורוות האימה', 'רוכב מוות שמכותיו מפיצות מגפה.'],
+        magetower: ['צריח הקללות', 'מקלל שקליעי המגפה שלו פוגעים בקבוצות.'],
+        temple: ['מזבח העצמות', 'נקרומנסר שמקים את הנופלים כשלדים.'],
+        aerie: ['המגדל הרדוף', 'רוח רפאים מעופפת שמוצצת חיים.'],
+        workshop: ['סדנת הגוויות', 'משליך גוויות נגועות: טווח ארוך, נזק משולש למבנים.'],
+        tower: ['מגדל העצמות', 'יורה באויבים שמגיעים לבסיס שלכם.'],
+        market: ['שוק הקברים', 'מכניס זהב בכל פעם שהטיימר שלו מתמלא.'],
+      },
     },
     upgrades: {
       weapons: ['נשק', '+15% נזק לכל היחידות שלכם'],
@@ -121,8 +171,21 @@
     try { localStorage.setItem('wm-lang', lang); } catch (e) { /* ignore */ }
     WM.applyLang();
   };
-  WM.bName = (type) => (lang === 'he' && NAMES_HE.buildings[type] ? NAMES_HE.buildings[type][0] : WM.BUILDINGS[type].name);
-  WM.bDesc = (type) => (lang === 'he' && NAMES_HE.buildings[type] ? NAMES_HE.buildings[type][1] : WM.BUILDINGS[type].desc);
+  // building names depend on the people (faction); default: the player's chosen people
+  function bText(type, fac, i) {
+    fac = fac || WM.playerFaction || 'kingdom';
+    if (lang === 'he') {
+      const f = NAMES_HE.fbuildings[fac];
+      if (f && f[type]) return f[type][i];
+      if (NAMES_HE.buildings[type]) return NAMES_HE.buildings[type][i];
+    }
+    const F = WM.FACTIONS[fac];
+    if (F && F.b[type]) return F.b[type][i];
+    return i ? WM.BUILDINGS[type].desc : WM.BUILDINGS[type].name;
+  }
+  WM.bName = (type, fac) => bText(type, fac, 0);
+  WM.bDesc = (type, fac) => bText(type, fac, 1);
+  WM.fName = (fac) => WM.t('fac_' + fac);
   WM.uName = (type, level) => (lang === 'he' ? NAMES_HE.units[type] : WM.UNITS[type].names)[level - 1];
   WM.upName = (key) => (lang === 'he' ? NAMES_HE.upgrades[key][0] : WM.UPGRADES[key].name);
   WM.upDesc = (key) => (lang === 'he' ? NAMES_HE.upgrades[key][1] : WM.UPGRADES[key].desc);

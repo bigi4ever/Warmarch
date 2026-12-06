@@ -6,6 +6,8 @@
   const view = { scale: 1, ox: 0, oy: 0, camX: 0, camY: 0, vw: 1600, vh: 900, dpr: 1 };
   const ui = { placing: null, hover: null, selected: null };
   let game = null, ai = null, difficulty = 'normal';
+  WM.playerFaction = 'kingdom';
+  try { const f = localStorage.getItem('wm-fac'); if (f && WM.FACTIONS[f]) WM.playerFaction = f; } catch (e) { /* storage unavailable */ }
   try { const d = localStorage.getItem('wm-diff'); if (d && WM.DIFFICULTY[d]) difficulty = d; } catch (e) { /* storage unavailable */ }
   let paused = false, speed = 1, running = false;
   const SPEEDS = [1, 2, 3];
@@ -85,7 +87,7 @@
     for (const btn of $('cards').querySelectorAll('.bcard')) {
       const c = btn.querySelector('canvas').getContext('2d');
       c.scale(1.45, 1.45);
-      WM.drawBuildingSprite(c, btn.dataset.k, 0, 41, 54, 0.82);
+      WM.drawBuildingSprite(c, btn.dataset.k, 0, 41, 54, 0.82, null, game ? game.sides[0].faction : WM.playerFaction);
       btn.addEventListener('click', () => { WM.Sound.play('click'); choose(btn.dataset.k); });
     }
   }
@@ -118,11 +120,11 @@
       if (sel.side === 0) html += `<div class="keep-smith"><h3>${WM.t('blacksmith')}</h3><div class="row">${researchButtons()}</div></div>`;
     } else if (sel) {
       const def = WM.BUILDINGS[sel.type];
-      const mine = sel.side === 0;
+      const mine = sel.side === 0, fac = g.sides[sel.side].faction;
       const lines = [`<div class="kv"><span>${WM.t('health')}</span>${Math.ceil(sel.hp)} / ${sel.maxHp}</div>`];
       if (def.unit) {
-        const u = WM.UNITS[def.unit], m = WM.TIER_MULT[sel.level - 1];
-        lines.push(`<div class="kv"><span>${WM.t('sends')}</span>${def.count} × ${WM.uName(def.unit, sel.level)}</div>`);
+        const ut = WM.unitFor(fac, sel.type), u = WM.UNITS[ut], m = WM.TIER_MULT[sel.level - 1];
+        lines.push(`<div class="kv"><span>${WM.t('sends')}</span>${WM.countFor(fac, sel.type)} × ${WM.uName(ut, sel.level)}</div>`);
         lines.push(`<div class="kv"><span>${WM.t('unitHpDmg')}</span>${Math.round(u.hp * m)} / ${Math.round(u.dmg * m)}</div>`);
       } else if (def.income) lines.push(`<div class="kv"><span>${WM.t('income')}</span>${WM.t('perCycle', { n: def.income[sel.level - 1], s: def.every })}</div>`);
       if (def.every) lines.push(`<div class="kv"><span>${WM.t('nextIn')}</span>${sel.state === 'active' ? WM.t('secOf', { n: Math.ceil(sel.prod), s: def.every }) : WM.t('secOf', { n: '–', s: def.every })}</div>`);
@@ -134,11 +136,11 @@
         const refund = sel.state === 'planned' ? sel.invested : Math.floor(sel.invested * WM.SELL_RATE);
         row = `<div class="row">${uc != null ? `<button class="btn" data-act="up" ${s.gold < uc ? 'disabled' : ''}>${WM.t('upgrade', { n: uc })}</button>` : sel.state === 'active' ? `<button class="btn" disabled>${WM.t('maxLevel')}</button>` : ''}<button class="btn" data-act="sell">${WM.t(sel.state === 'planned' ? 'cancel' : 'sell', { n: refund })}</button></div>`;
       }
-      html = `<h3>${WM.bName(sel.type)}</h3><p>${mine ? '' : WM.t('enemyDot')}${status}</p>${lines.join('')}${row}`;
+      html = `<h3>${WM.bName(sel.type, fac)}</h3><p>${mine ? '' : WM.t('enemyDot')}${status}</p>${lines.join('')}${row}`;
     } else if (ui.placing && WM.BUILDINGS[ui.placing]) {
       const def = WM.BUILDINGS[ui.placing];
       let extra = '';
-      if (def.unit) { const u = WM.UNITS[def.unit]; extra = `<div class="kv"><span>${WM.t('unitHpDmgRange')}</span>${u.hp} / ${u.dmg} / ${u.range}</div>`; }
+      if (def.unit) { const u = WM.UNITS[WM.unitFor(s.faction, ui.placing)]; extra = `<div class="kv"><span>${WM.t('unitHpDmgRange')}</span>${u.hp} / ${u.dmg} / ${u.range}</div>`; }
       if (def.every) extra += `<div class="kv"><span>${WM.t('timer')}</span>${WM.t('everySec', { s: def.every })}</div>`;
       html = `<h3>${WM.bName(ui.placing)} · ${def.cost}</h3><p>${WM.bDesc(ui.placing)}</p>${extra}<p>${WM.t('cancelHint')}</p>`;
     } else {
@@ -343,12 +345,26 @@
     for (const x of $('diff').children) x.classList.toggle('on', x === b);
   });
   for (const x of $('diff').children) x.classList.toggle('on', x.dataset.d === difficulty);
+  // choosing your people
+  function syncFaction() {
+    for (const x of $('fac').children) x.classList.toggle('on', x.dataset.f === WM.playerFaction);
+    $('facHint').textContent = WM.t('facHint_' + WM.playerFaction);
+  }
+  $('fac').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-f]'); if (!b) return;
+    WM.playerFaction = b.dataset.f;
+    try { localStorage.setItem('wm-fac', WM.playerFaction); } catch (er) { /* ignore */ }
+    preview.sides[0].faction = WM.playerFaction;
+    syncFaction(); buildCards();
+  });
   $('startBtn').addEventListener('click', start);
   $('againBtn').addEventListener('click', () => { $('endScreen').classList.add('hidden'); $('startScreen').classList.remove('hidden'); });
 
   function start() {
     WM.Sound.init();
-    game = new WM.Game({ difficulty });
+    // the enemy is a random people
+    const foe = WM.FACTION_ORDER[Math.floor(Math.random() * WM.FACTION_ORDER.length)];
+    game = new WM.Game({ difficulty, factions: [WM.playerFaction, foe] });
     ai = new WM.AI(game, 1);
     ui.placing = null; ui.selected = null;
     WM.game = game; WM.ai = ai; WM.ui = ui; WM.view = view;
@@ -358,6 +374,7 @@
     ui.placing = 'keep';
     $('startScreen').classList.add('hidden');
     $('endScreen').classList.add('hidden');
+    buildCards();
     refreshPanel(true);
     toast(WM.t('tStart'));
   }
@@ -424,7 +441,7 @@
 
   function handleEvents() {
     for (const ev of game.events) {
-      if (ev.type === 'battle') toast(WM.t('tBattle'));
+      if (ev.type === 'battle') toast(WM.t('tBattle') + ' · ' + WM.t('enemyIs', { name: WM.fName(game.sides[1].faction) }));
       if (ev.type === 'alert') {
         const visible = ev.x > view.camX && ev.x < view.camX + view.vw;
         if (!visible) { toast(WM.t('tAttack'), true); WM.Sound.play('alarm'); }
@@ -478,12 +495,13 @@
 
   // a quiet battlefield behind the start screen
   const preview = new WM.Game({ difficulty: 'normal' });
+  preview.sides[0].faction = WM.playerFaction; preview.sides[1].faction = 'orcs';
   preview.placeKeep(0, 0, 5); preview.placeKeep(1, WM.COLS - 2, 5);
   WM.preview = preview;
 
   // language switching
   WM.onLang = function () {
-    buildCards();
+    buildCards(); syncFaction();
     syncMute();
     $('pauseBtn').textContent = paused ? WM.t('resume') : WM.t('pause');
     if (game) { refreshPanel(true); researchKey = ''; refreshResearch(); hud(); }

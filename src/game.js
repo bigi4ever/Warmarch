@@ -22,6 +22,7 @@
   class Game {
     constructor(opts) {
       this.difficulty = opts.difficulty || 'normal';
+      this.factions = opts.factions || ['kingdom', 'kingdom'];
       this.nextId = 1;
       this.time = 0;
       this.wave = 0;          // battle time in WAVE_TIME units, used for pacing
@@ -43,6 +44,7 @@
         gold: WM.START_GOLD,
         upgrades: { weapons: 0, armor: 0 },
         incomeMult: id === 1 ? WM.DIFFICULTY[this.difficulty].income : 1,
+        faction: this.factions[id],
         builder: { x: -999, y: -999, tx: null, ty: null, task: null, swing: 0, hidden: true },
         stats: { kills: 0, lost: 0, earned: 0, built: 0, spawned: 0 },
       }));
@@ -58,7 +60,7 @@
       if (!this.canPlaceKeep(side, col, row)) return null;
       const x = WM.ZONE_X[side] + (col + 1) * WM.CELL, y = WM.ZONE_TOP + (row + 1) * WM.CELL;
       const k = {
-        id: this.nextId++, kind: 'building', type: 'keep', side, col, row, cells: 2,
+        id: this.nextId++, kind: 'building', type: 'keep', side, col, row, cells: 2, fac: this.sides[side].faction,
         x, y, size: WM.KEEP.size, radius: WM.KEEP.size / 2,
         hp: WM.KEEP.hp, maxHp: WM.KEEP.hp, level: 1, state: 'active', cd: 0, invested: 0,
       };
@@ -135,7 +137,7 @@
       const c = WM.cellCenter(side, col, row);
       this.sides[side].gold -= def.cost;
       const b = {
-        id: this.nextId++, kind: 'building', type, side, col, row, x: c.x, y: c.y,
+        id: this.nextId++, kind: 'building', type, side, col, row, x: c.x, y: c.y, fac: this.sides[side].faction,
         size: WM.BUILDING_SIZE, radius: WM.BUILDING_SIZE / 2,
         hp: 1, maxHp: def.hp, level: 1, state: 'planned', progress: 0, cd: 0, invested: def.cost,
       };
@@ -223,6 +225,7 @@
       this.wave = Math.floor(this.time / WM.WAVE_TIME);
       for (const s of this.sides) this.updateBuilder(s, dt);
       for (const b of this.buildings) this.updateBuilding(b, dt);
+      this.auras = this.units.filter((u) => u.hp > 0 && WM.UNITS[u.type].aura);
       for (const u of this.units) this.updateUnit(u, dt);
       this.separate();
       for (const p of this.projectiles) this.updateProjectile(p, dt);
@@ -254,7 +257,8 @@
         const def = WM.BUILDINGS[b.type];
         if (def.income) pay(def.income[b.level - 1]);
         else if (def.unit) {
-          for (let i = 0; i < def.count; i++) this.spawnUnit(b.side, def.unit, b.level, b.y);
+          const ut = WM.unitFor(s.faction, b.type), n = WM.countFor(s.faction, b.type);
+          for (let i = 0; i < n; i++) this.spawnUnit(b.side, ut, b.level, b.y);
           this.effects.push({ type: 'ring', x: b.x, y: b.y, r: 6, max: 30, t: 0, life: 0.4, color: WM.SIDE_COLORS[b.side].light });
         }
       }
@@ -279,7 +283,12 @@
 
     unitDamage(u) {
       const d = WM.UNITS[u.type];
-      return d.dmg * WM.TIER_MULT[u.level - 1] * (1 + 0.15 * this.sides[u.side].upgrades.weapons);
+      let m = 1;
+      // war drums: allies near a drummer hit harder
+      if (this.auras) for (const a of this.auras) {
+        if (a.side === u.side && a.hp > 0 && Math.abs(a.x - u.x) < WM.UNITS[a.type].auraRange && dist(a, u) < WM.UNITS[a.type].auraRange) { m = 1 + WM.UNITS[a.type].aura; break; }
+      }
+      return d.dmg * WM.TIER_MULT[u.level - 1] * (1 + 0.15 * this.sides[u.side].upgrades.weapons) * m;
     }
 
     unitArmor(u) {
@@ -391,6 +400,18 @@
       const d = WM.UNITS[u.type];
       u.cd -= dt;
       u.anim += dt;
+      if (u.raiseCd > 0) u.raiseCd -= dt;
+      // war drums also slowly mend nearby allies
+      if (this.auras && this.auras.length && u.hp < u.maxHp) for (const a of this.auras) {
+        const ad = WM.UNITS[a.type];
+        if (ad.regen && a.side === u.side && Math.abs(a.x - u.x) < ad.auraRange && dist(a, u) < ad.auraRange) { u.hp = Math.min(u.maxHp, u.hp + u.maxHp * ad.regen * dt); break; }
+      }
+      if (u.plague > 0) {
+        // plague eats a share of maximum health, ignoring armour
+        u.plague -= dt;
+        u.hp -= u.maxHp * u.plagueRate * dt;
+        if (u.hp <= 0) { this.kill(u, u.plagueSide); return; }
+      }
       u.hitFlash = Math.max(0, u.hitFlash - dt);
       // clerics heal first
       if (d.heal && u.cd <= 0) {
@@ -403,6 +424,7 @@
         if (best) {
           const amt = d.heal * WM.TIER_MULT[u.level - 1];
           best.hp = Math.min(best.maxHp, best.hp + amt);
+          best.plague = 0; // holy healing cures the plague
           u.cd = d.cd;
           this.effects.push({ type: 'heal', x: best.x, y: best.y, sx: u.x, sy: u.y, t: 0, life: 0.45 });
           this.sfx('heal', u.x);
@@ -425,16 +447,24 @@
           u.attackAnim = 0.18;
           let dmg = this.unitDamage(u);
           if (d.vsMounted && t.kind === 'unit' && WM.UNITS[t.type].mounted) dmg *= d.vsMounted;
+          const fx = (d.pierce || d.plague || d.vsUndead || d.lifesteal) ? { pierce: d.pierce, plague: d.plague, vsUndead: d.vsUndead, lifesteal: d.lifesteal, by: u } : null;
           if (d.sfx) this.sfx(d.sfx, u.x);
           if (d.proj) {
             this.projectiles.push({
               type: d.proj, x: u.x + u.face * 8, y: u.y - 6, sx: u.x, sy: u.y, target: t, tx: t.x, ty: t.y,
-              speed: d.proj === 'rock' ? 260 : d.proj === 'fire' ? 330 : 480,
-              dmg, side: u.side, splash: d.splash || 0, vsBuilding: d.vsBuilding || 1,
+              speed: d.proj === 'rock' || d.proj === 'corpse' ? 260 : d.proj === 'fire' || d.proj === 'plague' ? 330 : d.proj === 'axe' ? 400 : 480,
+              dmg, side: u.side, splash: d.splash || 0, vsBuilding: d.vsBuilding || 1, fx,
             });
           } else {
-            this.damage(t, dmg, u.side, 1);
+            this.damage(t, dmg, u.side, d.raze || 1, fx);
             this.effects.push({ type: 'spark', x: (u.x + t.x) / 2, y: (u.y + t.y) / 2, t: 0, life: 0.2 });
+            if (d.cleave) {
+              // the swing carries on into everyone standing next to the target
+              for (const e of this.units) {
+                if (e === t || e.side === u.side || e.hp <= 0 || WM.UNITS[e.type].flying) continue;
+                if (Math.abs(e.x - t.x) < 44 && dist(e, t) < 44) this.damage(e, dmg * d.cleave, u.side, 1, fx);
+              }
+            }
           }
         }
       } else {
@@ -489,11 +519,11 @@
         p.done = true;
         const alive = p.target && this.isTargetable(p.target);
         if (p.splash) {
-          this.effects.push({ type: 'boom', x: p.tx, y: p.ty, t: 0, life: 0.45, r: p.splash, fire: p.type === 'fire' });
-          this.sfx(p.type === 'rock' ? 'boom' : 'fireboom', p.tx);
-          this.splash(p.tx, p.ty, p.splash, p.dmg, p.side, p.vsBuilding, alive ? p.target : null);
+          this.effects.push({ type: 'boom', x: p.tx, y: p.ty, t: 0, life: 0.45, r: p.splash, fire: p.type === 'fire', plague: p.type === 'plague' || p.type === 'corpse' });
+          this.sfx(p.type === 'rock' || p.type === 'corpse' ? 'boom' : 'fireboom', p.tx);
+          this.splash(p.tx, p.ty, p.splash, p.dmg, p.side, p.vsBuilding, alive ? p.target : null, p.fx);
         } else if (alive) {
-          this.damage(p.target, p.dmg, p.side, p.vsBuilding || 1);
+          this.damage(p.target, p.dmg, p.side, p.vsBuilding || 1, p.fx);
           if (p.type === 'holy') this.effects.push({ type: 'spark', x: p.tx, y: p.ty, t: 0, life: 0.25, color: '#fff6c2' });
         }
       } else {
@@ -502,11 +532,12 @@
       }
     }
 
-    splash(x, y, r, dmg, side, vsB, main) {
-      if (main) this.damage(main, dmg, side, vsB);
+    splash(x, y, r, dmg, side, vsB, main, fx) {
+      if (main) this.damage(main, dmg, side, vsB, fx);
+      const fxS = fx && fx.lifesteal ? Object.assign({}, fx, { lifesteal: 0 }) : fx;
       for (const u of this.units) {
         if (u.side === side || u.hp <= 0 || u === main) continue;
-        if (Math.hypot(u.x - x, u.y - y) < r + u.radius) this.damage(u, dmg * 0.6, side, 1);
+        if (Math.hypot(u.x - x, u.y - y) < r + u.radius) this.damage(u, dmg * 0.6, side, 1, fxS);
       }
       for (const b of this.buildings) {
         if (b.side === side || !this.isTargetable(b) || b === main) continue;
@@ -514,13 +545,25 @@
       }
     }
 
-    damage(t, amount, fromSide, vsB) {
+    damage(t, amount, fromSide, vsB, fx) {
       if (t.hp <= 0) return;
       let armor;
-      if (t.kind === 'unit') armor = this.unitArmor(t);
-      else { amount *= vsB; armor = t.type === 'keep' ? WM.KEEP.armor : WM.BUILDING_ARMOR + (t.level - 1); }
+      if (t.kind === 'unit') {
+        const td = WM.UNITS[t.type];
+        armor = this.unitArmor(t);
+        if (fx) {
+          if (fx.vsUndead && td.undead) amount *= fx.vsUndead;
+          if (fx.pierce) armor = 0;
+          if (fx.plague && !td.undead) {
+            t.plague = WM.PLAGUE_TIME;
+            t.plagueRate = Math.max(t.plague > 0 && t.plagueRate || 0, fx.plague);
+            t.plagueSide = fromSide;
+          }
+        }
+      } else { amount *= vsB; armor = t.type === 'keep' ? WM.KEEP.armor : WM.BUILDING_ARMOR + (t.level - 1); }
       const dealt = Math.max(1, amount - armor);
       t.hp -= dealt;
+      if (fx && fx.lifesteal && fx.by && fx.by.hp > 0) fx.by.hp = Math.min(fx.by.maxHp, fx.by.hp + dealt * fx.lifesteal);
       t.hitFlash = 0.12;
       if (t.hp <= 0) this.kill(t, fromSide);
     }
@@ -533,6 +576,7 @@
         killer.stats.kills++;
         this.sides[t.side].stats.lost++;
         this.effects.push({ type: 'die', x: t.x, y: t.y, t: 0, life: 0.5, side: t.side });
+        this.raiseDead(t);
       } else {
         bounty = t.type === 'keep' ? 0 : 30 + 20 * t.level;
         this.removeBuilding(t);
@@ -541,6 +585,22 @@
         killer.gold += bounty;
         killer.stats.earned += bounty;
         if (fromSide === 0) { this.floaters.push({ x: t.x, y: t.y - 30, text: '+' + bounty, t: 0, color: '#ffd76a' }); this.sfx('coin', t.x); }
+      }
+    }
+
+    // necromancers raise fallen foot soldiers nearby as skeletons on their side
+    raiseDead(t) {
+      const td = WM.UNITS[t.type];
+      if (td.flying || td.vsBuilding) return;
+      for (const n of this.units) {
+        const nd = WM.UNITS[n.type];
+        if (!nd.raise || n.hp <= 0 || n.raiseCd > 0 || n === t) continue;
+        if (Math.abs(n.x - t.x) > nd.raiseRange || dist(n, t) > nd.raiseRange) continue;
+        n.raiseCd = nd.raise;
+        const sk = this.spawnUnit(n.side, 'skeleton', n.level, t.y);
+        sk.x = t.x; sk.face = n.side === 0 ? 1 : -1;
+        this.effects.push({ type: 'ring', x: t.x, y: t.y, r: 4, max: 26, t: 0, life: 0.5, color: '#9dff9a' });
+        return;
       }
     }
 
