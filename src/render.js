@@ -21,14 +21,15 @@
     // battlefield road
     x.fillStyle = '#a88a5c';
     x.beginPath();
-    x.moveTo(300, WM.LANE_TOP - 10);
-    for (let px = 300; px <= 1300; px += 50) x.lineTo(px, WM.LANE_TOP - 10 + Math.sin(px / 90) * 8);
-    x.lineTo(1300, WM.LANE_BOTTOM + 10);
-    for (let px = 1300; px >= 300; px -= 50) x.lineTo(px, WM.LANE_BOTTOM + 10 + Math.sin(px / 70) * 8);
+    const R0 = WM.ROAD[0] - 20, R1 = WM.ROAD[1] + 20;
+    x.moveTo(R0, WM.LANE_TOP - 10);
+    for (let px = R0; px <= R1; px += 20) x.lineTo(px, WM.LANE_TOP - 10 + Math.sin(px / 90) * 8);
+    x.lineTo(R1, WM.LANE_BOTTOM + 10);
+    for (let px = R1; px >= R0; px -= 20) x.lineTo(px, WM.LANE_BOTTOM + 10 + Math.sin(px / 70) * 8);
     x.closePath(); x.fill();
     for (let i = 0; i < 1400; i++) {
       x.fillStyle = rnd() < 0.5 ? 'rgba(80,55,25,0.18)' : 'rgba(255,240,200,0.12)';
-      x.beginPath(); x.arc(320 + rnd() * 960, WM.LANE_TOP + rnd() * (WM.LANE_BOTTOM - WM.LANE_TOP), 1 + rnd() * 2.5, 0, TAU); x.fill();
+      x.beginPath(); x.arc(WM.ROAD[0] + rnd() * (WM.ROAD[1] - WM.ROAD[0]), WM.LANE_TOP + rnd() * (WM.LANE_BOTTOM - WM.LANE_TOP), 1 + rnd() * 2.5, 0, TAU); x.fill();
     }
     // centre line marker
     x.strokeStyle = 'rgba(70,45,20,0.25)'; x.setLineDash([10, 14]); x.lineWidth = 3;
@@ -47,9 +48,20 @@
       x.strokeStyle = WM.SIDE_COLORS[s].dark; x.lineWidth = 4;
       x.strokeRect(zx - 6, WM.ZONE_TOP - 6, zw + 12, zh + 12);
     }
+    // castle grounds behind each courtyard
+    for (const s of [0, 1]) {
+      const kx = WM.KEEP_X[s];
+      x.fillStyle = 'rgba(0,0,0,0.2)'; x.beginPath(); x.ellipse(kx, WM.KEEP_Y + 12, 78, 96, 0, 0, TAU); x.fill();
+      x.fillStyle = '#9a8f78'; x.beginPath(); x.ellipse(kx, WM.KEEP_Y, 76, 92, 0, 0, TAU); x.fill();
+      for (let i = 0; i < 160; i++) {
+        const a = rnd() * TAU, rr = Math.sqrt(rnd());
+        x.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.12)';
+        x.fillRect(kx + Math.cos(a) * rr * 70, WM.KEEP_Y + Math.sin(a) * rr * 86, 5, 3);
+      }
+    }
     // trees along the top and bottom
     for (let i = 0; i < 70; i++) {
-      const px = 300 + rnd() * 1000, py = rnd() < 0.5 ? 20 + rnd() * 60 : WM.H - 80 + rnd() * 60;
+      const px = WM.ROAD[0] + rnd() * (WM.ROAD[1] - WM.ROAD[0]), py = rnd() < 0.5 ? 20 + rnd() * 60 : WM.H - 80 + rnd() * 60;
       x.fillStyle = 'rgba(0,0,0,0.25)'; x.beginPath(); x.ellipse(px + 4, py + 10, 16, 7, 0, 0, TAU); x.fill();
       x.fillStyle = '#2e5226'; x.beginPath(); x.arc(px, py, 15 + rnd() * 6, 0, TAU); x.fill();
       x.fillStyle = '#3f6b31'; x.beginPath(); x.arc(px - 4, py - 4, 9 + rnd() * 4, 0, TAU); x.fill();
@@ -146,53 +158,235 @@
     x.fillStyle = col.main; x.beginPath(); x.moveTo(0, -h - 30); x.quadraticCurveTo(14, -h - 32 + wave, 30, -h - 26 + wave); x.lineTo(0, -h - 14); x.closePath(); x.fill();
   }
 
-  // ---- units ------------------------------------------------------------
+  // ---- units: little soldiers drawn facing right, feet at y = 0 ----------
+  const SKINS = ['#f1c9a0', '#e0ac69', '#c68642', '#8d5524'];
+  const PANTS = '#4a3626', BOOT = '#2b1d12', STEEL = '#c4ccd4', STEEL_D = '#7d8791', WOOD = '#7a5230';
+
+  function limb(x, x1, y1, x2, y2, w, c) {
+    x.strokeStyle = c; x.lineWidth = w; x.lineCap = 'round';
+    x.beginPath(); x.moveTo(x1, y1); x.lineTo(x2, y2); x.stroke();
+  }
+  function disc(x, cx, cy, r, c) { x.fillStyle = c; x.beginPath(); x.arc(cx, cy, r, 0, TAU); x.fill(); }
+  function rrect(x, px, py, w, h, r) {
+    x.beginPath(); x.moveTo(px + r, py); x.arcTo(px + w, py, px + w, py + h, r); x.arcTo(px + w, py + h, px, py + h, r);
+    x.arcTo(px, py + h, px, py, r); x.arcTo(px, py, px + w, py, r); x.closePath();
+  }
+
+  // o: { k, walk, atk (0..1), col, tier, skin, head, weapon, shield, legs, flash, robe }
+  function drawHuman(x, o) {
+    const k = o.k, w = o.walk, col = o.col;
+    const body = o.flash ? '#fff' : o.robe || col.main;
+    const gold = o.tier > 1 ? '#ffd76a' : col.light;
+    const hipY = -9 * k;
+    // legs
+    if (o.legs !== false) {
+      if (o.robeLong) {
+        x.fillStyle = body; x.beginPath(); x.moveTo(-4 * k, hipY); x.lineTo(4 * k, hipY); x.lineTo(5 * k + w * 0.4 * k, -0.5 * k); x.lineTo(-5 * k - w * 0.4 * k, -0.5 * k); x.closePath(); x.fill();
+        disc(x, -2 * k - w * 0.6 * k, -0.6 * k, 1.6 * k, BOOT); disc(x, 2 * k + w * 0.6 * k, -0.6 * k, 1.6 * k, BOOT);
+      } else {
+        limb(x, -1.4 * k, hipY, -1.4 * k - w * k, -1.2 * k, 2.8 * k, PANTS);
+        limb(x, 1.4 * k, hipY, 1.4 * k + w * k, -1.2 * k, 2.8 * k, PANTS);
+        x.fillStyle = BOOT;
+        x.beginPath(); x.ellipse(-1 * k - w * k, -0.9 * k, 2 * k, 1.2 * k, 0, 0, TAU); x.fill();
+        x.beginPath(); x.ellipse(1.8 * k + w * k, -0.9 * k, 2 * k, 1.2 * k, 0, 0, TAU); x.fill();
+      }
+    }
+    // back arm
+    limb(x, -1.5 * k, -17 * k, -3 * k - w * 0.6 * k, -11 * k, 2.4 * k, col.dark);
+    // torso
+    x.fillStyle = body; rrect(x, -4 * k, -19.5 * k, 8 * k, 11.5 * k, 2.6 * k); x.fill();
+    x.strokeStyle = 'rgba(0,0,0,0.35)'; x.lineWidth = 1; x.stroke();
+    if (o.armour) { x.fillStyle = STEEL; rrect(x, -3.4 * k, -19 * k, 6.8 * k, 6 * k, 2 * k); x.fill(); }
+    x.fillStyle = '#5a3a1e'; x.fillRect(-4 * k, -11.5 * k, 8 * k, 1.5 * k);
+    x.fillStyle = gold; x.fillRect(-0.6 * k, -11.5 * k, 1.6 * k, 1.5 * k);
+    // head
+    const hx = 0.4 * k, hy = -23.5 * k;
+    disc(x, hx, hy, 3.9 * k, o.skin);
+    x.fillStyle = '#1b120b'; x.fillRect(hx + 1.6 * k, hy - 0.9 * k, 1 * k, 1.2 * k);
+    drawHead(x, o, hx, hy, k, gold);
+    // shield on the forward side
+    if (o.shield) {
+      x.fillStyle = o.flash ? '#fff' : col.main;
+      x.beginPath(); x.moveTo(2 * k, -18 * k); x.lineTo(7 * k, -18 * k); x.lineTo(7 * k, -12 * k); x.quadraticCurveTo(7 * k, -8 * k, 4.5 * k, -6.5 * k); x.quadraticCurveTo(2 * k, -8 * k, 2 * k, -12 * k); x.closePath(); x.fill();
+      x.strokeStyle = gold; x.lineWidth = 1.2 * k; x.stroke();
+      limb(x, 4.5 * k, -16.5 * k, 4.5 * k, -10 * k, 1 * k, gold);
+    }
+    drawWeapon(x, o, k, gold);
+  }
+
+  function drawHead(x, o, hx, hy, k, gold) {
+    const col = o.col;
+    switch (o.head) {
+      case 'helmet':
+        x.fillStyle = STEEL; x.beginPath(); x.arc(hx, hy - 0.4 * k, 4.3 * k, Math.PI, 0); x.fill();
+        x.fillRect(hx - 4.3 * k, hy - 0.8 * k, 8.6 * k, 1.4 * k);
+        x.fillStyle = STEEL_D; x.fillRect(hx + 2.2 * k, hy - 0.5 * k, 1 * k, 3 * k);
+        if (o.tier > 1) { x.fillStyle = gold; x.beginPath(); x.ellipse(hx - 1 * k, hy - 5.2 * k, 3.5 * k, 1.4 * k, -0.3, 0, TAU); x.fill(); }
+        break;
+      case 'greathelm':
+        x.fillStyle = STEEL; x.beginPath(); x.arc(hx, hy, 4.4 * k, 0, TAU); x.fill();
+        x.fillStyle = '#222'; x.fillRect(hx + 0.5 * k, hy - 0.8 * k, 4 * k, 1.2 * k);
+        x.fillStyle = col.main; x.beginPath(); x.moveTo(hx - 1 * k, hy - 4 * k); x.quadraticCurveTo(hx - 7 * k, hy - 8 * k, hx - 9 * k, hy - 2 * k); x.quadraticCurveTo(hx - 5 * k, hy - 4 * k, hx - 1 * k, hy - 2.5 * k); x.fill();
+        break;
+      case 'hood':
+        x.fillStyle = col.dark; x.beginPath(); x.arc(hx - 0.6 * k, hy - 0.3 * k, 4.6 * k, 0, TAU); x.fill();
+        x.beginPath(); x.moveTo(hx - 4 * k, hy - 1 * k); x.lineTo(hx - 7.5 * k, hy + 3 * k); x.lineTo(hx - 3 * k, hy + 3 * k); x.fill();
+        disc(x, hx + 1.2 * k, hy + 0.3 * k, 2.8 * k, o.skin);
+        x.fillStyle = '#1b120b'; x.fillRect(hx + 2 * k, hy - 0.4 * k, 1 * k, 1.1 * k);
+        break;
+      case 'wizard':
+        x.fillStyle = col.dark;
+        x.beginPath(); x.ellipse(hx, hy - 2.6 * k, 6.5 * k, 1.6 * k, 0, 0, TAU); x.fill();
+        x.beginPath(); x.moveTo(hx - 3.6 * k, hy - 3 * k); x.quadraticCurveTo(hx - 1 * k, hy - 9 * k, hx - 4.5 * k, hy - 13 * k); x.lineTo(hx + 3.6 * k, hy - 3 * k); x.closePath(); x.fill();
+        disc(x, hx - 0.3 * k, hy - 6 * k, 0.9 * k, gold);
+        x.fillStyle = '#ddd'; x.beginPath(); x.moveTo(hx - 0.5 * k, hy + 2 * k); x.lineTo(hx + 3.5 * k, hy + 2 * k); x.lineTo(hx + 1.2 * k, hy + 7 * k); x.closePath(); x.fill();
+        break;
+      case 'mitre':
+        x.fillStyle = '#f4efe1'; x.beginPath(); x.arc(hx - 0.4 * k, hy - 0.2 * k, 4.5 * k, Math.PI * 0.75, Math.PI * 2.25); x.fill();
+        x.beginPath(); x.moveTo(hx - 3 * k, hy - 3 * k); x.lineTo(hx, hy - 9 * k); x.lineTo(hx + 3 * k, hy - 3 * k); x.closePath(); x.fill();
+        limb(x, hx, hy - 7.5 * k, hx, hy - 3.5 * k, 0.9 * k, '#d9a72b');
+        break;
+      case 'straw':
+        x.fillStyle = '#d9b456'; x.beginPath(); x.ellipse(hx, hy - 2.4 * k, 6.2 * k, 1.5 * k, 0, 0, TAU); x.fill();
+        x.beginPath(); x.arc(hx, hy - 2.6 * k, 3.2 * k, Math.PI, 0); x.fill();
+        x.fillStyle = o.col.main; x.fillRect(hx - 3.2 * k, hy - 3.4 * k, 6.4 * k, 0.9 * k);
+        break;
+    }
+  }
+
+  function drawWeapon(x, o, k, gold) {
+    const a = o.atk, sx = 1.5 * k, sy = -17 * k; // shoulder
+    switch (o.weapon) {
+      case 'sword': {
+        const th = 0.5 + a * 2.0; // arm angle from straight down, forward
+        const hx = sx + Math.sin(th) * 6 * k, hy = sy + Math.cos(th) * 6 * k;
+        limb(x, sx, sy, hx, hy, 2.4 * k, o.col.dark);
+        const bl = th + 1.9 - a * 1.5;
+        limb(x, hx, hy, hx + Math.sin(bl) * 11 * k, hy + Math.cos(bl) * 11 * k, 1.6 * k, STEEL);
+        limb(x, hx - Math.cos(bl) * 2 * k, hy + Math.sin(bl) * 2 * k, hx + Math.cos(bl) * 2 * k, hy - Math.sin(bl) * 2 * k, 1.2 * k, gold);
+        break;
+      }
+      case 'bow': {
+        const bx = 7.5 * k, by = -16 * k, pull = a > 0 ? 0 : 2.5 * k;
+        limb(x, sx, sy, bx, by, 2.2 * k, o.col.dark);
+        x.strokeStyle = WOOD; x.lineWidth = 1.5 * k; x.beginPath(); x.arc(bx - 3 * k, by, 8 * k, -1.1, 1.1); x.stroke();
+        const tx = bx - 3 * k + Math.cos(1.1) * 8 * k, ty = Math.sin(1.1) * 8 * k;
+        x.strokeStyle = '#eee'; x.lineWidth = 0.7 * k; x.beginPath(); x.moveTo(tx, by - ty); x.lineTo(bx - 2 * k - pull, by); x.lineTo(tx, by + ty); x.stroke();
+        if (!a) limb(x, bx - 2 * k - pull, by, bx + 5 * k, by, 0.8 * k, '#6b4a24');
+        break;
+      }
+      case 'staff': case 'holy': {
+        const hx = 5 * k + a * 2 * k, hy = -13 * k - a * 3 * k;
+        limb(x, sx, sy, hx, hy, 2.2 * k, o.col.dark);
+        limb(x, hx, hy - 10 * k, hx, hy + 12 * k, 1.4 * k, WOOD);
+        if (o.weapon === 'staff') {
+          disc(x, hx, hy - 11 * k, (2.6 + a * 1.5) * k, 'rgba(255,150,40,0.45)');
+          disc(x, hx, hy - 11 * k, 1.5 * k, '#ffd36a');
+        } else {
+          limb(x, hx, hy - 14 * k, hx, hy - 8 * k, 1.2 * k, '#d9a72b');
+          limb(x, hx - 2 * k, hy - 12 * k, hx + 2 * k, hy - 12 * k, 1.2 * k, '#d9a72b');
+        }
+        break;
+      }
+      case 'hammer': {
+        const th = 0.6 + a * 1.8;
+        const hx = sx + Math.sin(th) * 6 * k, hy = sy + Math.cos(th) * 6 * k;
+        limb(x, sx, sy, hx, hy, 2.2 * k, o.col.dark);
+        const bl = th + 2.2;
+        const ex = hx + Math.sin(bl) * 6 * k, ey = hy + Math.cos(bl) * 6 * k;
+        limb(x, hx, hy, ex, ey, 1.2 * k, WOOD);
+        x.save(); x.translate(ex, ey); x.rotate(-bl); x.fillStyle = '#8a8f96'; x.fillRect(-2.2 * k, -1.2 * k, 4.4 * k, 2.4 * k); x.restore();
+        break;
+      }
+      case 'lance': {
+        const thrust = a * 5 * k;
+        limb(x, sx, sy, 6 * k + thrust, -14 * k, 2.2 * k, o.col.dark);
+        limb(x, -4 * k + thrust, -12 * k, 22 * k + thrust, -19 * k, 1.5 * k, WOOD);
+        x.fillStyle = STEEL; x.beginPath(); x.moveTo(25 * k + thrust, -19.8 * k); x.lineTo(20 * k + thrust, -20 * k); x.lineTo(20.6 * k + thrust, -17.4 * k); x.closePath(); x.fill();
+        x.fillStyle = o.col.main; x.beginPath(); x.moveTo(15 * k + thrust, -17 * k); x.lineTo(19 * k + thrust, -18.2 * k); x.lineTo(16 * k + thrust, -14.5 * k); x.closePath(); x.fill();
+        break;
+      }
+    }
+  }
+
+  function drawHorse(x, k, w, col, flash) {
+    const legs = [[-6.5, 1], [-4, -1], [4.5, -1], [7, 1]];
+    for (const [lx, ph] of legs) {
+      const sw = w * ph * 1.4;
+      limb(x, lx * k, -9 * k, lx * k + sw * k, -1 * k, 2.4 * k, '#5c3e22');
+      disc(x, lx * k + sw * k, -0.8 * k, 1.3 * k, '#2b1d12');
+    }
+    x.fillStyle = flash ? '#fff' : '#8a5f37';
+    x.beginPath(); x.ellipse(0, -12 * k, 10 * k, 4.8 * k, 0, 0, TAU); x.fill();
+    // neck and head
+    x.beginPath(); x.moveTo(6 * k, -15 * k); x.lineTo(10.5 * k, -23 * k); x.lineTo(13.5 * k, -21 * k); x.lineTo(9.5 * k, -11 * k); x.closePath(); x.fill();
+    x.beginPath(); x.ellipse(13.5 * k, -22 * k, 4 * k, 2.1 * k, 0.35, 0, TAU); x.fill();
+    x.fillStyle = '#3d2814'; x.beginPath(); x.moveTo(9.5 * k, -23.5 * k); x.lineTo(6 * k, -15 * k); x.lineTo(7.5 * k, -15 * k); x.lineTo(11 * k, -23 * k); x.fill();
+    limb(x, -9.5 * k, -13 * k, -13 * k, -6 * k + w * 0.5 * k, 2 * k, '#3d2814');
+    // caparison
+    x.fillStyle = col.main; x.beginPath(); x.moveTo(-8 * k, -14 * k); x.lineTo(6 * k, -14 * k); x.lineTo(5 * k, -7 * k); x.lineTo(-7 * k, -7 * k); x.closePath(); x.fill();
+    x.fillStyle = col.light; x.fillRect(-7 * k, -8.2 * k, 12 * k, 1.2 * k);
+  }
+
+  function drawCatapult(x, k, a, col, flash) {
+    const arm = a > 0 ? -0.2 : -1.25; // angle of the throwing arm
+    x.fillStyle = flash ? '#fff' : WOOD;
+    x.fillRect(-11 * k, -7 * k, 22 * k, 3.5 * k);
+    limb(x, -2 * k, -6 * k, 2 * k, -15 * k, 2 * k, '#5c3e22');
+    limb(x, 6 * k, -6 * k, 2 * k, -15 * k, 2 * k, '#5c3e22');
+    x.save(); x.translate(2 * k, -14 * k); x.rotate(arm);
+    limb(x, 0, 0, -15 * k, 0, 2 * k, '#6b4a24');
+    x.fillStyle = '#3a2a1a'; x.beginPath(); x.arc(-15 * k, -1.5 * k, 2.6 * k, 0, Math.PI); x.fill();
+    if (!a) disc(x, -15 * k, -2.5 * k, 1.8 * k, '#6d6a63');
+    x.restore();
+    x.fillStyle = col.main; x.fillRect(-11 * k, -9 * k, 6 * k, 2.4 * k);
+    for (const wx of [-7.5, 7.5]) {
+      disc(x, wx * k, -2.6 * k, 3.4 * k, '#3a2a1a');
+      disc(x, wx * k, -2.6 * k, 1.1 * k, '#8a6a44');
+    }
+  }
+
+  const UNIT_SCALE = 1.3; // figures are drawn larger than their collision circle
+  const LOOK = {
+    footman: { head: 'helmet', weapon: 'sword', shield: true, armour: true },
+    archer: { head: 'hood', weapon: 'bow' },
+    mage: { head: 'wizard', weapon: 'staff', robeLong: true, robeDark: true },
+    cleric: { head: 'mitre', weapon: 'holy', robeLong: true, robe: '#f1ead8' },
+  };
+
   function drawUnit(x, u) {
     const col = WM.SIDE_COLORS[u.side];
     const r = u.radius;
-    const bob = u.moving ? Math.sin(u.anim * 10) * 1.5 : 0;
-    x.save(); x.translate(u.x, u.y);
-    x.fillStyle = 'rgba(0,0,0,0.3)'; x.beginPath(); x.ellipse(0, r * 0.8, r * 1.1, r * 0.45, 0, 0, TAU); x.fill();
-    x.translate(0, bob);
-    x.scale(u.face, 1);
-    const body = u.hitFlash > 0 ? '#fff' : col.main;
-    const lunge = u.attackAnim ? 4 : 0;
-    switch (u.type) {
-      case 'knight':
-        x.fillStyle = '#7a5532'; x.beginPath(); x.ellipse(0, r * 0.25, r * 1.25, r * 0.6, 0, 0, TAU); x.fill();
-        x.fillStyle = '#5c3e22'; x.beginPath(); x.ellipse(r * 1.05, -r * 0.1, r * 0.45, r * 0.3, -0.5, 0, TAU); x.fill();
-        circle(x, -r * 0.1, -r * 0.45, r * 0.62, body, col.dark);
-        x.strokeStyle = '#e8e8e8'; x.lineWidth = 2.5; x.beginPath(); x.moveTo(0, -r * 0.5); x.lineTo(r * 1.6 + lunge, -r * 0.9); x.stroke();
-        break;
-      case 'catapult':
-        x.fillStyle = '#7a5532'; x.fillRect(-r, -r * 0.3, r * 2, r * 0.7);
-        x.fillStyle = '#3a2a1a'; for (const wx of [-r * 0.65, r * 0.65]) { x.beginPath(); x.arc(wx, r * 0.45, r * 0.35, 0, TAU); x.fill(); }
-        x.strokeStyle = '#5c3e22'; x.lineWidth = 3; x.beginPath(); x.moveTo(-r * 0.4, -r * 0.2);
-        x.lineTo(u.attackAnim ? r * 0.6 : -r * 1.0, -r * 1.2); x.stroke();
-        x.fillStyle = body; x.fillRect(-r * 0.9, -r * 0.55, r * 0.5, r * 0.3);
-        break;
-      default:
-        circle(x, 0, 0, r, body, col.dark);
-        if (u.type === 'footman') {
-          x.fillStyle = col.light; x.fillRect(-r * 0.9, -r * 0.3, r * 0.55, r * 0.9);
-          x.strokeStyle = '#eee'; x.lineWidth = 2.2; x.beginPath(); x.moveTo(r * 0.3, 0); x.lineTo(r * 1.3 + lunge, -r * 0.6); x.stroke();
-        } else if (u.type === 'archer') {
-          x.strokeStyle = '#6b4a24'; x.lineWidth = 2; x.beginPath(); x.arc(r * 0.7, 0, r * 0.8, -1.2, 1.2); x.stroke();
-          x.strokeStyle = '#ddd'; x.lineWidth = 1; x.beginPath(); x.moveTo(r * 0.7 + Math.cos(-1.2) * r * 0.8, Math.sin(-1.2) * r * 0.8); x.lineTo(r * 0.7 + Math.cos(1.2) * r * 0.8, Math.sin(1.2) * r * 0.8); x.stroke();
-        } else if (u.type === 'mage') {
-          x.fillStyle = col.dark; x.beginPath(); x.moveTo(-r * 0.8, -r * 0.4); x.lineTo(r * 0.1, -r * 2); x.lineTo(r * 0.8, -r * 0.4); x.closePath(); x.fill();
-          x.fillStyle = '#ffb347'; x.beginPath(); x.arc(r * 1.1, -r * 0.2, 3, 0, TAU); x.fill();
-        } else if (u.type === 'cleric') {
-          x.fillStyle = '#f4efe1'; x.beginPath(); x.arc(0, 0, r * 0.65, 0, TAU); x.fill();
-          x.strokeStyle = '#d9a72b'; x.lineWidth = 2.2; x.beginPath(); x.moveTo(0, -r * 0.45); x.lineTo(0, r * 0.45); x.moveTo(-r * 0.3, -r * 0.1); x.lineTo(r * 0.3, -r * 0.1); x.stroke();
-        }
+    const walk = u.moving ? Math.sin(u.anim * 9) * 2.4 : 0;
+    const atk = u.attackAnim ? u.attackAnim / 0.18 : 0;
+    const flash = u.hitFlash > 0;
+    const skin = SKINS[u.id % SKINS.length];
+    x.save(); x.translate(u.x, u.y + r * 0.7);
+    x.fillStyle = 'rgba(0,0,0,0.28)'; x.beginPath(); x.ellipse(0, 0, r * 1.3, r * 0.45, 0, 0, TAU); x.fill();
+    x.scale(u.face * UNIT_SCALE, UNIT_SCALE);
+    if (u.type === 'knight') {
+      const k = r / 12;
+      drawHorse(x, k, walk, col, flash);
+      x.save(); x.translate(-1 * k, -5 * k);
+      drawHuman(x, { k: k * 0.95, walk: 0, atk, col, tier: u.level, skin, head: 'greathelm', weapon: 'lance', legs: false, armour: true, flash });
+      x.restore();
+    } else if (u.type === 'catapult') {
+      drawCatapult(x, r / 12, atk, col, flash);
+    } else {
+      const L = LOOK[u.type];
+      const o = Object.assign({ k: r / 11, walk, atk, col, tier: u.level, skin, flash }, L);
+      if (L.robeDark) o.robe = col.dark;
+      if (u.type === 'cleric') o.robe = '#f1ead8';
+      drawHuman(x, o);
+      if (u.type === 'cleric') { x.fillStyle = col.main; x.fillRect(-1 * o.k, -19 * o.k, 2 * o.k, 10 * o.k); }
     }
     x.restore();
+    const top = u.y + r * 0.7 - UNIT_SCALE * (u.type === 'catapult' ? r * 1.4 : u.type === 'knight' ? r * 2.5 : r * 2.75);
     if (u.level > 1) {
       x.fillStyle = '#ffd76a';
-      for (let i = 0; i < u.level - 1; i++) { x.beginPath(); x.arc(u.x - 3 + i * 6, u.y - r - 9, 2, 0, TAU); x.fill(); }
+      for (let i = 0; i < u.level - 1; i++) { x.beginPath(); x.arc(u.x - 3 + i * 6, top - 8, 2, 0, TAU); x.fill(); }
     }
-    if (u.hp < u.maxHp) hpBar(x, u.x, u.y - r - 6, r * 2, Math.max(0, u.hp / u.maxHp));
+    if (u.hp < u.maxHp) hpBar(x, u.x, top - 4, Math.max(18, r * 1.8), Math.max(0, u.hp / u.maxHp));
   }
 
   function circle(x, cx, cy, r, fill, stroke) {
@@ -202,13 +396,14 @@
 
   function drawBuilder(x, bd, side, t) {
     const col = WM.SIDE_COLORS[side];
-    x.save(); x.translate(bd.x, bd.y);
-    x.fillStyle = 'rgba(0,0,0,0.3)'; x.beginPath(); x.ellipse(0, 9, 10, 4, 0, 0, TAU); x.fill();
-    circle(x, 0, 0, 9, '#e9c46a', col.dark);
-    x.fillStyle = col.main; x.beginPath(); x.arc(0, -3, 9, Math.PI, 0); x.fill();
-    const sw = bd.working ? Math.sin(t * 14) * 0.9 : 0.3;
-    x.rotate(sw); x.strokeStyle = '#6b4a24'; x.lineWidth = 2.5; x.beginPath(); x.moveTo(6, 0); x.lineTo(16, -8); x.stroke();
-    x.fillStyle = '#888'; x.fillRect(13, -12, 7, 5);
+    const moving = bd.lx != null && (Math.abs(bd.lx - bd.x) + Math.abs(bd.ly - bd.y)) > 0.01;
+    if (bd.lx != null && bd.x !== bd.lx) bd.face = bd.x > bd.lx ? 1 : -1;
+    bd.lx = bd.x; bd.ly = bd.y;
+    x.save(); x.translate(bd.x, bd.y + 8);
+    x.fillStyle = 'rgba(0,0,0,0.28)'; x.beginPath(); x.ellipse(0, 0, 11, 4, 0, 0, TAU); x.fill();
+    x.scale(bd.face || (side === 0 ? 1 : -1), 1);
+    const swing = bd.working ? (Math.sin(t * 12) + 1) / 2 : 0;
+    drawHuman(x, { k: 0.95, walk: moving ? Math.sin(t * 14) * 2.4 : 0, atk: swing, col, tier: 1, skin: SKINS[side], head: 'straw', weapon: 'hammer', robe: '#a0773f' });
     x.restore();
   }
 

@@ -7,8 +7,9 @@ WM.CELL = 60;           // build grid cell size
 WM.COLS = 4;
 WM.ROWS = 12;
 WM.ZONE_TOP = 90;
-WM.ZONE_X = [30, 1330]; // left edge of each side's build zone
-WM.KEEP_X = [345, 1255];
+WM.ZONE_X = [165, 1195]; // left edge of each side's build zone (in front of the keep)
+WM.KEEP_X = [85, 1515];  // keeps sit at the far ends, behind the courtyards
+WM.ROAD = [420, 1180];   // open battlefield between the courtyards
 WM.KEEP_Y = 450;
 WM.LANE_TOP = 110;
 WM.LANE_BOTTOM = 790;
@@ -38,18 +39,18 @@ WM.UNITS = {
 };
 
 WM.BUILDINGS = {
-  barracks:  { name: 'Barracks',       cost: 100, hp: 500, unit: 'footman',  count: 2, up: [150, 250], desc: 'Two sturdy melee soldiers every wave.' },
-  range:     { name: 'Archery Range',  cost: 120, hp: 450, unit: 'archer',   count: 2, up: [170, 280], desc: 'Two archers every wave. Fragile, good damage.' },
-  stable:    { name: 'Stable',         cost: 180, hp: 550, unit: 'knight',   count: 1, up: [220, 340], desc: 'A fast, heavily armoured knight.' },
-  magetower: { name: 'Mage Tower',     cost: 220, hp: 450, unit: 'mage',     count: 1, up: [260, 380], desc: 'A mage whose fireballs hit groups.' },
-  temple:    { name: 'Temple',         cost: 160, hp: 450, unit: 'cleric',   count: 1, up: [200, 300], desc: 'A cleric who heals nearby allies.' },
-  workshop:  { name: 'Siege Workshop', cost: 260, hp: 550, unit: 'catapult', count: 1, up: [280, 400], desc: 'Long range, triple damage to buildings.' },
-  tower:     { name: 'Watchtower',     cost: 140, hp: 750, defense: { dmg: 16, range: 240, cd: 1.0 }, up: [160, 260], desc: 'Shoots enemies that reach your base.' },
-  market:    { name: 'Market',         cost: 120, hp: 400, income: [12, 24, 40], up: [150, 220], desc: 'Extra gold every wave.' },
+  barracks:  { name: 'Barracks',       cost: 100, hp: 800, unit: 'footman',  count: 2, up: [150, 250], desc: 'Two sturdy melee soldiers every wave.' },
+  range:     { name: 'Archery Range',  cost: 120, hp: 720, unit: 'archer',   count: 2, up: [170, 280], desc: 'Two archers every wave. Fragile, good damage.' },
+  stable:    { name: 'Stable',         cost: 180, hp: 880, unit: 'knight',   count: 1, up: [220, 340], desc: 'A fast, heavily armoured knight.' },
+  magetower: { name: 'Mage Tower',     cost: 220, hp: 720, unit: 'mage',     count: 1, up: [260, 380], desc: 'A mage whose fireballs hit groups.' },
+  temple:    { name: 'Temple',         cost: 160, hp: 720, unit: 'cleric',   count: 1, up: [200, 300], desc: 'A cleric who heals nearby allies.' },
+  workshop:  { name: 'Siege Workshop', cost: 260, hp: 880, unit: 'catapult', count: 1, up: [280, 400], desc: 'Long range, triple damage to buildings.' },
+  tower:     { name: 'Watchtower',     cost: 140, hp: 1200, defense: { dmg: 16, range: 240, cd: 1.0 }, up: [160, 260], desc: 'Shoots enemies that reach your base.' },
+  market:    { name: 'Market',         cost: 120, hp: 640, income: [12, 24, 40], up: [150, 220], desc: 'Extra gold every wave.' },
 };
 WM.BUILD_ORDER = ['barracks', 'range', 'stable', 'magetower', 'temple', 'workshop', 'tower', 'market'];
 
-WM.KEEP = { hp: 4000, armor: 3, dmg: 22, range: 270, cd: 1.1, size: 110 };
+WM.KEEP = { hp: 4000, armor: 3, dmg: 24, range: 340, cd: 1.1, size: 110 };
 WM.BUILDING_ARMOR = 2;
 WM.BUILDING_SIZE = 50;
 

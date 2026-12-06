@@ -39,7 +39,7 @@
         upgrades: { weapons: 0, armor: 0 },
         incomeMult: id === 1 ? WM.DIFFICULTY[this.difficulty].income : 1,
         builder: {
-          x: WM.ZONE_X[id] + (id === 0 ? WM.COLS * WM.CELL - 20 : 20),
+          x: WM.ZONE_X[id] + (id === 0 ? 20 : WM.COLS * WM.CELL - 20),
           y: WM.KEEP_Y, tx: null, ty: null, task: null, swing: 0,
         },
         stats: { kills: 0, lost: 0, earned: 0, built: 0, spawned: 0 },
@@ -171,7 +171,7 @@
         const inc = this.income(s.id);
         s.gold += inc;
         s.stats.earned += inc;
-        if (s.id === 0) this.floaters.push({ x: WM.KEEP_X[0], y: WM.KEEP_Y - 80, text: '+' + inc + ' income', t: 0, color: '#ffd76a' });
+        if (s.id === 0) this.floaters.push({ x: WM.KEEP_X[0] + 10, y: WM.KEEP_Y - 90, text: '+' + inc + ' income', t: 0, color: '#ffd76a' });
       }
       for (const b of this.buildings) {
         if (b.state !== 'active') continue;
@@ -189,7 +189,7 @@
       const hp = Math.round(d.hp * m);
       const u = {
         id: this.nextId++, kind: 'unit', type, side, level,
-        x: WM.KEEP_X[side] + dir * (WM.KEEP.size / 2 + 30 + rand(0, 20)),
+        x: (side === 0 ? WM.ZONE_X[0] + WM.COLS * WM.CELL : WM.ZONE_X[1]) + dir * (24 + rand(0, 16)),
         y: clamp(y + rand(-18, 18), WM.LANE_TOP, WM.LANE_BOTTOM),
         hp, maxHp: hp, radius: d.radius + (level - 1), cd: rand(0, 0.4), target: null, retarget: 0,
         face: dir, anim: rand(0, 6), hitFlash: 0,

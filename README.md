@@ -6,6 +6,8 @@ A two-base lane battle game for the browser. Each side has a builder who raises 
 
 Open `index.html` in a browser. No build step, no dependencies.
 
+Each side has its keep at the far end of the map, with the build courtyard in front of it and the open battlefield between the courtyards.
+
 ## Controls
 
 - **1–8** or click a card: choose a building, then click a tile in your blue courtyard

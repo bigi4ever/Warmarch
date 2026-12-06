@@ -16,11 +16,11 @@
     mine() { return this.g.buildings.filter((b) => b.side === this.side && b.type !== 'keep'); }
     count(type) { return this.mine().filter((b) => b.type === type).length; }
 
-    // Column nearest the keep first, rows from the middle outward.
+    // front = column facing the battlefield; economy goes to the back by the keep. Rows from the middle outward.
     freeCell(front) {
       const cols = [...Array(WM.COLS).keys()];
-      if (this.side === 0) cols.reverse(); // left side: column 3 touches the keep
-      if (!front) cols.reverse(), cols.push(cols.shift()); // economy goes to the back but not the very edge
+      if (this.side === 0) cols.reverse(); // left side: column 3 faces the battlefield
+      if (!front) cols.reverse();
       const rows = [];
       const mid = (WM.ROWS - 1) / 2;
       for (let r = 0; r < WM.ROWS; r++) rows.push(r);
@@ -30,10 +30,9 @@
     }
 
     threatened() {
-      const k = this.g.keep(this.side);
-      if (!k) return true;
+      const front = this.side === 0 ? WM.ZONE_X[0] + WM.COLS * WM.CELL : WM.ZONE_X[1];
       let n = 0;
-      for (const u of this.g.units) if (u.side !== this.side && Math.abs(u.x - k.x) < 320) n++;
+      for (const u of this.g.units) if (u.side !== this.side && Math.abs(u.x - front) < 260) n++;
       return n >= 6;
     }
 
