@@ -1,19 +1,26 @@
 // Warmarch service worker: makes the game installable and playable offline.
-// Game files: served from cache at once, refreshed in the background (bump VERSION to force).
-const VERSION = 'warmarch-v5';
+// Game files: always fetched fresh from the network when online (so updates show up
+// on the next launch), with the cached copy used when offline or the network is slow.
+const VERSION = 'warmarch-v6';
 const FILES = [
   './', 'index.html', 'style.css', 'manifest.webmanifest',
   'src/config.js', 'src/i18n.js', 'src/game.js', 'src/ai.js', 'src/audio.js',
   'src/sprites-buildings.js', 'src/sprites-units.js', 'src/render.js', 'src/main.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png',
 ];
+const NET_TIMEOUT = 4000;
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  // cache: 'reload' skips the browser's HTTP cache so we never store an old copy
+  e.waitUntil(caches.open(VERSION)
+    .then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' }))))
+    .then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys()
+    .then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k))))
+    .then(() => self.clients.claim()));
 });
 
 self.addEventListener('fetch', (e) => {
@@ -22,12 +29,31 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
   const isFont = url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com';
   if (url.origin !== self.location.origin && !isFont) return;
-  e.respondWith(caches.open(VERSION).then(async (cache) => {
-    const hit = await cache.match(req, { ignoreSearch: true });
-    const fresh = fetch(req).then((res) => {
+
+  if (isFont) {
+    // fonts never change: cache first
+    e.respondWith(caches.open(VERSION).then(async (cache) => {
+      const hit = await cache.match(req);
+      if (hit) return hit;
+      const res = await fetch(req);
       if (res && (res.ok || res.type === 'opaque')) cache.put(req, res.clone());
       return res;
-    }).catch(() => hit);
-    return hit || fresh;
+    }));
+    return;
+  }
+
+  // game files: network first (revalidating past the HTTP cache), cache as fallback
+  e.respondWith(caches.open(VERSION).then(async (cache) => {
+    const net = fetch(req, { cache: 'no-cache' }).then((res) => {
+      if (res && res.ok) cache.put(req, res.clone());
+      return res;
+    });
+    const timeout = new Promise((resolve) => setTimeout(resolve, NET_TIMEOUT));
+    try {
+      const res = await Promise.race([net, timeout]);
+      if (res) return res;
+    } catch (err) { /* offline */ }
+    const hit = await cache.match(req, { ignoreSearch: true });
+    return hit || net;
   }));
 });
