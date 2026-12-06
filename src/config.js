@@ -59,6 +59,8 @@ WM.BUILDINGS = {
   market:    { name: 'Market',         cost: 120, every: 20, hp: 640, income: [12, 24, 40], up: [150, 220], desc: 'Pays gold each time its timer fills.' },
 };
 WM.BUILD_ORDER = ['barracks', 'range', 'pikeyard', 'warlodge', 'stable', 'magetower', 'temple', 'aerie', 'workshop', 'tower', 'market'];
+// the build menu always lists buildings from cheapest to most expensive
+WM.BUILD_ORDER.sort((a, b) => WM.BUILDINGS[a].cost - WM.BUILDINGS[b].cost);
 WM.HOTKEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-'];
 
 WM.KEEP = { hp: 6000, armor: 3, dmg: 24, range: 340, cd: 1.1, size: 110 };
