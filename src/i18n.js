@@ -132,7 +132,12 @@
     const root = document.documentElement;
     root.lang = lang;
     root.dir = lang === 'he' ? 'rtl' : 'ltr';
-    for (const el of document.querySelectorAll('[data-t]')) el.textContent = WM.t(el.dataset.t);
+    for (const el of document.querySelectorAll('[data-t]')) {
+      // a key with no text (e.g. an old page with newer translations) hides its element instead of showing the raw key
+      const known = STR[lang][el.dataset.t] != null || STR.en[el.dataset.t] != null;
+      el.hidden = !known;
+      if (known) el.textContent = WM.t(el.dataset.t);
+    }
     for (const el of document.querySelectorAll('[data-t-title]')) el.title = WM.t(el.dataset.tTitle);
     if (WM.onLang) WM.onLang();
   };
