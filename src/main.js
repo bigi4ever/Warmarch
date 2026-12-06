@@ -6,6 +6,7 @@
   const view = { scale: 1, ox: 0, oy: 0, camX: 0, camY: 0, vw: 1600, vh: 900, dpr: 1 };
   const ui = { placing: null, hover: null, selected: null };
   let game = null, ai = null, difficulty = 'normal';
+  try { const d = localStorage.getItem('wm-diff'); if (d && WM.DIFFICULTY[d]) difficulty = d; } catch (e) { /* storage unavailable */ }
   let paused = false, speed = 1, running = false;
   const SPEEDS = [1, 2, 3];
   const keys = {};
@@ -338,8 +339,10 @@
   $('diff').addEventListener('click', (e) => {
     const b = e.target.closest('[data-d]'); if (!b) return;
     difficulty = b.dataset.d;
+    try { localStorage.setItem('wm-diff', difficulty); } catch (e) { /* ignore */ }
     for (const x of $('diff').children) x.classList.toggle('on', x === b);
   });
+  for (const x of $('diff').children) x.classList.toggle('on', x.dataset.d === difficulty);
   $('startBtn').addEventListener('click', start);
   $('againBtn').addEventListener('click', () => { $('endScreen').classList.add('hidden'); $('startScreen').classList.remove('hidden'); });
 

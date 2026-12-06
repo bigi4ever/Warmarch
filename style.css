@@ -176,3 +176,4 @@ html, body { overscroll-behavior: none; }
   .diff { margin: 6px 0; }
   .diff .btn { min-height: 36px; padding: 6px 14px; }
 }
+button, canvas { -webkit-tap-highlight-color: transparent; }

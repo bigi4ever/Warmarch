@@ -1,6 +1,10 @@
 // Warmarch — computer opponent. Uses exactly the same commands as the player.
 (function () {
   const OPENING = ['barracks', 'range', 'market', 'barracks'];
+  // cheaper buildings give more soldiers per gold, so smart AIs lean on them
+  const ARMY_SMART = { barracks: 4, range: 3.5, pikeyard: 2.5, warlodge: 1.5, stable: 1.6, magetower: 1.5, temple: 0.6, aerie: 0.6, workshop: 0.8 };
+  // defending under the keep's guns is strong, so smart AIs grow their economy early
+  const SMART_OPENING = ['barracks', 'market', 'range', 'market', 'barracks', 'market'];
   const ARMY = { barracks: 3, range: 3, pikeyard: 2, warlodge: 2, stable: 2, magetower: 2, temple: 1, aerie: 1.2, workshop: 1.4 };
 
   class AI {
@@ -10,7 +14,8 @@
       this.timer = 1;
       this.goal = null;
       this.openingStep = 0;
-      this.think = WM.DIFFICULTY[game.difficulty] ? WM.DIFFICULTY[game.difficulty].think : 1.4;
+      this.level = WM.DIFFICULTY[game.difficulty] || WM.DIFFICULTY.normal;
+      this.think = this.level.think;
     }
 
     mine() { return this.g.buildings.filter((b) => b.side === this.side && b.type !== 'keep'); }
@@ -26,6 +31,8 @@
         if (this.g.buildingAtCell(this.side, c, r)) continue;
         let s = Math.hypot(c - kx, (r - ky) * 0.8) + Math.random() * 0.3;
         if (front) s -= (c - kx) * toRoad * 1.2;
+        // smart AIs fill the back of the territory first, far from the road
+        else if (this.level.smart) s = (this.side === 0 ? c : WM.COLS - 1 - c) * 2 + Math.abs(r - ky) * 0.35 + Math.random() * 0.2;
         if (s < bestS) { bestS = s; best = { col: c, row: r }; }
       }
       return best;
@@ -34,7 +41,7 @@
     // Keep placement: back, middle or front of the territory, at a random height.
     placeKeep() {
       const style = Math.random();
-      const depth = style < 0.4 ? 0 : style < 0.75 ? 2 : 4; // tiles from the back edge
+      const depth = this.level.smart ? (style < 0.6 ? 0 : 2) : style < 0.4 ? 0 : style < 0.75 ? 2 : 4; // tiles from the back edge
       const col = this.side === 0 ? depth : WM.COLS - 2 - depth;
       const row = 2 + Math.floor(Math.random() * (WM.ROWS - 5));
       this.g.placeKeep(this.side, col, row);
@@ -44,18 +51,88 @@
       const front = this.side === 0 ? WM.ZONE_X[0] + WM.COLS * WM.CELL : WM.ZONE_X[1];
       let n = 0;
       for (const u of this.g.units) if (u.side !== this.side && Math.abs(u.x - front) < 260) n++;
-      return n >= 6;
+      return n >= (this.level.smart ? 4 : 6);
+    }
+
+    // army strength: unit buildings weighted by price and level
+    power(side) {
+      let p = 0;
+      for (const b of this.g.buildings) {
+        if (b.side !== side || !WM.BUILDINGS[b.type] || !WM.BUILDINGS[b.type].unit) continue;
+        p += WM.BUILDINGS[b.type].cost * (1 + 0.7 * ((b.level || 1) - 1)) * (b.state === 'active' ? 1 : 0.8);
+      }
+      return p;
+    }
+
+    // what the enemy fields, to pick a counter
+    enemyMix() {
+      const m = { mounted: 0, ranged: 0, infantry: 0, total: 0 };
+      for (const u of this.g.units) {
+        if (u.side === this.side) continue;
+        const d = WM.UNITS[u.type];
+        m.total++;
+        if (d.mounted) m.mounted++;
+        else if (d.range > 60) m.ranged++;
+        else m.infantry++;
+      }
+      return m;
+    }
+
+    counterPick(cheap) {
+      const g = this.g, mix = this.enemyMix();
+      const riders = g.buildings.filter((b) => b.side !== this.side && (b.type === 'stable' || b.type === 'aerie')).length;
+      const w = Object.assign({}, this.level.smart ? ARMY_SMART : ARMY);
+      w.pikeyard += riders * 1.5 + mix.mounted * 0.6;
+      w.stable += mix.ranged * 0.35; w.warlodge += mix.ranged * 0.3;
+      w.magetower += mix.infantry * 0.25; w.range += mix.infantry * 0.2;
+      const enemyTowers = g.buildings.filter((b) => b.side !== this.side && b.type === 'tower').length;
+      w.workshop += enemyTowers * 0.8;
+      const army = this.mine().filter((b) => WM.BUILDINGS[b.type].unit).length;
+      const opts = Object.entries(w).filter(([t]) =>
+        !(t === 'workshop' && g.wave < 4) && !(t === 'aerie' && g.wave < 6) && !(t === 'temple' && army < 3) &&
+        !(cheap && WM.BUILDINGS[t].cost > 180));
+      const total = opts.reduce((s, [, x]) => s + x, 0);
+      let r = Math.random() * total;
+      for (const [t, x] of opts) { r -= x; if (r <= 0) return t; }
+      return 'barracks';
     }
 
     pickGoal() {
-      const g = this.g;
+      const g = this.g, side = g.sides[this.side];
+      const smart = this.level.smart;
       const army = this.mine().filter((b) => WM.BUILDINGS[b.type].unit);
-      if (this.openingStep < OPENING.length) return { kind: 'build', type: OPENING[this.openingStep++] };
-      if (this.threatened() && this.count('tower') < 4 && Math.random() < 0.6) return { kind: 'build', type: 'tower', front: true };
+      const opening = smart ? SMART_OPENING : OPENING;
+      if (this.openingStep < opening.length) return { kind: 'build', type: opening[this.openingStep++] };
+      const towers = this.count('tower');
+      if (this.threatened() && towers < (smart ? 5 : 4) && Math.random() < 0.6) return { kind: 'build', type: 'tower', front: true };
+
+      if (smart) {
+        const mine = this.power(this.side), theirs = this.power(1 - this.side);
+        // behind on army: catch up with cheap counters first
+        if (mine < theirs * (this.level.lead || 1)) return { kind: 'build', type: this.counterPick(true) };
+        // a tower or two once the enemy army outgrows the defences
+        if (towers < Math.min(3, Math.floor(theirs / 700)) && Math.random() < 0.35) return { kind: 'build', type: 'tower', front: true };
+        // ahead: invest in the economy and global upgrades
+        const markets = this.count('market');
+        if (markets < Math.min(5, 3 + Math.floor(g.wave / 4)) && Math.random() < 0.6) return { kind: 'build', type: 'market' };
+        if (army.length >= 4) {
+          const s = side.upgrades;
+          const key = s.weapons <= s.armor ? 'weapons' : 'armor';
+          const c = g.upgradeCostGlobal(this.side, key);
+          if (c != null && Math.random() < 0.4) return { kind: 'research', key };
+        }
+        const upgradable = this.mine().filter((b) => b.state === 'active' && g.upgradeCost(b) != null && (WM.BUILDINGS[b.type].unit || b.type === 'market'));
+        if (upgradable.length && army.length >= 5 && Math.random() < 0.45) {
+          upgradable.sort((a, b) => a.level - b.level || (b.type === 'market') - (a.type === 'market') || WM.BUILDINGS[b.type].cost - WM.BUILDINGS[a.type].cost);
+          return { kind: 'upgrade', b: upgradable[0] };
+        }
+        return { kind: 'build', type: this.counterPick(false) };
+      }
+
       if (this.count('market') < Math.min(3, 1 + Math.floor(g.wave / 5)) && Math.random() < 0.5) return { kind: 'build', type: 'market' };
       const roll = Math.random();
       if (g.wave >= 5 && roll < 0.15) {
-        const s = g.sides[this.side].upgrades;
+        const s = side.upgrades;
         const key = s.weapons <= s.armor ? 'weapons' : 'armor';
         if (g.upgradeCostGlobal(this.side, key) != null) return { kind: 'research', key };
       }
@@ -65,15 +142,7 @@
         upgradable.sort((a, b) => a.level - b.level || WM.BUILDINGS[b.type].cost - WM.BUILDINGS[a.type].cost);
         return { kind: 'upgrade', b: upgradable[0] };
       }
-      // weighted pick of an army building
-      // counter enemy riders with spearmen
-      const riders = g.buildings.filter((b) => b.side !== this.side && (b.type === 'stable' || b.type === 'aerie')).length;
-      const weights = Object.assign({}, ARMY, { pikeyard: ARMY.pikeyard + riders * 1.5 });
-      const opts = Object.entries(weights).filter(([t]) => !(t === 'workshop' && g.wave < 4) && !(t === 'aerie' && g.wave < 6) && !(t === 'temple' && army.length < 3));
-      const total = opts.reduce((s, [, w]) => s + w, 0);
-      let r = Math.random() * total;
-      for (const [t, w] of opts) { r -= w; if (r <= 0) return { kind: 'build', type: t }; }
-      return { kind: 'build', type: 'barracks' };
+      return { kind: 'build', type: this.counterPick(false) };
     }
 
     goalCost(goal) {
@@ -109,7 +178,7 @@
       const goal = this.goal;
       this.goal = null;
       if (goal.kind === 'build') {
-        const c = this.freeCell(goal.type !== 'market');
+        const c = this.freeCell(this.level.smart ? goal.type === 'tower' : goal.type !== 'market');
         if (!c) {
           const up = this.mine().find((b) => b.state === 'active' && g.upgradeCost(b) != null);
           if (up) this.goal = { kind: 'upgrade', b: up };

@@ -73,7 +73,8 @@ WM.UPGRADES = {
 };
 
 WM.DIFFICULTY = {
-  easy:   { income: 0.75, think: 2.6, label: 'Easy' },
-  normal: { income: 1.0,  think: 1.4, label: 'Normal' },
-  hard:   { income: 1.3,  think: 0.8, label: 'Hard' },
+  easy:   { income: 0.8,  think: 2.2, smart: false, label: 'Easy' },
+  normal: { income: 1.1,  think: 1.0, smart: true,  lead: 1.0,  label: 'Normal' },
+  hard:   { income: 1.6,  think: 0.6, smart: true,  lead: 1.15, label: 'Hard' },
+  expert: { income: 2.0,  think: 0.4, smart: true,  lead: 1.3,  label: 'Expert' },
 };
