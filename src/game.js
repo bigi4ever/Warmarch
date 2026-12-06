@@ -33,6 +33,10 @@
       this.floaters = [];
       this.over = null;
       this.events = [];
+      this.sounds = [];
+      const fc = Math.ceil(WM.W / WM.FOG_CELL), fr = Math.ceil(WM.H / WM.FOG_CELL);
+      this.fog = { cols: fc, rows: fr, visible: new Uint8Array(fc * fr), explored: new Uint8Array(fc * fr), timer: 0 };
+      this.alertTimer = 0;
       this.sides = [0, 1].map((id) => ({
         id,
         gold: WM.START_GOLD,
@@ -51,6 +55,33 @@
           hp: WM.KEEP.hp, maxHp: WM.KEEP.hp, level: 1, state: 'active', cd: 0, invested: 0,
         });
       }
+    }
+
+    sfx(name, x) { if (this.sounds.length < 40) this.sounds.push({ name, x }); }
+
+    // ---- fog of war (for the human player, side 0) ----------------------
+    updateFog() {
+      const f = this.fog, C = WM.FOG_CELL;
+      f.visible.fill(0);
+      const reveal = (x, y, r) => {
+        const c0 = Math.max(0, Math.floor((x - r) / C)), c1 = Math.min(f.cols - 1, Math.floor((x + r) / C));
+        const r0 = Math.max(0, Math.floor((y - r) / C)), r1 = Math.min(f.rows - 1, Math.floor((y + r) / C));
+        const rr = (r + C * 0.5) * (r + C * 0.5);
+        for (let cy = r0; cy <= r1; cy++) for (let cx = c0; cx <= c1; cx++) {
+          const dx = cx * C + C / 2 - x, dy = cy * C + C / 2 - y;
+          if (dx * dx + dy * dy <= rr) { const i = cy * f.cols + cx; f.visible[i] = 1; f.explored[i] = 1; }
+        }
+      };
+      for (const u of this.units) if (u.side === 0 && u.hp > 0) reveal(u.x, u.y, WM.UNITS[u.type].flying ? WM.VISION.flyer : WM.VISION.unit);
+      for (const b of this.buildings) if (b.side === 0) reveal(b.x, b.y, b.type === 'keep' ? WM.VISION.keep : WM.VISION.building);
+      const bd = this.sides[0].builder; reveal(bd.x, bd.y, WM.VISION.builder);
+      for (const b of this.buildings) if (b.side === 1 && this.isVisible(b.x, b.y)) b.seen = true;
+    }
+
+    isVisible(x, y) {
+      const f = this.fog, cx = Math.floor(x / WM.FOG_CELL), cy = Math.floor(y / WM.FOG_CELL);
+      if (cx < 0 || cy < 0 || cx >= f.cols || cy >= f.rows) return false;
+      return f.visible[cy * f.cols + cx] === 1;
     }
 
     keep(side) { return this.buildings.find((b) => b.type === 'keep' && b.side === side); }
@@ -145,6 +176,14 @@
     update(dt) {
       if (this.over) { this.updateFx(dt); return; }
       this.time += dt;
+      this.fog.timer -= dt;
+      if (this.fog.timer <= 0) { this.updateFog(); this.fog.timer = 0.15; }
+      this.alertTimer -= dt;
+      if (this.alertTimer <= 0) {
+        const front = WM.ZONE_X[0] + WM.COLS * WM.CELL;
+        const near = this.units.find((u) => u.side === 1 && u.x < front + 160);
+        if (near) { this.events.push({ type: 'alert', x: near.x }); this.alertTimer = 15; }
+      }
       this.waveTimer -= dt;
       if (this.waveTimer <= 0) this.spawnWave();
       for (const s of this.sides) this.updateBuilder(s, dt);
@@ -158,7 +197,10 @@
     }
 
     updateFx(dt) {
-      for (const e of this.effects) e.t += dt;
+      for (const e of this.effects) {
+        e.t += dt;
+        if (e.vx != null) { e.x += e.vx * dt; e.y += e.vy * dt; e.vy += 420 * dt; }
+      }
       this.effects = this.effects.filter((e) => e.t < e.life);
       for (const f of this.floaters) { f.t += dt; f.y -= 22 * dt; }
       this.floaters = this.floaters.filter((f) => f.t < 1.2);
@@ -180,6 +222,7 @@
         for (let i = 0; i < def.count; i++) this.spawnUnit(b.side, def.unit, b.level, b.y);
       }
       this.events.push({ type: 'wave', wave: this.wave });
+      this.sfx('horn', null);
     }
 
     spawnUnit(side, type, level, y) {
@@ -236,6 +279,7 @@
           t.state = 'active';
           s.stats.built++;
           this.effects.push({ type: 'ring', x: t.x, y: t.y, r: 8, max: 40, t: 0, life: 0.5, color: WM.SIDE_COLORS[s.id].light });
+          if (s.id === 0) this.sfx('build', t.x);
           bd.task = null;
         }
       } else bd.working = false;
@@ -260,6 +304,7 @@
       }
       if (best) {
         b.cd = def.cd;
+        this.sfx('bow', b.x);
         this.projectiles.push({ type: 'arrow', x: b.x, y: b.y - b.size * 0.45, target: best, tx: best.x, ty: best.y, speed: 520, dmg: def.dmg, side: b.side, sx: b.x, sy: b.y });
       }
     }
@@ -319,6 +364,7 @@
           best.hp = Math.min(best.maxHp, best.hp + amt);
           u.cd = d.cd;
           this.effects.push({ type: 'heal', x: best.x, y: best.y, sx: u.x, sy: u.y, t: 0, life: 0.45 });
+          this.sfx('heal', u.x);
           return;
         }
       }
@@ -336,7 +382,9 @@
         if (u.cd <= 0) {
           u.cd = d.cd;
           u.attackAnim = 0.18;
-          const dmg = this.unitDamage(u);
+          let dmg = this.unitDamage(u);
+          if (d.vsMounted && t.kind === 'unit' && WM.UNITS[t.type].mounted) dmg *= d.vsMounted;
+          if (d.sfx) this.sfx(d.sfx, u.x);
           if (d.proj) {
             this.projectiles.push({
               type: d.proj, x: u.x + u.face * 8, y: u.y - 6, sx: u.x, sy: u.y, target: t, tx: t.x, ty: t.y,
@@ -362,8 +410,10 @@
       const us = this.units;
       for (let i = 0; i < us.length; i++) {
         const a = us[i];
+        const af = !!WM.UNITS[a.type].flying;
         for (let j = i + 1; j < us.length; j++) {
           const b = us[j];
+          if (af !== !!WM.UNITS[b.type].flying) continue; // flyers only bump into flyers
           const dx = b.x - a.x, dy = b.y - a.y;
           const min = a.radius + b.radius;
           if (Math.abs(dx) > min || Math.abs(dy) > min) continue;
@@ -376,7 +426,7 @@
           }
         }
         for (const b of this.buildings) {
-          if (b.state === 'planned' || b.hp <= 0) continue;
+          if (af || b.state === 'planned' || b.hp <= 0) continue;
           const h = b.size / 2 + a.radius;
           const dx = a.x - b.x, dy = a.y - b.y;
           if (Math.abs(dx) < h && Math.abs(dy) < h) {
@@ -399,6 +449,7 @@
         const alive = p.target && this.isTargetable(p.target);
         if (p.splash) {
           this.effects.push({ type: 'boom', x: p.tx, y: p.ty, t: 0, life: 0.45, r: p.splash, fire: p.type === 'fire' });
+          this.sfx(p.type === 'rock' ? 'boom' : 'fireboom', p.tx);
           this.splash(p.tx, p.ty, p.splash, p.dmg, p.side, p.vsBuilding, alive ? p.target : null);
         } else if (alive) {
           this.damage(p.target, p.dmg, p.side, p.vsBuilding || 1);
@@ -448,14 +499,18 @@
       if (bounty) {
         killer.gold += bounty;
         killer.stats.earned += bounty;
-        if (fromSide === 0) this.floaters.push({ x: t.x, y: t.y - 14, text: '+' + bounty, t: 0, color: '#ffd76a' });
+        if (fromSide === 0) { this.floaters.push({ x: t.x, y: t.y - 30, text: '+' + bounty, t: 0, color: '#ffd76a' }); this.sfx('coin', t.x); }
       }
     }
 
     removeBuilding(b) {
       const i = this.buildings.indexOf(b);
       if (i >= 0) this.buildings.splice(i, 1);
-      if (!b.sold) this.effects.push({ type: 'boom', x: b.x, y: b.y, t: 0, life: 0.7, r: b.size * 0.9, fire: true });
+      if (!b.sold) {
+        this.effects.push({ type: 'boom', x: b.x, y: b.y, t: 0, life: 0.7, r: b.size * 0.9, fire: true });
+        for (let i = 0; i < 10; i++) this.effects.push({ type: 'debris', x: b.x, y: b.y, vx: rand(-90, 90), vy: rand(-160, -40), t: 0, life: rand(0.6, 1.1) });
+        this.sfx('collapse', b.x);
+      }
       this.checkWin();
     }
 

@@ -1,7 +1,7 @@
 // Warmarch — computer opponent. Uses exactly the same commands as the player.
 (function () {
   const OPENING = ['barracks', 'range', 'market', 'barracks'];
-  const ARMY = { barracks: 3, range: 3, stable: 2, magetower: 2, temple: 1, workshop: 1.4 };
+  const ARMY = { barracks: 3, range: 3, pikeyard: 2, warlodge: 2, stable: 2, magetower: 2, temple: 1, aerie: 1.2, workshop: 1.4 };
 
   class AI {
     constructor(game, side) {
@@ -55,7 +55,10 @@
         return { kind: 'upgrade', b: upgradable[0] };
       }
       // weighted pick of an army building
-      const opts = Object.entries(ARMY).filter(([t]) => !(t === 'workshop' && g.wave < 4) && !(t === 'temple' && army.length < 3));
+      // counter enemy riders with spearmen
+      const riders = g.buildings.filter((b) => b.side !== this.side && (b.type === 'stable' || b.type === 'aerie')).length;
+      const weights = Object.assign({}, ARMY, { pikeyard: ARMY.pikeyard + riders * 1.5 });
+      const opts = Object.entries(weights).filter(([t]) => !(t === 'workshop' && g.wave < 4) && !(t === 'aerie' && g.wave < 6) && !(t === 'temple' && army.length < 3));
       const total = opts.reduce((s, [, w]) => s + w, 0);
       let r = Math.random() * total;
       for (const [t, w] of opts) { r -= w; if (r <= 0) return { kind: 'build', type: t }; }

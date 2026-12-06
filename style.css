@@ -33,7 +33,7 @@ body { background: #17100b; color: var(--ink); font: 16px/1.4 "Alegreya Sans", s
 .keep { flex: 1; font-size: 13px; color: var(--muted); }
 .k0 .bar i { background: var(--azure); }
 .k1 .bar i { background: var(--crimson); }
-.ctrl { display: flex; gap: 8px; margin-left: auto; }
+.ctrl { display: flex; gap: 6px; margin-left: auto; flex-wrap: wrap; }
 
 .btn { font: 700 15px "Alegreya Sans", sans-serif; color: var(--ink); background: linear-gradient(#5a3e29, #3c2819); border: 1px solid #1a110b; border-radius: 8px; padding: 10px 16px; min-height: 44px; cursor: pointer; box-shadow: inset 0 1px 0 rgba(255,220,160,0.18), 0 2px 0 #120c07; }
 .btn:hover:not(:disabled) { background: linear-gradient(#6b4a31, #4a321f); }
@@ -44,7 +44,9 @@ body { background: #17100b; color: var(--ink); font: 16px/1.4 "Alegreya Sans", s
 .btn.big { font: 700 20px Cinzel, serif; padding: 14px 30px; background: linear-gradient(var(--gold), var(--gold-d)); color: #2a1d14; }
 
 .stage { position: relative; background: #1d140d; overflow: hidden; }
-#cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+#cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+#cv.grabbing { cursor: grabbing; }
+#minimap { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); width: min(620px, calc(100% - 24px)); height: 54px; border: 2px solid #1a110b; border-radius: 6px; box-shadow: 0 4px 14px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,220,160,0.25); cursor: pointer; touch-action: none; z-index: 3; }
 
 .overlay { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(15,10,6,0.62); backdrop-filter: blur(2px); padding: 16px; z-index: 5; }
 .overlay.hidden { display: none; }
@@ -64,16 +66,17 @@ body { background: #17100b; color: var(--ink); font: 16px/1.4 "Alegreya Sans", s
 
 .toast { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); background: rgba(20,12,6,0.85); color: var(--ink); padding: 8px 16px; border-radius: 20px; font-weight: 700; opacity: 0; transition: opacity 0.2s; pointer-events: none; z-index: 4; white-space: nowrap; }
 .toast.show { opacity: 1; }
+.toast.warn { background: rgba(140,30,20,0.92); }
 
 .dock { display: grid; grid-template-columns: minmax(0, 1fr) 280px 220px; gap: 10px; padding: 10px 12px; background: linear-gradient(var(--wood2), var(--wood)); border-top: 3px solid #1a110b; }
-.cards { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; }
+.cards { display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); gap: 5px; }
 .bcard { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 6px 4px; background: linear-gradient(#4d3524, #33231a); border: 1px solid #1a110b; border-radius: 8px; color: var(--ink); cursor: pointer; font: inherit; box-shadow: inset 0 1px 0 rgba(255,220,160,0.15); }
 .bcard:hover:not(:disabled) { background: linear-gradient(#5d4130, #3d2a1e); }
 .bcard:focus-visible { outline: 2px solid var(--gold); }
 .bcard.on { box-shadow: 0 0 0 2px var(--gold), inset 0 0 18px rgba(255,215,106,0.25); }
 .bcard:disabled { opacity: 0.5; cursor: not-allowed; }
-.bcard canvas { width: 34px; height: 34px; }
-.bcard .nm { font-size: 13px; font-weight: 700; line-height: 1.1; text-align: center; }
+.bcard canvas { width: 46px; height: 46px; }
+.bcard .nm { font-size: 12.5px; font-weight: 700; line-height: 1.1; text-align: center; }
 .bcard .cs { font-size: 14px; color: var(--gold); font-weight: 800; font-variant-numeric: tabular-nums; }
 .bcard .hk { position: absolute; top: 3px; left: 5px; font-size: 11px; color: var(--muted); }
 .panel, .research { background: rgba(0,0,0,0.28); border: 1px solid #1a110b; border-radius: 8px; padding: 8px 10px; font-size: 14px; }
@@ -92,8 +95,10 @@ body { background: #17100b; color: var(--ink); font: 16px/1.4 "Alegreya Sans", s
   .hud { gap: 8px 12px; padding: 6px 10px; }
   .brand { font-size: 18px; }
   .stat b { font-size: 18px; }
-  .cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .bcard canvas { width: 26px; height: 26px; }
+  .cards { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .bcard canvas { width: 34px; height: 34px; }
+  .ctrl .btn.sm { min-width: 0; padding: 6px 8px; }
+  #minimap { height: 40px; bottom: 6px; }
   .dock { padding: 6px; gap: 6px; }
 }
 @media (prefers-reduced-motion: reduce) { .bar i, .toast { transition: none; } }

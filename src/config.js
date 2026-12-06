@@ -1,15 +1,18 @@
 // Warmarch — game balance and layout constants.
 window.WM = window.WM || {};
 
-WM.W = 1600;            // logical world width
+WM.W = 4800;            // logical world width (a long lane; the camera shows about a third)
 WM.H = 900;             // logical world height
 WM.CELL = 60;           // build grid cell size
 WM.COLS = 4;
 WM.ROWS = 12;
 WM.ZONE_TOP = 90;
-WM.ZONE_X = [165, 1195]; // left edge of each side's build zone (in front of the keep)
-WM.KEEP_X = [85, 1515];  // keeps sit at the far ends, behind the courtyards
-WM.ROAD = [420, 1180];   // open battlefield between the courtyards
+WM.ZONE_X = [165, 4395]; // left edge of each side's build zone (in front of the keep)
+WM.KEEP_X = [85, 4715];  // keeps sit at the far ends, behind the courtyards
+WM.ROAD = [420, 4380];   // open battlefield between the courtyards
+WM.FOG_CELL = 50;        // fog-of-war grid resolution
+WM.VISION = { unit: 230, flyer: 280, building: 190, keep: 420, builder: 140 };
+WM.PAN_SPEED = 1500;     // camera speed for A/D and arrow keys, world px per second
 WM.KEEP_Y = 450;
 WM.LANE_TOP = 110;
 WM.LANE_BOTTOM = 790;
@@ -30,12 +33,15 @@ WM.SIDE_COLORS = [
 WM.TIER_MULT = [1, 1.6, 2.4];
 
 WM.UNITS = {
-  footman:  { names: ['Footman', 'Swordsman', 'Champion'], hp: 130, armor: 2, dmg: 11, range: 22, cd: 1.0, speed: 52, radius: 12, bounty: 6 },
-  archer:   { names: ['Archer', 'Longbowman', 'Ranger'],   hp: 70,  armor: 0, dmg: 9,  range: 150, cd: 1.1, speed: 50, radius: 11, bounty: 6, proj: 'arrow' },
-  knight:   { names: ['Knight', 'Paladin', 'Warlord'],     hp: 320, armor: 4, dmg: 20, range: 26, cd: 1.2, speed: 74, radius: 16, bounty: 14 },
-  mage:     { names: ['Mage', 'Sorcerer', 'Archmage'],     hp: 80,  armor: 0, dmg: 18, range: 170, cd: 1.8, speed: 46, radius: 12, bounty: 14, proj: 'fire', splash: 45 },
-  cleric:   { names: ['Cleric', 'Priest', 'High Priest'],  hp: 95,  armor: 1, dmg: 5,  range: 120, cd: 1.2, speed: 48, radius: 12, bounty: 12, proj: 'holy', heal: 16, healRange: 150 },
-  catapult: { names: ['Catapult', 'Trebuchet', 'Bombard'], hp: 170, armor: 2, dmg: 38, range: 320, cd: 3.2, speed: 34, radius: 17, bounty: 20, proj: 'rock', splash: 50, vsBuilding: 3 },
+  footman:   { names: ['Footman', 'Swordsman', 'Champion'],      hp: 130, armor: 2, dmg: 11, range: 22,  cd: 1.0, speed: 84,  radius: 12, bounty: 6,  sfx: 'sword' },
+  archer:    { names: ['Archer', 'Longbowman', 'Ranger'],        hp: 70,  armor: 0, dmg: 9,  range: 150, cd: 1.1, speed: 80,  radius: 11, bounty: 6,  proj: 'arrow', sfx: 'bow' },
+  spearman:  { names: ['Spearman', 'Pikeman', 'Halberdier'],     hp: 120, armor: 2, dmg: 10, range: 34,  cd: 1.0, speed: 82,  radius: 12, bounty: 7,  vsMounted: 2.5, sfx: 'stab' },
+  berserker: { names: ['Berserker', 'Raider', 'Warchief'],       hp: 200, armor: 0, dmg: 24, range: 22,  cd: 0.9, speed: 96,  radius: 13, bounty: 10, sfx: 'axe' },
+  knight:    { names: ['Knight', 'Paladin', 'Warlord'],          hp: 320, armor: 4, dmg: 20, range: 26,  cd: 1.2, speed: 118, radius: 16, bounty: 14, mounted: true, sfx: 'sword' },
+  mage:      { names: ['Mage', 'Sorcerer', 'Archmage'],          hp: 80,  armor: 0, dmg: 18, range: 170, cd: 1.8, speed: 74,  radius: 12, bounty: 14, proj: 'fire', splash: 45, sfx: 'fire' },
+  cleric:    { names: ['Cleric', 'Priest', 'High Priest'],       hp: 95,  armor: 1, dmg: 5,  range: 120, cd: 1.2, speed: 76,  radius: 12, bounty: 12, proj: 'holy', heal: 16, healRange: 150 },
+  gryphon:   { names: ['Gryphon Rider', 'Sky Knight', 'Storm Lord'], hp: 260, armor: 2, dmg: 22, range: 40, cd: 1.1, speed: 140, radius: 16, bounty: 22, mounted: true, flying: true, sfx: 'screech' },
+  catapult:  { names: ['Catapult', 'Trebuchet', 'Bombard'],      hp: 170, armor: 2, dmg: 38, range: 320, cd: 3.2, speed: 56,  radius: 17, bounty: 20, proj: 'rock', splash: 50, vsBuilding: 3, sfx: 'launch' },
 };
 
 WM.BUILDINGS = {
@@ -43,12 +49,16 @@ WM.BUILDINGS = {
   range:     { name: 'Archery Range',  cost: 120, hp: 720, unit: 'archer',   count: 2, up: [170, 280], desc: 'Two archers every wave. Fragile, good damage.' },
   stable:    { name: 'Stable',         cost: 180, hp: 880, unit: 'knight',   count: 1, up: [220, 340], desc: 'A fast, heavily armoured knight.' },
   magetower: { name: 'Mage Tower',     cost: 220, hp: 720, unit: 'mage',     count: 1, up: [260, 380], desc: 'A mage whose fireballs hit groups.' },
+  pikeyard:  { name: 'Pike Yard',      cost: 130, hp: 760, unit: 'spearman', count: 2, up: [170, 270], desc: 'Two spearmen. Deal 2.5× damage to riders.' },
+  warlodge:  { name: 'War Lodge',      cost: 200, hp: 800, unit: 'berserker', count: 1, up: [240, 360], desc: 'A fast berserker who hits very hard but wears no armour.' },
+  aerie:     { name: 'Gryphon Aerie',  cost: 320, hp: 800, unit: 'gryphon',  count: 1, up: [340, 460], desc: 'A flying gryphon rider. Fast, flies over buildings.' },
   temple:    { name: 'Temple',         cost: 160, hp: 720, unit: 'cleric',   count: 1, up: [200, 300], desc: 'A cleric who heals nearby allies.' },
   workshop:  { name: 'Siege Workshop', cost: 260, hp: 880, unit: 'catapult', count: 1, up: [280, 400], desc: 'Long range, triple damage to buildings.' },
   tower:     { name: 'Watchtower',     cost: 140, hp: 1200, defense: { dmg: 16, range: 240, cd: 1.0 }, up: [160, 260], desc: 'Shoots enemies that reach your base.' },
   market:    { name: 'Market',         cost: 120, hp: 640, income: [12, 24, 40], up: [150, 220], desc: 'Extra gold every wave.' },
 };
-WM.BUILD_ORDER = ['barracks', 'range', 'stable', 'magetower', 'temple', 'workshop', 'tower', 'market'];
+WM.BUILD_ORDER = ['barracks', 'range', 'pikeyard', 'warlodge', 'stable', 'magetower', 'temple', 'aerie', 'workshop', 'tower', 'market'];
+WM.HOTKEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-'];
 
 WM.KEEP = { hp: 4000, armor: 3, dmg: 24, range: 340, cd: 1.1, size: 110 };
 WM.BUILDING_ARMOR = 2;
