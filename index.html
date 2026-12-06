@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Warmarch</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Alegreya+Sans:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header class="hud">
+    <div class="brand">Warmarch</div>
+    <div class="stat gold" title="Gold"><span class="coin"></span><b id="gold">0</b></div>
+    <div class="stat" title="Gold you get every wave"><span class="lbl">Income</span><b id="income">0</b></div>
+    <div class="wave">
+      <div class="wave-top"><span id="waveLbl">First wave</span><b id="waveTime">0s</b></div>
+      <div class="bar"><i id="waveBar"></i></div>
+    </div>
+    <div class="keeps">
+      <div class="keep k0"><span>You</span><div class="bar"><i id="hp0"></i></div></div>
+      <div class="keep k1"><span>Enemy</span><div class="bar"><i id="hp1"></i></div></div>
+    </div>
+    <div class="ctrl">
+      <button id="pauseBtn" class="btn sm" title="Pause (Space)">Pause</button>
+      <button id="speedBtn" class="btn sm" title="Game speed">1×</button>
+    </div>
+  </header>
+
+  <main class="stage" id="stage">
+    <canvas id="cv"></canvas>
+
+    <div class="overlay" id="startScreen">
+      <div class="card-pop">
+        <h1>Warmarch</h1>
+        <p class="tag">Build. Spawn. March. Burn their base to the ground.</p>
+        <ol class="how">
+          <li>Pick a building below and click a tile in your blue courtyard. Your builder walks over and raises it.</li>
+          <li>Every 20 seconds each building sends its soldiers marching. They fight on their own.</li>
+          <li>Every kill pays gold. Spend it on new buildings, upgrades and stronger troops.</li>
+          <li>Destroy every enemy building, including the keep, to win.</li>
+        </ol>
+        <div class="diff" id="diff">
+          <button class="btn" data-d="easy">Easy</button>
+          <button class="btn on" data-d="normal">Normal</button>
+          <button class="btn" data-d="hard">Hard</button>
+        </div>
+        <button class="btn big" id="startBtn">March to war</button>
+        <p class="keys">Keys: 1–8 choose a building · U upgrade · X sell · Space pause · Esc cancel</p>
+      </div>
+    </div>
+
+    <div class="overlay hidden" id="endScreen">
+      <div class="card-pop">
+        <h1 id="endTitle">Victory</h1>
+        <p class="tag" id="endSub"></p>
+        <div class="stats" id="endStats"></div>
+        <button class="btn big" id="againBtn">Play again</button>
+      </div>
+    </div>
+
+    <div class="overlay hidden" id="pauseScreen"><div class="card-pop small"><h1>Paused</h1><button class="btn big" id="resumeBtn">Resume</button></div></div>
+    <div class="toast" id="toast"></div>
+  </main>
+
+  <footer class="dock">
+    <div class="cards" id="cards"></div>
+    <div class="panel" id="panel"></div>
+    <div class="research" id="research"></div>
+  </footer>
+</div>
+<script src="src/config.js"></script>
+<script src="src/game.js"></script>
+<script src="src/ai.js"></script>
+<script src="src/render.js"></script>
+<script src="src/main.js"></script>
+</body>
+</html>
