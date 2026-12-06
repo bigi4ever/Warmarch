@@ -19,6 +19,24 @@
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   };
 
+  // Phones only let sound start from a touch, and suspend it when the app goes to the
+  // background. Every touch, click or key wakes the audio again if it is not running.
+  function unlock() {
+    if (!ac) { S.init(); }
+    if (!ac) return;
+    if (ac.state !== 'running') ac.resume().catch(() => {});
+    if (!S.unlocked) {
+      // a silent blip inside the gesture fully unlocks audio on iOS / some Android browsers
+      const b = ac.createBuffer(1, 1, 22050), src = ac.createBufferSource();
+      src.buffer = b; src.connect(ac.destination); src.start(0);
+      S.unlocked = true;
+    }
+  }
+  for (const ev of ['pointerdown', 'touchend', 'click', 'keydown']) window.addEventListener(ev, unlock, { capture: true, passive: true });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && ac && ac.state !== 'running') ac.resume().catch(() => {});
+  });
+
   S.setMuted = function (m) {
     S.muted = m;
     try { localStorage.setItem('wm-muted', m ? '1' : '0'); } catch (e) { /* ignore */ }
@@ -82,6 +100,7 @@
   // vol: 0..1 (distance falloff is computed by the caller)
   S.play = function (name, vol) {
     if (!ac || S.muted || !SFX[name]) return;
+    if (ac.state !== 'running') { ac.resume().catch(() => {}); return; }
     if (vol == null) vol = 1;
     if (vol < 0.05) return;
     const now = ac.currentTime;
@@ -92,5 +111,6 @@
     setTimeout(() => g.disconnect(), 2500);
   };
 
+  S.state = () => (ac ? ac.state : 'none');
   WM.Sound = S;
 })();
