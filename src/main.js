@@ -95,7 +95,8 @@
         const u = WM.UNITS[def.unit], m = WM.TIER_MULT[sel.level - 1];
         lines.push(`<div class="kv"><span>${WM.t('sends')}</span>${def.count} × ${WM.uName(def.unit, sel.level)}</div>`);
         lines.push(`<div class="kv"><span>${WM.t('unitHpDmg')}</span>${Math.round(u.hp * m)} / ${Math.round(u.dmg * m)}</div>`);
-      } else if (def.income) lines.push(`<div class="kv"><span>${WM.t('income')}</span>${WM.t('perWave', { n: def.income[sel.level - 1] })}</div>`);
+      } else if (def.income) lines.push(`<div class="kv"><span>${WM.t('income')}</span>${WM.t('perCycle', { n: def.income[sel.level - 1], s: def.every })}</div>`);
+      if (def.every) lines.push(`<div class="kv"><span>${WM.t('nextIn')}</span>${sel.state === 'active' ? WM.t('secOf', { n: Math.ceil(sel.prod), s: def.every }) : WM.t('secOf', { n: '–', s: def.every })}</div>`);
       else if (def.defense) lines.push(`<div class="kv"><span>${WM.t('damage')}</span>${Math.round(def.defense.dmg * WM.TIER_MULT[sel.level - 1])}</div>`);
       const status = sel.state === 'planned' ? WM.t('waitBuilder') : sel.state === 'constructing' ? WM.t('building') : WM.t('level', { n: sel.level });
       let row = '';
@@ -109,6 +110,7 @@
       const def = WM.BUILDINGS[ui.placing];
       let extra = '';
       if (def.unit) { const u = WM.UNITS[def.unit]; extra = `<div class="kv"><span>${WM.t('unitHpDmgRange')}</span>${u.hp} / ${u.dmg} / ${u.range}</div>`; }
+      if (def.every) extra += `<div class="kv"><span>${WM.t('timer')}</span>${WM.t('everySec', { s: def.every })}</div>`;
       html = `<h3>${WM.bName(ui.placing)} · ${def.cost}</h3><p>${WM.bDesc(ui.placing)}</p>${extra}<p>${WM.t('cancelHint')}</p>`;
     } else {
       html = `<h3>${WM.t('orders')}</h3><p>${WM.t('ordersHelp')}</p>`;
@@ -292,9 +294,10 @@
     $('gold').textContent = Math.floor(s.gold);
     $('income').textContent = '+' + g.income(0);
     if (g.phase === 'battle') {
-      $('waveLbl').textContent = g.wave ? WM.t('waveIn', { n: g.wave + 1 }) : WM.t('firstWave');
-      $('waveTime').textContent = WM.t('sec', { n: Math.ceil(g.waveTimer) });
-      $('waveBar').style.width = (100 * (1 - g.waveTimer / (g.wave ? WM.WAVE_TIME : 8))) + '%';
+      const k = g.keep(0);
+      $('waveLbl').textContent = WM.t('incomeIn');
+      $('waveTime').textContent = k ? WM.t('sec', { n: Math.ceil(k.prod) }) : '';
+      $('waveBar').style.width = k ? (100 * (1 - k.prod / k.every)) + '%' : '0%';
     } else {
       $('waveLbl').textContent = g.phase === 'setup' ? WM.t('placingKeeps') : WM.t('battleIn');
       $('waveTime').textContent = g.phase === 'setup' ? (g.keep(0) ? 1 : 0) + (g.keep(1) ? 1 : 0) + '/2' : WM.t('sec', { n: Math.ceil(g.countdown) });
@@ -364,7 +367,7 @@
     $('endTitle').textContent = won ? WM.t('victory') : WM.t('defeat');
     const m = Math.floor(g.time / 60), sec = String(Math.floor(g.time % 60)).padStart(2, '0');
     $('endSub').textContent = WM.t(won ? 'won' : 'lost', { t: m + ':' + sec });
-    const st = [[s.stats.kills, WM.t('sKills')], [s.stats.lost, WM.t('sLost')], [s.stats.built, WM.t('sBuilt')], [s.stats.earned, WM.t('sGold')], [g.wave, WM.t('sWaves')]];
+    const st = [[s.stats.kills, WM.t('sKills')], [s.stats.lost, WM.t('sLost')], [s.stats.built, WM.t('sBuilt')], [s.stats.earned, WM.t('sGold')], [m + ':' + sec, WM.t('sTime')]];
     $('endStats').innerHTML = st.map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('');
     setTimeout(() => $('endScreen').classList.remove('hidden'), 1200);
   }

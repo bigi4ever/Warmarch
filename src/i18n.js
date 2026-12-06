@@ -5,7 +5,7 @@
       tag: 'Build. Spawn. March. Burn their base to the ground.',
       how1: 'First, place your keep anywhere in your blue territory. The enemy does the same, hidden in the fog.',
       how2: 'Pick a building below and click a tile around your keep. Your builder walks over and raises it.',
-      how3: 'Every 20 seconds each building sends its soldiers marching down a long road. They fight on their own.',
+      how3: 'Each building sends its soldiers (or pays gold) the moment it is built, then again every time its own timer fills. Soldiers march down the long road and fight on their own.',
       how4: 'The enemy hides in the fog. Drag the map, use A / D, or click the minimap to follow your army.',
       how5: 'Every kill pays gold. Spend it on new buildings, upgrades and stronger troops.',
       how6: 'Destroy every enemy building, including the keep, to win.',
@@ -36,13 +36,14 @@
       victory: 'Victory', defeat: 'Defeat',
       won: 'The Crimson host is broken after {t}.', lost: 'Your last stronghold fell after {t}.',
       sKills: 'Enemies slain', sLost: 'Soldiers lost', sBuilt: 'Buildings raised', sGold: 'Gold earned', sWaves: 'Waves',
+      timer: 'Timer', everySec: 'every {s}s', incomeIn: 'Keep income in', nextIn: 'Next in', secOf: '{n}s of {s}s', perCycle: '+{n} every {s}s', goldFloat: '+{n}', sTime: 'Battle time',
       prepare: 'Prepare for battle', incomeFloat: '+{n} income',
     },
     he: {
       tag: 'בונים. מגייסים. צועדים. שורפים את הבסיס שלהם עד היסוד.',
       how1: 'קודם כל, מקמו את המבצר שלכם איפה שתרצו בשטח הכחול. גם האויב עושה זאת, מוסתר בערפל.',
       how2: 'בחרו מבנה מלמטה ולחצו על משבצת סביב המבצר. הבנאי שלכם ילך לשם ויבנה אותו.',
-      how3: 'כל 20 שניות כל מבנה שולח את החיילים שלו לצעוד בדרך הארוכה. הם נלחמים בעצמם.',
+      how3: 'כל מבנה שולח חיילים (או מכניס זהב) ברגע שהוא נבנה, ושוב בכל פעם שהטיימר שלו מתמלא. החיילים צועדים בדרך הארוכה ונלחמים בעצמם.',
       how4: 'האויב מסתתר בערפל. גררו את המפה, השתמשו ב־A / D או לחצו על המפה הקטנה כדי לעקוב אחרי הצבא.',
       how5: 'כל הריגה מכניסה זהב. השקיעו אותו במבנים חדשים, בשדרוגים ובחיילים חזקים יותר.',
       how6: 'השמידו את כל מבני האויב, כולל המבצר, כדי לנצח.',
@@ -73,14 +74,15 @@
       victory: 'ניצחון', defeat: 'תבוסה',
       won: 'צבא הארגמן הובס אחרי {t}.', lost: 'המעוז האחרון שלכם נפל אחרי {t}.',
       sKills: 'אויבים שהובסו', sLost: 'חיילים שאבדו', sBuilt: 'מבנים שנבנו', sGold: 'זהב שהורווח', sWaves: 'גלים',
+      timer: 'טיימר', everySec: 'כל {s} שנ׳', incomeIn: 'הכנסת המבצר בעוד', nextIn: 'הבא בעוד', secOf: '{n} מתוך {s} שנ׳', perCycle: '⁦+{n}⁩ כל {s} שנ׳', goldFloat: '+{n}', sTime: 'זמן הקרב',
       prepare: 'היכונו לקרב', incomeFloat: '⁦+{n}⁩ הכנסה',
     },
   };
 
   const NAMES_HE = {
     buildings: {
-      barracks: ['קסרקטין', 'שני לוחמי חרב חסונים בכל גל.'],
-      range: ['מטווח קשתים', 'שני קשתים בכל גל. שבירים, אבל פוגעים חזק.'],
+      barracks: ['קסרקטין', 'שני לוחמי חרב חסונים.'],
+      range: ['מטווח קשתים', 'שני קשתים. שבירים, אבל פוגעים חזק.'],
       pikeyard: ['חצר הרמחים', 'שני נושאי רומח. נזק פי 2.5 לרוכבים.'],
       warlodge: ['בקתת הלוחמים', 'ברסרקר מהיר שמכה חזק מאוד, אבל בלי שריון.'],
       stable: ['אורווה', 'אביר מהיר ומשוריין.'],
@@ -89,7 +91,7 @@
       aerie: ['קן הגריפונים', 'רוכב גריפון מעופף. מהיר, עף מעל מבנים.'],
       workshop: ['סדנת מצור', 'טווח ארוך, נזק משולש למבנים.'],
       tower: ['מגדל שמירה', 'יורה באויבים שמגיעים לבסיס שלכם.'],
-      market: ['שוק', 'זהב נוסף בכל גל.'],
+      market: ['שוק', 'מכניס זהב בכל פעם שהטיימר שלו מתמלא.'],
     },
     units: {
       footman: ['רגלי', 'סייף', 'אלוף'],

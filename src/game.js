@@ -1,4 +1,4 @@
-// Warmarch — simulation: sides, buildings, units, projectiles, waves.
+// Warmarch — simulation: sides, buildings, units, projectiles, production timers.
 (function () {
   const rand = (a, b) => a + Math.random() * (b - a);
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -24,8 +24,7 @@
       this.difficulty = opts.difficulty || 'normal';
       this.nextId = 1;
       this.time = 0;
-      this.wave = 0;
-      this.waveTimer = 8; // first wave comes quickly
+      this.wave = 0;          // battle time in WAVE_TIME units, used for pacing
       this.units = [];
       this.buildings = [];
       this.projectiles = [];
@@ -201,7 +200,10 @@
       if (this.phase !== 'battle') {
         if (this.phase === 'countdown') {
           this.countdown -= dt;
-          if (this.countdown <= 0) { this.phase = 'battle'; this.waveTimer = 8; this.events.push({ type: 'battle' }); this.sfx('horn', null); }
+          if (this.countdown <= 0) {
+            this.phase = 'battle'; this.events.push({ type: 'battle' }); this.sfx('horn', null);
+            for (const k of this.buildings) if (k.type === 'keep') { k.every = WM.KEEP_INCOME_TIME; k.prod = WM.KEEP_INCOME_TIME; }
+          }
         }
         this.fog.timer -= dt;
         if (this.fog.timer <= 0) { this.updateFog(); this.fog.timer = 0.15; }
@@ -218,8 +220,7 @@
         const near = this.units.find((u) => u.side === 1 && u.x < front + 160);
         if (near) { this.events.push({ type: 'alert', x: near.x }); this.alertTimer = 15; }
       }
-      this.waveTimer -= dt;
-      if (this.waveTimer <= 0) this.spawnWave();
+      this.wave = Math.floor(this.time / WM.WAVE_TIME);
       for (const s of this.sides) this.updateBuilder(s, dt);
       for (const b of this.buildings) this.updateBuilding(b, dt);
       for (const u of this.units) this.updateUnit(u, dt);
@@ -240,24 +241,23 @@
       this.floaters = this.floaters.filter((f) => f.t < 1.2);
     }
 
-    spawnWave() {
-      this.wave++;
-      this.waveTimer = WM.WAVE_TIME;
-      for (const s of this.sides) {
-        const inc = this.income(s.id);
-        s.gold += inc;
-        s.stats.earned += inc;
-        const k0 = this.keep(0);
-        if (s.id === 0 && k0) this.floaters.push({ x: k0.x + 10, y: k0.y - 100, text: WM.t ? WM.t('incomeFloat', { n: inc }) : '+' + inc, t: 0, color: '#ffd76a' });
-      }
-      for (const b of this.buildings) {
-        if (b.state !== 'active') continue;
+    // A building produces its soldiers or gold, then its timer starts again.
+    produce(b) {
+      const s = this.sides[b.side];
+      const pay = (n) => {
+        n = Math.round(n * s.incomeMult);
+        s.gold += n; s.stats.earned += n;
+        if (b.side === 0) { this.floaters.push({ x: b.x, y: WM.buildingTop ? WM.buildingTop(b) - 14 : b.y - 60, text: WM.t ? WM.t('goldFloat', { n }) : '+' + n, t: 0, color: '#ffd76a' }); this.sfx('coin', b.x); }
+      };
+      if (b.type === 'keep') pay(WM.BASE_INCOME);
+      else {
         const def = WM.BUILDINGS[b.type];
-        if (!def || !def.unit) continue;
-        for (let i = 0; i < def.count; i++) this.spawnUnit(b.side, def.unit, b.level, b.y);
+        if (def.income) pay(def.income[b.level - 1]);
+        else if (def.unit) {
+          for (let i = 0; i < def.count; i++) this.spawnUnit(b.side, def.unit, b.level, b.y);
+          this.effects.push({ type: 'ring', x: b.x, y: b.y, r: 6, max: 30, t: 0, life: 0.4, color: WM.SIDE_COLORS[b.side].light });
+        }
       }
-      this.events.push({ type: 'wave', wave: this.wave });
-      this.sfx('horn', null);
     }
 
     spawnUnit(side, type, level, y) {
@@ -313,6 +313,8 @@
         if (t.progress >= 1) {
           t.state = 'active';
           s.stats.built++;
+          const def = WM.BUILDINGS[t.type];
+          if (def.every) { t.every = def.every; t.prod = def.every; if (this.phase === 'battle') this.produce(t); }
           this.effects.push({ type: 'ring', x: t.x, y: t.y, r: 8, max: 40, t: 0, life: 0.5, color: WM.SIDE_COLORS[s.id].light });
           if (s.id === 0) this.sfx('build', t.x);
           bd.task = null;
@@ -322,6 +324,10 @@
 
     updateBuilding(b, dt) {
       if (b.state !== 'active' || b.hp <= 0) return;
+      if (b.every) {
+        b.prod -= dt;
+        if (b.prod <= 0) { b.prod += b.every; this.produce(b); }
+      }
       let def = null;
       if (b.type === 'keep') def = WM.KEEP;
       else if (b.type === 'tower') {

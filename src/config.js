@@ -17,9 +17,10 @@ WM.KEEP_Y = 450;
 WM.LANE_TOP = 110;
 WM.LANE_BOTTOM = 790;
 
-WM.WAVE_TIME = 20;      // seconds between spawn waves
+WM.KEEP_INCOME_TIME = 20; // the keep pays base income on its own timer
+WM.WAVE_TIME = 20;      // pacing unit used by the AI (seconds)
 WM.START_GOLD = 250;
-WM.BASE_INCOME = 30;    // gold per wave before markets
+WM.BASE_INCOME = 30;    // gold the keep pays each time its timer fills
 WM.BUILD_TIME = 2.5;    // seconds for the builder to raise a building
 WM.BUILDER_SPEED = 260;
 WM.SELL_RATE = 0.5;
@@ -45,22 +46,22 @@ WM.UNITS = {
 };
 
 WM.BUILDINGS = {
-  barracks:  { name: 'Barracks',       cost: 100, hp: 800, unit: 'footman',  count: 2, up: [150, 250], desc: 'Two sturdy melee soldiers every wave.' },
-  range:     { name: 'Archery Range',  cost: 120, hp: 720, unit: 'archer',   count: 2, up: [170, 280], desc: 'Two archers every wave. Fragile, good damage.' },
-  stable:    { name: 'Stable',         cost: 180, hp: 880, unit: 'knight',   count: 1, up: [220, 340], desc: 'A fast, heavily armoured knight.' },
-  magetower: { name: 'Mage Tower',     cost: 220, hp: 720, unit: 'mage',     count: 1, up: [260, 380], desc: 'A mage whose fireballs hit groups.' },
-  pikeyard:  { name: 'Pike Yard',      cost: 130, hp: 760, unit: 'spearman', count: 2, up: [170, 270], desc: 'Two spearmen. Deal 2.5× damage to riders.' },
-  warlodge:  { name: 'War Lodge',      cost: 200, hp: 800, unit: 'berserker', count: 1, up: [240, 360], desc: 'A fast berserker who hits very hard but wears no armour.' },
-  aerie:     { name: 'Gryphon Aerie',  cost: 320, hp: 800, unit: 'gryphon',  count: 1, up: [340, 460], desc: 'A flying gryphon rider. Fast, flies over buildings.' },
-  temple:    { name: 'Temple',         cost: 160, hp: 720, unit: 'cleric',   count: 1, up: [200, 300], desc: 'A cleric who heals nearby allies.' },
-  workshop:  { name: 'Siege Workshop', cost: 260, hp: 880, unit: 'catapult', count: 1, up: [280, 400], desc: 'Long range, triple damage to buildings.' },
+  barracks:  { name: 'Barracks',       cost: 100, every: 22, hp: 800, unit: 'footman',  count: 2, up: [150, 250], desc: 'Two sturdy melee soldiers.' },
+  range:     { name: 'Archery Range',  cost: 120, every: 22, hp: 720, unit: 'archer',   count: 2, up: [170, 280], desc: 'Two archers. Fragile, good damage.' },
+  stable:    { name: 'Stable',         cost: 180, every: 26, hp: 880, unit: 'knight',   count: 1, up: [220, 340], desc: 'A fast, heavily armoured knight.' },
+  magetower: { name: 'Mage Tower',     cost: 220, every: 28, hp: 720, unit: 'mage',     count: 1, up: [260, 380], desc: 'A mage whose fireballs hit groups.' },
+  pikeyard:  { name: 'Pike Yard',      cost: 130, every: 22, hp: 760, unit: 'spearman', count: 2, up: [170, 270], desc: 'Two spearmen. Deal 2.5× damage to riders.' },
+  warlodge:  { name: 'War Lodge',      cost: 200, every: 26, hp: 800, unit: 'berserker', count: 1, up: [240, 360], desc: 'A fast berserker who hits very hard but wears no armour.' },
+  aerie:     { name: 'Gryphon Aerie',  cost: 320, every: 32, hp: 800, unit: 'gryphon',  count: 1, up: [340, 460], desc: 'A flying gryphon rider. Fast, flies over buildings.' },
+  temple:    { name: 'Temple',         cost: 160, every: 26, hp: 720, unit: 'cleric',   count: 1, up: [200, 300], desc: 'A cleric who heals nearby allies.' },
+  workshop:  { name: 'Siege Workshop', cost: 260, every: 34, hp: 880, unit: 'catapult', count: 1, up: [280, 400], desc: 'Long range, triple damage to buildings.' },
   tower:     { name: 'Watchtower',     cost: 140, hp: 1200, defense: { dmg: 16, range: 240, cd: 1.0 }, up: [160, 260], desc: 'Shoots enemies that reach your base.' },
-  market:    { name: 'Market',         cost: 120, hp: 640, income: [12, 24, 40], up: [150, 220], desc: 'Extra gold every wave.' },
+  market:    { name: 'Market',         cost: 120, every: 20, hp: 640, income: [12, 24, 40], up: [150, 220], desc: 'Pays gold each time its timer fills.' },
 };
 WM.BUILD_ORDER = ['barracks', 'range', 'pikeyard', 'warlodge', 'stable', 'magetower', 'temple', 'aerie', 'workshop', 'tower', 'market'];
 WM.HOTKEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-'];
 
-WM.KEEP = { hp: 4000, armor: 3, dmg: 24, range: 340, cd: 1.1, size: 110 };
+WM.KEEP = { hp: 6000, armor: 3, dmg: 24, range: 340, cd: 1.1, size: 110 };
 WM.BUILDING_ARMOR = 2;
 WM.BUILDING_SIZE = 50;
 

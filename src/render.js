@@ -324,6 +324,13 @@
     WM.drawBuildingSprite(x, b.type, b.side, b.x, b.y, 1, building ? Math.max(0.08, b.progress) : null);
     x.filter = 'none';
     if (!building) WM.drawBuildingAnim(x, b, t);
+    if (b.every && b.state === 'active' && b.prod != null) {
+      // production timer
+      const w = b.type === 'keep' ? 70 : 40, y = b.type === 'keep' ? b.y + 58 : b.y + 37;
+      x.fillStyle = 'rgba(0,0,0,0.6)'; x.fillRect(b.x - w / 2 - 1, y - 1, w + 2, 5);
+      x.fillStyle = WM.BUILDINGS[b.type] && WM.BUILDINGS[b.type].unit ? WM.SIDE_COLORS[b.side].light : '#ffd76a';
+      x.fillRect(b.x - w / 2, y, w * Math.max(0, Math.min(1, 1 - b.prod / b.every)), 3);
+    }
     if (b.type !== 'keep') {
       for (let i = 0; i < b.level; i++) {
         x.fillStyle = '#2a1d14'; x.beginPath(); x.arc(b.x - 19 + i * 9, b.y + 30, 4, 0, TAU); x.fill();

@@ -1,6 +1,6 @@
 # Warmarch
 
-A two-base lane battle game for the browser. Each side has a builder who raises buildings in its courtyard. Every 20 seconds each building sends soldiers marching at the enemy. Kills pay gold, gold buys more buildings and upgrades, and the first side to lose every building loses.
+A two-base lane battle game for the browser. Each side has a builder who raises buildings in its territory. Every building runs on its own timer: it produces soldiers (or gold) the moment it is built, then again each time its timer fills. Kills pay gold, gold buys more buildings and upgrades, and the first side to lose every building loses.
 
 ## Play
 
@@ -28,21 +28,21 @@ The map is three screens long. The enemy base starts hidden in fog; your soldier
 
 ## Buildings
 
-| Building | Cost | Sends each wave |
+| Building | Cost | Produces (timer) |
 |---|---|---|
-| Barracks | 100 | 2 Footmen (melee, shield) |
-| Archery Range | 120 | 2 Archers (ranged) |
-| Pike Yard | 130 | 2 Spearmen (2.5× damage to riders) |
-| War Lodge | 200 | 1 Berserker (fast, hits hard, no armour) |
-| Stable | 180 | 1 Knight (fast, armoured rider) |
-| Mage Tower | 220 | 1 Mage (splash damage) |
-| Temple | 160 | 1 Cleric (heals allies) |
-| Gryphon Aerie | 320 | 1 Gryphon Rider (flies over buildings) |
-| Siege Workshop | 260 | 1 Catapult (long range, ×3 vs buildings) |
+| Barracks | 100 | every 22 s: 2 Footmen (melee, shield) |
+| Archery Range | 120 | every 22 s: 2 Archers (ranged) |
+| Pike Yard | 130 | every 22 s: 2 Spearmen (2.5× damage to riders) |
+| War Lodge | 200 | every 26 s: 1 Berserker (fast, hits hard, no armour) |
+| Stable | 180 | every 26 s: 1 Knight (fast, armoured rider) |
+| Mage Tower | 220 | every 28 s: 1 Mage (splash damage) |
+| Temple | 160 | every 26 s: 1 Cleric (heals allies) |
+| Gryphon Aerie | 320 | every 32 s: 1 Gryphon Rider (flies over buildings) |
+| Siege Workshop | 260 | every 34 s: 1 Catapult (long range, ×3 vs buildings) |
 | Watchtower | 140 | — shoots attackers |
-| Market | 120 | — extra gold every wave |
+| Market | 120 | every 20 s: gold |
 
-Each building upgrades twice (stronger unit tier). The Blacksmith sells global Weapons and Armor upgrades.
+The keep pays base income every 20 s. Each building upgrades twice (stronger unit tier). The Blacksmith sells global Weapons and Armor upgrades.
 
 ## Code
 
