@@ -63,7 +63,7 @@
   }
 
   function choose(k) {
-    if (!game || game.over) return;
+    if (!game || game.over || game.phase === 'setup') return;
     ui.placing = ui.placing === k ? null : k;
     ui.selected = null;
     if (ui.placing) {
@@ -80,7 +80,11 @@
     if (ui.selected && !g.buildings.includes(ui.selected)) ui.selected = null;
     const sel = ui.selected;
     let html;
-    if (sel && sel.type === 'keep') {
+    if (g.phase === 'setup') {
+      html = g.keep(0)
+        ? `<h3>Keep placed</h3><p>${g.keep(1) ? 'The enemy has placed its keep.' : 'Waiting for the enemy to place its keep…'}</p>`
+        : `<h3>Place your keep</h3><p>Tap anywhere in your blue territory. At the front it guards the buildings behind it; at the back your buildings shield it.</p>`;
+    } else if (sel && sel.type === 'keep') {
       html = `<h3>${sel.side === 0 ? 'Your keep' : 'Enemy keep'}</h3><div class="kv"><span>Health</span>${Math.ceil(sel.hp)} / ${sel.maxHp}</div><p>Shoots arrows at attackers. If every building falls, the battle is lost.</p>`;
     } else if (sel) {
       const def = WM.BUILDINGS[sel.type];
@@ -106,7 +110,7 @@
       if (def.unit) { const u = WM.UNITS[def.unit]; extra = `<div class="kv"><span>Unit hp / dmg / range</span>${u.hp} / ${u.dmg} / ${u.range}</div>`; }
       html = `<h3>${def.name} · ${def.cost}</h3><p>${def.desc}</p>${extra}<p>Right-click or Esc to cancel.</p>`;
     } else {
-      html = `<h3>Orders</h3><p>Choose a building, then tap a tile in your courtyard. Tap a building to upgrade or sell it. Drag the map, or use A / D, to look down the road.</p>`;
+      html = `<h3>Orders</h3><p>Choose a building, then tap a tile around your keep. Tap a building to upgrade or sell it. Drag the map, or use A / D, to look down the road.</p>`;
     }
     if (force || html !== panelKey) { $('panel').innerHTML = html; panelKey = html; }
   }
@@ -156,6 +160,17 @@
   }
 
   function tapAt(p, shift) {
+    if (game.phase === 'setup') {
+      if (game.keep(0)) return;
+      const c = WM.keepCell(p);
+      if (!c) { WM.Sound.play('error'); toast('Place your keep inside your blue territory', true); return; }
+      game.placeKeep(0, c.col, c.row);
+      ui.placing = null;
+      toast(game.keep(1) ? 'Both keeps are placed' : 'Keep placed. Waiting for the enemy…');
+      refreshPanel(true);
+      return;
+    }
+    if (game.phase !== 'battle' && ui.placing) return;
     if (ui.placing) {
       const cell = WM.cellAt(0, p.x, p.y);
       if (!cell) { WM.Sound.play('error'); toast('Build inside your blue courtyard', true); return; }
@@ -228,7 +243,7 @@
   window.addEventListener('keyup', (e) => { keys[e.code] = false; });
   window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 
-  function goBase() { centerOn(WM.ZONE_X[0] + 260); }
+  function goBase() { const k = game && game.keep(0); centerOn(k ? k.x + 150 : WM.ZONE_X[0] + 260); }
   function goFront() {
     if (!game) return;
     let fx = null;
@@ -263,11 +278,11 @@
     running = true;
     setPaused(false);
     view.camX = 0; clampCam();
+    ui.placing = 'keep';
     $('startScreen').classList.add('hidden');
     $('endScreen').classList.add('hidden');
     refreshPanel(true);
-    WM.Sound.play('horn');
-    toast('Choose a Barracks (1) and place it in your courtyard');
+    toast('Place your keep anywhere in your territory');
   }
 
   // ---- HUD ----------------------------------------------------------------------------
@@ -275,15 +290,21 @@
     const g = game, s = g.sides[0];
     $('gold').textContent = Math.floor(s.gold);
     $('income').textContent = '+' + g.income(0);
-    $('waveLbl').textContent = g.wave ? 'Wave ' + (g.wave + 1) + ' in' : 'First wave in';
-    $('waveTime').textContent = Math.ceil(g.waveTimer) + 's';
-    $('waveBar').style.width = (100 * (1 - g.waveTimer / (g.wave ? WM.WAVE_TIME : 8))) + '%';
+    if (g.phase === 'battle') {
+      $('waveLbl').textContent = g.wave ? 'Wave ' + (g.wave + 1) + ' in' : 'First wave in';
+      $('waveTime').textContent = Math.ceil(g.waveTimer) + 's';
+      $('waveBar').style.width = (100 * (1 - g.waveTimer / (g.wave ? WM.WAVE_TIME : 8))) + '%';
+    } else {
+      $('waveLbl').textContent = g.phase === 'setup' ? 'Placing keeps' : 'Battle in';
+      $('waveTime').textContent = g.phase === 'setup' ? (g.keep(0) ? 1 : 0) + (g.keep(1) ? 1 : 0) + '/2' : Math.ceil(g.countdown) + 's';
+      $('waveBar').style.width = g.phase === 'setup' ? '0%' : (100 * (1 - g.countdown / WM.SETUP_COUNTDOWN)) + '%';
+    }
     for (const i of [0, 1]) {
       const k = g.keep(i);
       $('hp' + i).style.width = (k ? (100 * k.hp) / k.maxHp : 0) + '%';
     }
     for (const btn of $('cards').children) {
-      btn.disabled = s.gold < WM.BUILDINGS[btn.dataset.k].cost && ui.placing !== btn.dataset.k;
+      btn.disabled = g.phase === 'setup' || (s.gold < WM.BUILDINGS[btn.dataset.k].cost && ui.placing !== btn.dataset.k);
       btn.classList.toggle('on', ui.placing === btn.dataset.k);
     }
     refreshPanel(false);
@@ -324,7 +345,7 @@
 
   function handleEvents() {
     for (const ev of game.events) {
-      if (ev.type === 'wave') { /* horn plays through sounds */ }
+      if (ev.type === 'battle') toast('The battle begins! Build your army');
       if (ev.type === 'alert') {
         const visible = ev.x > view.camX && ev.x < view.camX + view.vw;
         if (!visible) { toast('Your base is under attack! Press H', true); WM.Sound.play('alarm'); }
@@ -362,7 +383,7 @@
           game.update(STEP);
           ai.update(STEP);
           acc -= STEP;
-          if (game.over && running) { finish(); centerOn(game.keep(0) ? WM.KEEP_X[1] : WM.KEEP_X[0]); }
+          if (game.over && running) { finish(); const k = game.keep(0) || game.keep(1); if (k) centerOn(k.x); }
         }
         handleEvents();
       } else if (!running) game.updateFx(dt);
@@ -378,6 +399,7 @@
 
   // a quiet battlefield behind the start screen
   const preview = new WM.Game({ difficulty: 'normal' });
+  preview.placeKeep(0, 0, 5); preview.placeKeep(1, WM.COLS - 2, 5);
   WM.preview = preview;
 
   buildCards();

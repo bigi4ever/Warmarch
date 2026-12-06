@@ -8,6 +8,10 @@ Open `index.html` in a browser. No build step, no dependencies.
 
 Each side has its keep at the far end of the map, with the build courtyard in front of it and the open battlefield between the courtyards.
 
+## Setup
+
+Before the battle each side places its keep (2×2 tiles) anywhere in its 7×12 territory: at the back behind its buildings, in the middle to build around it, or at the front as a shield. The computer picks its spot hidden in the fog. When both keeps stand, a three-second countdown starts the battle.
+
 ## Controls
 
 - **A / D** or arrow keys, **drag** the map (mouse or finger), mouse wheel, or click the **minimap**: move the camera along the road

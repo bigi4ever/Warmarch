@@ -37,24 +37,40 @@
       const fc = Math.ceil(WM.W / WM.FOG_CELL), fr = Math.ceil(WM.H / WM.FOG_CELL);
       this.fog = { cols: fc, rows: fr, visible: new Uint8Array(fc * fr), explored: new Uint8Array(fc * fr), timer: 0 };
       this.alertTimer = 0;
+      this.phase = 'setup'; // setup → countdown → battle
+      this.countdown = 0;
       this.sides = [0, 1].map((id) => ({
         id,
         gold: WM.START_GOLD,
         upgrades: { weapons: 0, armor: 0 },
         incomeMult: id === 1 ? WM.DIFFICULTY[this.difficulty].income : 1,
-        builder: {
-          x: WM.ZONE_X[id] + (id === 0 ? 20 : WM.COLS * WM.CELL - 20),
-          y: WM.KEEP_Y, tx: null, ty: null, task: null, swing: 0,
-        },
+        builder: { x: -999, y: -999, tx: null, ty: null, task: null, swing: 0, hidden: true },
         stats: { kills: 0, lost: 0, earned: 0, built: 0, spawned: 0 },
       }));
-      for (const s of [0, 1]) {
-        this.buildings.push({
-          id: this.nextId++, kind: 'building', type: 'keep', side: s,
-          x: WM.KEEP_X[s], y: WM.KEEP_Y, size: WM.KEEP.size, radius: WM.KEEP.size / 2,
-          hp: WM.KEEP.hp, maxHp: WM.KEEP.hp, level: 1, state: 'active', cd: 0, invested: 0,
-        });
-      }
+    }
+
+    // ---- setup phase: each side places its keep (2×2 tiles) -----------------
+    canPlaceKeep(side, col, row) {
+      if (this.phase !== 'setup' || this.keep(side)) return false;
+      return col >= 0 && row >= 0 && col <= WM.COLS - 2 && row <= WM.ROWS - 2;
+    }
+
+    placeKeep(side, col, row) {
+      if (!this.canPlaceKeep(side, col, row)) return null;
+      const x = WM.ZONE_X[side] + (col + 1) * WM.CELL, y = WM.ZONE_TOP + (row + 1) * WM.CELL;
+      const k = {
+        id: this.nextId++, kind: 'building', type: 'keep', side, col, row, cells: 2,
+        x, y, size: WM.KEEP.size, radius: WM.KEEP.size / 2,
+        hp: WM.KEEP.hp, maxHp: WM.KEEP.hp, level: 1, state: 'active', cd: 0, invested: 0,
+      };
+      this.buildings.push(k);
+      const bd = this.sides[side].builder;
+      bd.x = x + (side === 0 ? 1 : -1) * 70; bd.y = y + 40; bd.hidden = false;
+      bd.x = clamp(bd.x, WM.ZONE_X[side] + 10, WM.ZONE_X[side] + WM.COLS * WM.CELL - 10);
+      this.effects.push({ type: 'ring', x, y, r: 20, max: 90, t: 0, life: 0.8, color: WM.SIDE_COLORS[side].light });
+      this.sfx('build', x);
+      if (this.keep(0) && this.keep(1)) { this.phase = 'countdown'; this.countdown = WM.SETUP_COUNTDOWN; }
+      return k;
     }
 
     sfx(name, x) { if (this.sounds.length < 40) this.sounds.push({ name, x }); }
@@ -72,9 +88,15 @@
           if (dx * dx + dy * dy <= rr) { const i = cy * f.cols + cx; f.visible[i] = 1; f.explored[i] = 1; }
         }
       };
+      // your own territory is always in sight
+      const zx = WM.ZONE_X[0], zw = WM.COLS * WM.CELL;
+      for (let cy = 0; cy < f.rows; cy++) for (let cx = Math.floor((zx - 40) / C); cx <= Math.floor((zx + zw + 20) / C); cx++) {
+        if (cx < 0 || cx >= f.cols) continue;
+        const i = cy * f.cols + cx; f.visible[i] = 1; f.explored[i] = 1;
+      }
       for (const u of this.units) if (u.side === 0 && u.hp > 0) reveal(u.x, u.y, WM.UNITS[u.type].flying ? WM.VISION.flyer : WM.VISION.unit);
       for (const b of this.buildings) if (b.side === 0) reveal(b.x, b.y, b.type === 'keep' ? WM.VISION.keep : WM.VISION.building);
-      const bd = this.sides[0].builder; reveal(bd.x, bd.y, WM.VISION.builder);
+      const bd = this.sides[0].builder; if (!bd.hidden) reveal(bd.x, bd.y, WM.VISION.builder);
       for (const b of this.buildings) if (b.side === 1 && this.isVisible(b.x, b.y)) b.seen = true;
     }
 
@@ -95,13 +117,14 @@
     }
 
     buildingAtCell(side, col, row) {
-      return this.buildings.find((b) => b.side === side && b.col === col && b.row === row);
+      return this.buildings.find((b) => b.side === side && b.col != null &&
+        col >= b.col && col < b.col + (b.cells || 1) && row >= b.row && row < b.row + (b.cells || 1));
     }
 
     // ---- player / AI commands -------------------------------------------
     canPlace(side, type, col, row) {
       const def = WM.BUILDINGS[type];
-      if (!def || this.over) return false;
+      if (!def || this.over || this.phase === 'setup') return false;
       if (col < 0 || col >= WM.COLS || row < 0 || row >= WM.ROWS) return false;
       if (this.buildingAtCell(side, col, row)) return false;
       return this.sides[side].gold >= def.cost;
@@ -175,6 +198,17 @@
     // ---- simulation -----------------------------------------------------
     update(dt) {
       if (this.over) { this.updateFx(dt); return; }
+      if (this.phase !== 'battle') {
+        if (this.phase === 'countdown') {
+          this.countdown -= dt;
+          if (this.countdown <= 0) { this.phase = 'battle'; this.waveTimer = 8; this.events.push({ type: 'battle' }); this.sfx('horn', null); }
+        }
+        this.fog.timer -= dt;
+        if (this.fog.timer <= 0) { this.updateFog(); this.fog.timer = 0.15; }
+        for (const s of this.sides) if (!s.builder.hidden) this.updateBuilder(s, dt);
+        this.updateFx(dt);
+        return;
+      }
       this.time += dt;
       this.fog.timer -= dt;
       if (this.fog.timer <= 0) { this.updateFog(); this.fog.timer = 0.15; }
@@ -213,7 +247,8 @@
         const inc = this.income(s.id);
         s.gold += inc;
         s.stats.earned += inc;
-        if (s.id === 0) this.floaters.push({ x: WM.KEEP_X[0] + 10, y: WM.KEEP_Y - 90, text: '+' + inc + ' income', t: 0, color: '#ffd76a' });
+        const k0 = this.keep(0);
+        if (s.id === 0 && k0) this.floaters.push({ x: k0.x + 10, y: k0.y - 100, text: '+' + inc + ' income', t: 0, color: '#ffd76a' });
       }
       for (const b of this.buildings) {
         if (b.state !== 'active') continue;
@@ -515,7 +550,7 @@
     }
 
     checkWin() {
-      if (this.over) return;
+      if (this.over || this.phase !== 'battle') return;
       for (const s of [0, 1]) {
         const alive = this.buildings.some((b) => b.side === s && b.state !== 'planned');
         if (!alive) {

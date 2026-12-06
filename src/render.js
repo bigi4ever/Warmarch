@@ -76,15 +76,6 @@
       }
       x.strokeStyle = WM.SIDE_COLORS[s].dark; x.lineWidth = 5; x.strokeRect(zx - 8, WM.ZONE_TOP - 8, zw + 16, zh + 16);
       x.strokeStyle = 'rgba(255,255,255,0.15)'; x.lineWidth = 1; x.strokeRect(zx - 5, WM.ZONE_TOP - 5, zw + 10, zh + 10);
-      // castle grounds
-      const kx = WM.KEEP_X[s];
-      x.fillStyle = 'rgba(0,0,0,0.22)'; x.beginPath(); x.ellipse(kx, WM.KEEP_Y + 14, 80, 120, 0, 0, TAU); x.fill();
-      x.fillStyle = '#9a8f78'; x.beginPath(); x.ellipse(kx, WM.KEEP_Y, 78, 116, 0, 0, TAU); x.fill();
-      for (let i = 0; i < 220; i++) {
-        const a = rnd() * TAU, rr = Math.sqrt(rnd());
-        x.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.12)';
-        x.fillRect(kx + Math.cos(a) * rr * 72, WM.KEEP_Y + Math.sin(a) * rr * 108, 5, 3);
-      }
     }
     // flowers, bushes, rocks, trees outside the road
     const offRoad = () => (rnd() < 0.5 ? 6 + rnd() * (WM.LANE_TOP - 50) : WM.LANE_BOTTOM + 40 + rnd() * (WM.H - WM.LANE_BOTTOM - 46));
@@ -215,8 +206,26 @@
     const fogOn = !ui.noFog;
     const seeEnemy = (e) => !fogOn || e.side === 0 || game.isVisible(e.x, e.y);
 
+    // keep placement ghost (setup phase)
+    if (ui.placing === 'keep' && ui.hover) {
+      const c = keepCell(ui.hover);
+      if (c) {
+        const ok = game.canPlaceKeep(0, c.col, c.row);
+        const x0 = WM.ZONE_X[0] + c.col * WM.CELL, y0 = WM.ZONE_TOP + c.row * WM.CELL;
+        ctx.fillStyle = ok ? 'rgba(120,255,140,0.3)' : 'rgba(255,80,80,0.3)';
+        ctx.fillRect(x0 + 2, y0 + 2, WM.CELL * 2 - 4, WM.CELL * 2 - 4);
+        ctx.globalAlpha = 0.65; WM.drawBuildingSprite(ctx, 'keep', 0, x0 + WM.CELL, y0 + WM.CELL); ctx.globalAlpha = 1;
+        ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 1.5; ctx.setLineDash([8, 8]);
+        ctx.beginPath(); ctx.arc(x0 + WM.CELL, y0 + WM.CELL, WM.KEEP.range, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+      }
+    }
+    if (game.phase === 'setup' && ui.placing === 'keep') {
+      const zx = WM.ZONE_X[0], zw = WM.COLS * WM.CELL, zh = WM.ROWS * WM.CELL;
+      ctx.strokeStyle = `rgba(255,215,106,${0.5 + 0.4 * Math.sin(performance.now() / 250)})`; ctx.lineWidth = 4;
+      ctx.strokeRect(zx - 8, WM.ZONE_TOP - 8, zw + 16, zh + 16);
+    }
     // placement ghost
-    if (ui.placing && ui.hover) {
+    if (ui.placing && ui.placing !== 'keep' && ui.hover) {
       const cell = WM.cellAt(0, ui.hover.x, ui.hover.y);
       if (cell) {
         const c = WM.cellCenter(0, cell.col, cell.row);
@@ -245,6 +254,7 @@
     }
     for (const s of [0, 1]) {
       const bd = game.sides[s].builder;
+      if (bd.hidden) continue;
       if (inView(bd.x) && (s === 0 || !fogOn || game.isVisible(bd.x, bd.y))) scene.push({ y: bd.y + 8, bd, s });
     }
     scene.sort((a, b) => a.y - b.y);
@@ -270,6 +280,19 @@
 
     if (fogOn) drawFog(ctx, game);
 
+    if (game.phase === 'countdown') {
+      const n = Math.ceil(game.countdown);
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+      const cx = ctx.canvas.width / 2, cy = ctx.canvas.height * 0.42, sz = Math.min(ctx.canvas.height * 0.22, 220);
+      ctx.font = `900 ${sz}px Cinzel, serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillText(n, cx + 4, cy + 6);
+      ctx.fillStyle = '#ffd76a'; ctx.fillText(n, cx, cy);
+      ctx.font = `700 ${sz * 0.22}px Cinzel, serif`;
+      ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillText('Prepare for battle', cx + 2, cy + sz * 0.7 + 2);
+      ctx.fillStyle = '#fff'; ctx.fillText('Prepare for battle', cx, cy + sz * 0.7);
+      ctx.restore();
+    }
+
     ctx.font = 'bold 16px "Alegreya Sans", sans-serif'; ctx.textAlign = 'center';
     for (const f of game.floaters) {
       if (!inView(f.x)) continue;
@@ -279,6 +302,14 @@
     }
     ctx.globalAlpha = 1;
   };
+
+  // top-left tile of a 2×2 keep centred on the pointer
+  function keepCell(p) {
+    const col = Math.round((p.x - WM.ZONE_X[0]) / WM.CELL - 1), row = Math.round((p.y - WM.ZONE_TOP) / WM.CELL - 1);
+    if (col < -1 || col > WM.COLS - 1 || row < -1 || row > WM.ROWS - 1) return null;
+    return { col: Math.max(0, Math.min(WM.COLS - 2, col)), row: Math.max(0, Math.min(WM.ROWS - 2, row)) };
+  }
+  WM.keepCell = keepCell;
 
   function drawBuilding(x, b, sel, t) {
     const col = WM.SIDE_COLORS[b.side];

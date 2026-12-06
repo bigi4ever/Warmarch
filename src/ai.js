@@ -16,17 +16,28 @@
     mine() { return this.g.buildings.filter((b) => b.side === this.side && b.type !== 'keep'); }
     count(type) { return this.mine().filter((b) => b.type === type).length; }
 
-    // front = column facing the battlefield; economy goes to the back by the keep. Rows from the middle outward.
+    // Build around the keep. front = towers, placed between the keep and the battlefield.
     freeCell(front) {
-      const cols = [...Array(WM.COLS).keys()];
-      if (this.side === 0) cols.reverse(); // left side: column 3 faces the battlefield
-      if (!front) cols.reverse();
-      const rows = [];
-      const mid = (WM.ROWS - 1) / 2;
-      for (let r = 0; r < WM.ROWS; r++) rows.push(r);
-      rows.sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid));
-      for (const c of cols) for (const r of rows) if (!this.g.buildingAtCell(this.side, c, r)) return { col: c, row: r };
-      return null;
+      const k = this.g.keep(this.side);
+      const kx = k ? k.col + 0.5 : (WM.COLS - 1) / 2, ky = k ? k.row + 0.5 : (WM.ROWS - 1) / 2;
+      const toRoad = this.side === 0 ? 1 : -1;
+      let best = null, bestS = Infinity;
+      for (let c = 0; c < WM.COLS; c++) for (let r = 0; r < WM.ROWS; r++) {
+        if (this.g.buildingAtCell(this.side, c, r)) continue;
+        let s = Math.hypot(c - kx, (r - ky) * 0.8) + Math.random() * 0.3;
+        if (front) s -= (c - kx) * toRoad * 1.2;
+        if (s < bestS) { bestS = s; best = { col: c, row: r }; }
+      }
+      return best;
+    }
+
+    // Keep placement: back, middle or front of the territory, at a random height.
+    placeKeep() {
+      const style = Math.random();
+      const depth = style < 0.4 ? 0 : style < 0.75 ? 2 : 4; // tiles from the back edge
+      const col = this.side === 0 ? depth : WM.COLS - 2 - depth;
+      const row = 2 + Math.floor(Math.random() * (WM.ROWS - 5));
+      this.g.placeKeep(this.side, col, row);
     }
 
     threatened() {
@@ -76,6 +87,13 @@
     update(dt) {
       const g = this.g;
       if (g.over) return;
+      if (g.phase === 'setup') {
+        if (this.keepDelay == null) this.keepDelay = 1.5 + Math.random() * 2.5;
+        this.keepDelay -= dt;
+        if (this.keepDelay <= 0 && !g.keep(this.side)) this.placeKeep();
+        return;
+      }
+      if (g.phase !== 'battle') return;
       this.timer -= dt;
       if (this.timer > 0) return;
       this.timer = this.think * (0.7 + Math.random() * 0.6);
