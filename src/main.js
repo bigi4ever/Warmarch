@@ -331,9 +331,37 @@
   }
 
   // ---- controls -------------------------------------------------------------------
-  function setPaused(v) { paused = v; $('pauseScreen').classList.toggle('hidden', !v); $('pauseBtn').textContent = v ? WM.t('resume') : WM.t('pause'); }
+  function setPaused(v) { paused = v; if (!v) resetConfirm(); $('pauseScreen').classList.toggle('hidden', !v); $('pauseBtn').textContent = v ? WM.t('resume') : WM.t('pause'); }
   $('pauseBtn').addEventListener('click', () => running && !game.over && setPaused(!paused));
   $('resumeBtn').addEventListener('click', () => setPaused(false));
+  // leaving a battle: the first tap asks "sure?", a second tap within 3 s confirms
+  let confirmT = 0;
+  function confirmTap(btn, key, act) {
+    if (btn.classList.contains('confirm')) { clearTimeout(confirmT); resetConfirm(); act(); return; }
+    resetConfirm();
+    btn.classList.add('confirm'); btn.textContent = WM.t('sure');
+    confirmT = setTimeout(resetConfirm, 3000);
+  }
+  function resetConfirm() {
+    for (const [id, key] of [['menuBtn', 'menu'], ['exitBtn', 'exitGame']]) { $(id).classList.remove('confirm'); $(id).textContent = WM.t(key); }
+  }
+  function toMenu() {
+    running = false; setPaused(false);
+    game = null; ai = null; WM.game = null; WM.ai = null;
+    ui.placing = null; ui.selected = null;
+    view.camX = 0; clampCam();
+    $('endScreen').classList.add('hidden'); $('byeScreen').classList.add('hidden');
+    $('startScreen').classList.remove('hidden');
+    buildCards();
+  }
+  $('menuBtn').addEventListener('click', () => { WM.Sound.play('click'); confirmTap($('menuBtn'), 'menu', toMenu); });
+  $('exitBtn').addEventListener('click', () => confirmTap($('exitBtn'), 'exitGame', () => {
+    toMenu();
+    window.close(); // works where the browser allows it (e.g. a window the app opened)
+    // browsers usually refuse to close a tab or installed app from a script: say goodbye instead
+    setTimeout(() => { if (!window.closed) { $('startScreen').classList.add('hidden'); $('byeScreen').classList.remove('hidden'); } }, 300);
+  }));
+  $('byeBack').addEventListener('click', () => { $('byeScreen').classList.add('hidden'); $('startScreen').classList.remove('hidden'); });
   $('speedBtn').addEventListener('click', () => { speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]; $('speedBtn').textContent = speed + '×'; });
   $('baseBtn').addEventListener('click', goBase);
   $('frontBtn').addEventListener('click', goFront);

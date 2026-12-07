@@ -86,7 +86,15 @@
       </div>
     </div>
 
-    <div class="overlay hidden" id="pauseScreen"><div class="card-pop small"><h1 data-t="paused">Paused</h1><button class="btn big" id="resumeBtn" data-t="resume">Resume</button></div></div>
+    <div class="overlay hidden" id="pauseScreen"><div class="card-pop small"><h1 data-t="paused">Paused</h1>
+      <div class="pause-actions">
+        <button class="btn big" id="resumeBtn" data-t="resume">Resume</button>
+        <button class="btn soft" id="menuBtn" data-t="menu">Main menu</button>
+        <button class="btn soft" id="exitBtn" data-t="exitGame">Exit game</button>
+      </div></div></div>
+    <div class="overlay hidden" id="byeScreen"><div class="card-pop small"><h1 data-t="bye">Thanks for playing!</h1>
+      <p class="bye-sub" data-t="byeSub">You can close this window now.</p>
+      <button class="btn big" id="byeBack" data-t="backMenu">Back to menu</button></div></div>
     <div class="toast" id="toast"></div>
     <div class="rotate" id="rotateHint"><div><b data-t="rotate">Turn your phone sideways</b><button class="btn sm" id="rotateOk" data-t="rotateOk">Continue</button></div></div>
   </main>
