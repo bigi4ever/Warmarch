@@ -105,6 +105,18 @@
     <div class="research" id="research"></div>
   </footer>
 </div>
+<script>
+  // Watchdog: if the game did not start (for example files from two versions got mixed in
+  // the phone's cache), clear the cached files and reload once.
+  setTimeout(function () {
+    if (window.WM && WM.ready) return;
+    var tried = false;
+    try { tried = sessionStorage.getItem('wm-watchdog') === '1'; sessionStorage.setItem('wm-watchdog', '1'); } catch (e) {}
+    if (tried) return;
+    var clear = window.caches ? caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }) : Promise.resolve();
+    clear.catch(function () {}).then(function () { location.reload(); });
+  }, 5000);
+</script>
 <script src="src/config.js"></script>
 <script src="src/i18n.js"></script>
 <script src="src/game.js"></script>

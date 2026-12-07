@@ -1,14 +1,14 @@
 // Warmarch service worker: makes the game installable and playable offline.
 // Game files: always fetched fresh from the network when online (so updates show up
 // on the next launch), with the cached copy used when offline or the network is slow.
-const VERSION = 'warmarch-v17';
+const VERSION = 'warmarch-v18';
 const FILES = [
   './', 'index.html', 'style.css', 'manifest.webmanifest',
   'src/config.js', 'src/i18n.js', 'src/game.js', 'src/ai.js', 'src/audio.js', 'src/music.js',
   'src/sprites-buildings.js', 'src/sprites-units.js', 'src/render.js', 'src/main.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png',
 ];
-const NET_TIMEOUT = 4000;
+const NET_TIMEOUT = 9000; // long enough that a slow phone network still gets one consistent version
 
 self.addEventListener('install', (e) => {
   // cache: 'reload' skips the browser's HTTP cache so we never store an old copy

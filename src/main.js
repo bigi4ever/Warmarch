@@ -1,6 +1,21 @@
 // Warmarch — input, camera, HUD, minimap, sound and the game loop.
 (function () {
-  const $ = (id) => document.getElementById(id);
+  // Self-heal: a phone can mix files from two versions (a cached old page with new scripts).
+  // If the page is missing parts this script needs, clear the cached files and reload once.
+  const NEED = ['cv', 'minimap', 'startBtn', 'fac', 'diff', 'musicBtn', 'musicBtn2', 'menuBtn', 'exitBtn', 'byeScreen', 'byeBack'];
+  if (NEED.some((id) => !document.getElementById(id))) {
+    let tried = false;
+    try { tried = sessionStorage.getItem('wm-heal') === '1'; sessionStorage.setItem('wm-heal', '1'); } catch (e) { /* ignore */ }
+    if (!tried) {
+      const clear = window.caches ? caches.keys().then((ks) => Promise.all(ks.map((k) => caches.delete(k)))) : Promise.resolve();
+      clear.catch(() => {}).then(() => location.reload());
+    }
+    return;
+  }
+  try { sessionStorage.removeItem('wm-heal'); } catch (e) { /* ignore */ }
+  // a missing element never stops the game: it gets a harmless stand-in
+  const STUB = { addEventListener() {}, classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, style: {}, dataset: {}, children: [], querySelector: () => null, querySelectorAll: () => [] };
+  const $ = (id) => document.getElementById(id) || STUB;
   const cv = $('cv'), ctx = cv.getContext('2d');
   const mm = $('minimap'), mctx = mm.getContext('2d');
   const view = { scale: 1, ox: 0, oy: 0, camX: 0, camY: 0, vw: 1600, vh: 900, dpr: 1 };
@@ -559,6 +574,8 @@
 
   $('rotateOk').addEventListener('click', () => $('rotateHint').classList.add('off'));
   WM.applyLang();
+  WM.ready = true;
+  try { sessionStorage.removeItem('wm-watchdog'); } catch (e) { /* ignore */ }
   resize();
   requestAnimationFrame(frame);
 })();
