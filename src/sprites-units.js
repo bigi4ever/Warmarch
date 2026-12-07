@@ -517,7 +517,8 @@
     x.fillStyle = 'rgba(0,0,0,0.28)'; x.beginPath(); x.ellipse(0, 0, 11, 4, 0, 0, TAU); x.fill();
     x.scale(bd.face || (side === 0 ? 1 : -1), 1);
     const swing = bd.working ? (Math.sin(t * 12) + 1) / 2 : 0;
-    const fac = WM.game ? WM.game.sides[side].faction : side === 0 ? WM.playerFaction : 'kingdom';
+    const scene = WM.game || WM.preview; // before the first battle the start-screen preview is drawn
+    const fac = scene ? scene.sides[side].faction : side === 0 ? WM.playerFaction : 'kingdom';
     const base = { k: 0.95, walk: moving ? Math.sin(t * 14) * 2.4 : 0, atk: swing, col, tier: 1, skin: SKINS[side], head: 'straw', weapon: 'hammer', robe: '#a0773f' };
     if (fac === 'orcs') Object.assign(base, { skin: ORC_SKINS[0], head: 'bandana', tusks: true, robe: '#6b4a30' });
     else if (fac === 'undead') Object.assign(base, { skin: '#9aa59a', head: 'hoodglow', robe: '#3b3340', robeLong: true });

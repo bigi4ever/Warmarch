@@ -555,15 +555,17 @@
           if (fx.vsUndead && td.undead) amount *= fx.vsUndead;
           if (fx.pierce) armor = 0;
           if (fx.plague && !td.undead) {
+            // a running plague keeps the stronger rate; an expired one is replaced
+            t.plagueRate = Math.max(t.plague > 0 ? t.plagueRate || 0 : 0, fx.plague);
             t.plague = WM.PLAGUE_TIME;
-            t.plagueRate = Math.max(t.plague > 0 && t.plagueRate || 0, fx.plague);
             t.plagueSide = fromSide;
           }
         }
       } else { amount *= vsB; armor = t.type === 'keep' ? WM.KEEP.armor : WM.BUILDING_ARMOR + (t.level - 1); }
-      const dealt = Math.max(1, amount - armor);
+      const dealt = Math.max(1, amount - armor), hpBefore = Math.max(0, t.hp);
       t.hp -= dealt;
-      if (fx && fx.lifesteal && fx.by && fx.by.hp > 0) fx.by.hp = Math.min(fx.by.maxHp, fx.by.hp + dealt * fx.lifesteal);
+      // lifesteal only counts the life actually taken
+      if (fx && fx.lifesteal && fx.by && fx.by.hp > 0) fx.by.hp = Math.min(fx.by.maxHp, fx.by.hp + Math.min(dealt, hpBefore) * fx.lifesteal);
       t.hitFlash = 0.12;
       if (t.hp <= 0) this.kill(t, fromSide);
     }

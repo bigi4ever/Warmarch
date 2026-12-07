@@ -80,14 +80,16 @@
 
   // ---- build cards ------------------------------------------------------------
   function buildCards() {
+    // one people for both the art and the names: your side in a running battle, else your pick
+    const fac = game && !game.over ? game.sides[0].faction : WM.playerFaction;
     $('cards').innerHTML = WM.BUILD_ORDER.map((k, i) => {
       const d = WM.BUILDINGS[k];
-      return `<button class="bcard" data-k="${k}" title="${WM.bName(k)}: ${WM.bDesc(k)}"><span class="hk">${WM.HOTKEYS[i]}</span><canvas width="120" height="120"></canvas><span class="nm">${WM.bName(k)}</span><span class="cs">${d.cost}</span></button>`;
+      return `<button class="bcard" data-k="${k}" title="${WM.bName(k, fac)}: ${WM.bDesc(k, fac)}"><span class="hk">${WM.HOTKEYS[i]}</span><canvas width="120" height="120"></canvas><span class="nm">${WM.bName(k, fac)}</span><span class="cs">${d.cost}</span></button>`;
     }).join('');
     for (const btn of $('cards').querySelectorAll('.bcard')) {
       const c = btn.querySelector('canvas').getContext('2d');
       c.scale(1.45, 1.45);
-      WM.drawBuildingSprite(c, btn.dataset.k, 0, 41, 54, 0.82, null, game ? game.sides[0].faction : WM.playerFaction);
+      WM.drawBuildingSprite(c, btn.dataset.k, 0, 41, 54, 0.82, null, fac);
       btn.addEventListener('click', () => { WM.Sound.play('click'); choose(btn.dataset.k); });
     }
   }
@@ -373,6 +375,7 @@
     WM.playerFaction = b.dataset.f;
     try { localStorage.setItem('wm-fac', WM.playerFaction); } catch (er) { /* ignore */ }
     preview.sides[0].faction = WM.playerFaction;
+    for (const pb of preview.buildings) if (pb.side === 0) pb.fac = WM.playerFaction; // the keep behind the start screen
     syncFaction(); buildCards();
   });
   $('startBtn').addEventListener('click', start);

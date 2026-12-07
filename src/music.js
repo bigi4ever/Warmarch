@@ -182,7 +182,7 @@
         const notes = CHORD[name], low = (n) => ((midi(n) - 36) % 12 + 12) % 12 + 36;
         let m = low(notes[0]);
         if (which === 'o') m += 12;
-        if (which === '5') { m = low(notes[2]); if (m < low(notes[0])) m += 12; }
+        if (which === '5') m += 7; // a perfect fifth above the root (works for triads and power chords)
         const f = hz(m), d = l * def.dt;
         at(i * def.bar * (def.padEvery || 1) + s, (out, t) => INST[def.bassInst || 'bass'](out, t, d, f, def.bassVol));
       }
