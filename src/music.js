@@ -93,7 +93,7 @@
       osc('sine', f, t, end, g); osc('sine', f * 2.76, t, end, g2);
     },
     pad(out, t, dur, f, vol) {
-      const g = gainTo(out), fl = lp(900, g);
+      const g = gainTo(out), fl = lp(1600, g);
       const end = envHold(g, t, 0.7, dur, vol, 1.2);
       osc('sawtooth', f, t, end, fl, -9); osc('sawtooth', f, t, end, fl, 9);
     },
@@ -101,6 +101,8 @@
       const g = gainTo(out), fl = lp(520, g);
       const end = envHold(g, t, 0.01, dur * 0.85, vol, 0.08);
       osc('triangle', f, t, end, g); osc('sawtooth', f, t, end, fl);
+      // an octave-up edge so the bass line still shows on small phone speakers
+      const up = ac.createGain(); up.gain.value = 0.35; up.connect(lp(1500, g)); osc('square', f * 2, t, end, up);
     },
     horn(out, t, dur, f, vol) { // low, growling war horn
       const g = gainTo(out), fl = lp(650, g, 1.5);
@@ -134,6 +136,7 @@
       const g = gainTo(out);
       const end = envHold(g, t, 1.2, dur, vol, 1.5);
       osc('sine', f, t, end, g); osc('triangle', f * 2, t, end, gainTo(g));
+      const up = ac.createGain(); up.gain.value = 0.25; up.connect(lp(1200, g)); osc('sawtooth', f * 4, t, end, up);
     },
   };
   function noiseHit(out, t, dur, vol, type, freq, q) {
@@ -147,6 +150,10 @@
     const g = gainTo(out), o = ac.createOscillator(); o.type = 'sine';
     o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
     o.connect(g); const end = envDecay(g, t, 0.003, vol, dur); o.start(t); o.stop(end);
+    // a higher 'skin' tone: phone speakers cannot play the low thump itself
+    const g2 = gainTo(out), o2 = ac.createOscillator(); o2.type = 'triangle';
+    o2.frequency.setValueAtTime(f0 * 2.6, t); o2.frequency.exponentialRampToValueAtTime(f1 * 2.6, t + dur * 0.5);
+    o2.connect(g2); const end2 = envDecay(g2, t, 0.002, vol * 0.4, dur * 0.5); o2.start(t); o2.stop(end2);
   }
   const DRUM = {
     kick(out, t, v) { thump(out, t, 120, 42, 0.32, 0.55 * v); },
@@ -258,7 +265,7 @@
         ['tom', 'x.x.x.x.xxxxxxxx', isFill]],
     },
     { // Undead: Dirge of the Dead, C minor, organ, ghostly choir, harpsichord and a bell.
-      key: 'm_undead', fac: 'undead', gain: 1.45, dt: 60 / 70 / 2, bar: 8, bars: 8,
+      key: 'm_undead', fac: 'undead', gain: 1.7, dt: 60 / 70 / 2, bar: 8, bars: 8,
       lines: [
         { inst: 'harpsi', unit: 1, vol: 0.05, notes: `
           C5 G4 Eb5 G4 C5 G4 Eb5 G4   C5 Ab4 Eb5 Ab4 C5 Ab4 Eb5 Ab4   C5 F4 Ab4 F4 C5 F4 Ab4 F4   B4 G4 D5 G4 B4 G4 D5 F5
@@ -279,6 +286,7 @@
   const M = { count: NUMBERED, PEOPLE, track: PEOPLE, faction: 'kingdom' };
   try { const v = localStorage.getItem('wm-music2'); if (v !== null) M.track = Math.max(0, Math.min(PEOPLE, +v || 0)); } catch (e) { /* ignore */ }
   const built = {};
+  const TOUCH = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
   let cur = null, bus = null, idx = 0, next = 0;
   function defFor(i) {
     if (!i) return null;
@@ -304,7 +312,9 @@
     if (!built[def.key]) built[def.key] = build(def);
     cur = built[def.key];
     bus = ac.createGain();
-    bus.gain.setValueAtTime(0, ac.currentTime); bus.gain.linearRampToValueAtTime(0.5 * cur.gain, ac.currentTime + 1);
+    // phones (touch screens) get a louder mix: their small speakers lose much of the music
+    const level = 0.85 * (TOUCH ? 1.3 : 1);
+    bus.gain.setValueAtTime(0, ac.currentTime); bus.gain.linearRampToValueAtTime(level * cur.gain, ac.currentTime + 1);
     bus.connect(WM.Sound.out());
     idx = 0; next = ac.currentTime + 0.1;
     return true;
