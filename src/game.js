@@ -1,8 +1,10 @@
 // Warmarch — simulation: sides, buildings, units, projectiles, production timers.
 (function () {
+  // presentation-only randomness (effects); the simulation draws from game.rng
   const rand = (a, b) => a + Math.random() * (b - a);
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const hyp = WM.hyp || ((dx, dy) => Math.sqrt(dx * dx + dy * dy)); // [net] same rounding everywhere
+  const dist = (a, b) => hyp(a.x - b.x, a.y - b.y);
   WM.util = { rand, clamp, dist };
 
   WM.cellCenter = function (side, col, row) {
@@ -23,6 +25,11 @@
     constructor(opts) {
       this.difficulty = opts.difficulty || 'normal';
       this.factions = opts.factions || ['kingdom', 'kingdom'];
+      // [net] deterministic multiplayer: shared seed, local side, and no handicap in PvP
+      this.seed = opts.seed != null ? opts.seed >>> 0 : (WM.newSeed ? WM.newSeed() : 1);
+      this.rng = WM.RNG ? new WM.RNG(this.seed) : { next: Math.random };
+      this.me = opts.me || 0;   // the side this client plays: fog, floaters, alerts follow it
+      this.pvp = !!opts.pvp;
       this.nextId = 1;
       this.time = 0;
       this.wave = 0;          // battle time in WAVE_TIME units, used for pacing
@@ -43,7 +50,7 @@
         id,
         gold: WM.START_GOLD,
         upgrades: { weapons: 0, armor: 0 },
-        incomeMult: id === 1 ? WM.DIFFICULTY[this.difficulty].income : 1,
+        incomeMult: id === 1 && !this.pvp ? WM.DIFFICULTY[this.difficulty].income : 1,
         faction: this.factions[id],
         builder: { x: -999, y: -999, tx: null, ty: null, task: null, swing: 0, hidden: true },
         stats: { kills: 0, lost: 0, earned: 0, built: 0, spawned: 0 },
@@ -74,11 +81,42 @@
       return k;
     }
 
+    rand(a, b) { return a + this.rng.next() * (b - a); } // [net] simulation randomness
+
+    // ---- [net] command layer ----------------------------------------------
+    // Every player and AI action can be expressed as a small plain object, so it can be
+    // sent over the network and applied on the same tick by every client.
+    //   { t: 'keep', c, r }   { t: 'build', k, c, r }   { t: 'up', id }   { t: 'sell', id }
+    //   { t: 'res', k }       { t: 'move', x, y }       { t: 'quit' }
+    command(side, cmd) {
+      if (!cmd || (side !== 0 && side !== 1)) return false;
+      const byId = (id) => this.buildings.find((b) => b.id === id && b.side === side);
+      const cell = Number.isInteger(cmd.c) && Number.isInteger(cmd.r);
+      switch (cmd.t) {
+        case 'keep': return cell && this.placeKeep(side, cmd.c, cmd.r);
+        case 'build': return cell && this.orderBuild(side, cmd.k, cmd.c, cmd.r);
+        case 'up': return this.upgradeBuilding(side, byId(cmd.id));
+        case 'sell': return this.sellBuilding(side, byId(cmd.id));
+        case 'res': return Object.prototype.hasOwnProperty.call(WM.UPGRADES, cmd.k) && this.research(side, cmd.k);
+        case 'move': return Number.isFinite(cmd.x) && Number.isFinite(cmd.y) && (this.moveBuilder(side, cmd.x, cmd.y), true);
+        case 'quit': return this.forfeit(side);
+      }
+      return false;
+    }
+
+    // a player who leaves an online battle loses it
+    forfeit(side) {
+      if (this.over) return false;
+      this.over = { winner: 1 - side, time: this.time, forfeit: side };
+      this.events.push({ type: 'over', winner: 1 - side, forfeit: side });
+      return true;
+    }
+
     sfx(name, x) { if (this.sounds.length < 40) this.sounds.push({ name, x }); }
 
-    // ---- fog of war (for the human player, side 0) ----------------------
+    // ---- fog of war (for the local player, this.me) ----------------------
     updateFog() {
-      const f = this.fog, C = WM.FOG_CELL;
+      const f = this.fog, C = WM.FOG_CELL, me = this.me;
       f.visible.fill(0);
       const reveal = (x, y, r) => {
         const c0 = Math.max(0, Math.floor((x - r) / C)), c1 = Math.min(f.cols - 1, Math.floor((x + r) / C));
@@ -90,15 +128,15 @@
         }
       };
       // your own territory is always in sight
-      const zx = WM.ZONE_X[0], zw = WM.COLS * WM.CELL;
+      const zx = WM.ZONE_X[me], zw = WM.COLS * WM.CELL;
       for (let cy = 0; cy < f.rows; cy++) for (let cx = Math.floor((zx - 40) / C); cx <= Math.floor((zx + zw + 20) / C); cx++) {
         if (cx < 0 || cx >= f.cols) continue;
         const i = cy * f.cols + cx; f.visible[i] = 1; f.explored[i] = 1;
       }
-      for (const u of this.units) if (u.side === 0 && u.hp > 0) reveal(u.x, u.y, WM.UNITS[u.type].flying ? WM.VISION.flyer : WM.VISION.unit);
-      for (const b of this.buildings) if (b.side === 0) reveal(b.x, b.y, b.type === 'keep' ? WM.VISION.keep : WM.VISION.building);
-      const bd = this.sides[0].builder; if (!bd.hidden) reveal(bd.x, bd.y, WM.VISION.builder);
-      for (const b of this.buildings) if (b.side === 1 && this.isVisible(b.x, b.y)) b.seen = true;
+      for (const u of this.units) if (u.side === me && u.hp > 0) reveal(u.x, u.y, WM.UNITS[u.type].flying ? WM.VISION.flyer : WM.VISION.unit);
+      for (const b of this.buildings) if (b.side === me) reveal(b.x, b.y, b.type === 'keep' ? WM.VISION.keep : WM.VISION.building);
+      const bd = this.sides[me].builder; if (!bd.hidden) reveal(bd.x, bd.y, WM.VISION.builder);
+      for (const b of this.buildings) if (b.side !== me && this.isVisible(b.x, b.y)) b.seen = true;
     }
 
     isVisible(x, y) {
@@ -218,8 +256,8 @@
       if (this.fog.timer <= 0) { this.updateFog(); this.fog.timer = 0.15; }
       this.alertTimer -= dt;
       if (this.alertTimer <= 0) {
-        const front = WM.ZONE_X[0] + WM.COLS * WM.CELL;
-        const near = this.units.find((u) => u.side === 1 && u.x < front + 160);
+        const me = this.me, front = me === 0 ? WM.ZONE_X[0] + WM.COLS * WM.CELL : WM.ZONE_X[1];
+        const near = this.units.find((u) => u.side !== me && (me === 0 ? u.x < front + 160 : u.x > front - 160));
         if (near) { this.events.push({ type: 'alert', x: near.x }); this.alertTimer = 15; }
       }
       this.wave = Math.floor(this.time / WM.WAVE_TIME);
@@ -250,7 +288,7 @@
       const pay = (n) => {
         n = Math.round(n * s.incomeMult);
         s.gold += n; s.stats.earned += n;
-        if (b.side === 0) { this.floaters.push({ x: b.x, y: WM.buildingTop ? WM.buildingTop(b) - 14 : b.y - 60, text: WM.t ? WM.t('goldFloat', { n }) : '+' + n, t: 0, color: '#ffd76a' }); this.sfx('coin', b.x); }
+        if (b.side === this.me) { this.floaters.push({ x: b.x, y: WM.buildingTop ? WM.buildingTop(b) - 14 : b.y - 60, text: WM.t ? WM.t('goldFloat', { n }) : '+' + n, t: 0, color: '#ffd76a' }); this.sfx('coin', b.x); }
       };
       if (b.type === 'keep') pay(WM.BASE_INCOME);
       else {
@@ -271,9 +309,9 @@
       const hp = Math.round(d.hp * m);
       const u = {
         id: this.nextId++, kind: 'unit', type, side, level,
-        x: (side === 0 ? WM.ZONE_X[0] + WM.COLS * WM.CELL : WM.ZONE_X[1]) + dir * (24 + rand(0, 16)),
-        y: clamp(y + rand(-18, 18), WM.LANE_TOP, WM.LANE_BOTTOM),
-        hp, maxHp: hp, radius: d.radius + (level - 1), cd: rand(0, 0.4), target: null, retarget: 0,
+        x: (side === 0 ? WM.ZONE_X[0] + WM.COLS * WM.CELL : WM.ZONE_X[1]) + dir * (24 + this.rand(0, 16)),
+        y: clamp(y + this.rand(-18, 18), WM.LANE_TOP, WM.LANE_BOTTOM),
+        hp, maxHp: hp, radius: d.radius + (level - 1), cd: this.rand(0, 0.4), target: null, retarget: 0,
         face: dir, anim: rand(0, 6), hitFlash: 0,
       };
       this.units.push(u);
@@ -305,7 +343,7 @@
       let tx = bd.tx, ty = bd.ty;
       if (bd.task) { tx = bd.task.x; ty = bd.task.y + 22; }
       if (tx != null) {
-        const dx = tx - bd.x, dy = ty - bd.y, l = Math.hypot(dx, dy);
+        const dx = tx - bd.x, dy = ty - bd.y, l = hyp(dx, dy);
         const step = WM.BUILDER_SPEED * dt;
         if (l > step) { bd.x += (dx / l) * step; bd.y += (dy / l) * step; }
         else {
@@ -314,7 +352,7 @@
         }
       }
       const t = bd.task;
-      if (t && Math.hypot(t.x - bd.x, t.y + 22 - bd.y) < 4) {
+      if (t && hyp(t.x - bd.x, t.y + 22 - bd.y) < 4) {
         if (t.state === 'planned') { t.state = 'constructing'; t.hp = t.maxHp * 0.1; }
         t.progress = Math.min(1, t.progress + dt / WM.BUILD_TIME);
         t.hp = Math.min(t.maxHp, t.hp + (t.maxHp * 0.9 * dt) / WM.BUILD_TIME);
@@ -325,7 +363,7 @@
           const def = WM.BUILDINGS[t.type];
           if (def.every) { t.every = def.every; t.prod = def.every; if (this.phase === 'battle') this.produce(t); }
           this.effects.push({ type: 'ring', x: t.x, y: t.y, r: 8, max: 40, t: 0, life: 0.5, color: WM.SIDE_COLORS[s.id].light });
-          if (s.id === 0) this.sfx('build', t.x);
+          if (s.id === this.me) this.sfx('build', t.x);
           bd.task = null;
         }
       } else bd.working = false;
@@ -365,7 +403,7 @@
       if (b.kind === 'building') {
         const h = b.size / 2;
         const dx = Math.max(Math.abs(a.x - b.x) - h, 0), dy = Math.max(Math.abs(a.y - b.y) - h, 0);
-        return Math.hypot(dx, dy);
+        return hyp(dx, dy);
       }
       return dist(a, b) - b.radius;
     }
@@ -434,7 +472,7 @@
       u.retarget -= dt;
       if (!u.target || !this.isTargetable(u.target) || u.retarget <= 0) {
         u.target = this.findTarget(u);
-        u.retarget = 0.3 + Math.random() * 0.2;
+        u.retarget = 0.3 + this.rng.next() * 0.2;
       }
       const t = u.target;
       if (!t) return;
@@ -469,7 +507,7 @@
         }
       } else {
         u.moving = true;
-        const dx = t.x - u.x, dy = t.y - u.y, l = Math.hypot(dx, dy) || 1;
+        const dx = t.x - u.x, dy = t.y - u.y, l = hyp(dx, dy) || 1;
         const sp = d.speed * dt;
         u.x += (dx / l) * sp;
         u.y += (dy / l) * sp;
@@ -488,7 +526,7 @@
           const dx = b.x - a.x, dy = b.y - a.y;
           const min = a.radius + b.radius;
           if (Math.abs(dx) > min || Math.abs(dy) > min) continue;
-          const l = Math.hypot(dx, dy) || 0.01;
+          const l = hyp(dx, dy) || 0.01;
           if (l < min) {
             const push = (min - l) * 0.5;
             const nx = dx / l, ny = dy / l;
@@ -512,7 +550,7 @@
 
     updateProjectile(p, dt) {
       if (p.target && this.isTargetable(p.target)) { p.tx = p.target.x; p.ty = p.target.y; }
-      const dx = p.tx - p.x, dy = p.ty - p.y, l = Math.hypot(dx, dy);
+      const dx = p.tx - p.x, dy = p.ty - p.y, l = hyp(dx, dy);
       const step = p.speed * dt;
       p.angle = Math.atan2(dy, dx);
       if (l <= step + 4) {
@@ -537,7 +575,7 @@
       const fxS = fx && fx.lifesteal ? Object.assign({}, fx, { lifesteal: 0 }) : fx;
       for (const u of this.units) {
         if (u.side === side || u.hp <= 0 || u === main) continue;
-        if (Math.hypot(u.x - x, u.y - y) < r + u.radius) this.damage(u, dmg * 0.6, side, 1, fxS);
+        if (hyp(u.x - x, u.y - y) < r + u.radius) this.damage(u, dmg * 0.6, side, 1, fxS);
       }
       for (const b of this.buildings) {
         if (b.side === side || !this.isTargetable(b) || b === main) continue;
@@ -586,7 +624,7 @@
       if (bounty) {
         killer.gold += bounty;
         killer.stats.earned += bounty;
-        if (fromSide === 0) { this.floaters.push({ x: t.x, y: t.y - 30, text: '+' + bounty, t: 0, color: '#ffd76a' }); this.sfx('coin', t.x); }
+        if (fromSide === this.me) { this.floaters.push({ x: t.x, y: t.y - 30, text: '+' + bounty, t: 0, color: '#ffd76a' }); this.sfx('coin', t.x); }
       }
     }
 
