@@ -166,6 +166,8 @@
     return s;
   };
   WM.lang = () => lang;
+  // [net] other modules (online.js) add their own strings in both languages
+  WM.addStrings = (extra) => { for (const l in extra) if (STR[l]) Object.assign(STR[l], extra[l]); };
   WM.setLang = function (l) {
     lang = STR[l] ? l : 'en';
     try { localStorage.setItem('wm-lang', lang); } catch (e) { /* ignore */ }

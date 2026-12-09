@@ -4,8 +4,8 @@
 const VERSION = 'warmarch-v20';
 const FILES = [
   './', 'index.html', 'style.css', 'manifest.webmanifest',
-  'src/config.js', 'src/i18n.js', 'src/rng.js', 'src/game.js', 'src/ai.js', 'src/audio.js', 'src/music.js',
-  'src/sprites-buildings.js', 'src/sprites-units.js', 'src/render.js', 'src/main.js',
+  'src/config.js', 'src/i18n.js', 'src/rng.js', 'src/game.js', 'src/ai.js', 'src/lockstep.js', 'src/net.js', 'src/audio.js', 'src/music.js',
+  'src/sprites-buildings.js', 'src/sprites-units.js', 'src/render.js', 'src/main.js', 'src/online.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png',
 ];
 const NET_TIMEOUT = 9000; // long enough that a slow phone network still gets one consistent version
