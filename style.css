@@ -136,7 +136,14 @@ html, body { overscroll-behavior: none; }
 .keep-smith { display: none; margin-top: 8px; }
 
 /* phones held sideways: slim bars, the map gets the screen */
+.corner.start-corner2 { top: auto; bottom: 12px; max-width: 30%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .corner.start-corner { top: auto; bottom: 12px; inset-inline-end: auto; inset-inline-start: 12px; max-width: 30%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* the music and map buttons: a row at the foot of the start card; tucked in its corners on short screens */
+@media (min-height: 501px) {
+  .start-foot { display: flex; justify-content: space-between; gap: 8px; margin-top: 10px; }
+  .start-foot .corner { position: static; max-width: 48%; }
+}
+@media (max-height: 500px) { .start-foot { display: contents; } }
 .picks { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 12px 0 4px; }
 .picks .diff { margin: 0; }
 .fac .btn.on { background: linear-gradient(#7a3b2a, #4f2418); color: #ffe6b8; border-color: #2a1208; }

@@ -18,8 +18,8 @@ Before the battle each side places its keep (2×2 tiles) anywhere in its 7×12 t
 
 ## Controls
 
-- **A / D** or arrow keys, **drag** the map (mouse or finger), mouse wheel, or click the **minimap**: move the camera along the road
-- **Pinch** (phone) or **Ctrl + wheel** (computer): zoom in, up to a moderate close-up
+- **A / D** or arrow keys, **drag** the map (mouse or finger), a sideways trackpad swipe, or click the **minimap**: move the camera along the road
+- **Pinch** (phone) or the **mouse wheel** (computer): zoom in and out (in 3D you can zoom further out)
 - **1–9, 0, −** or click a card: choose a building, then click a tile in your blue courtyard
 - **Click a building**: see its stats, upgrade (**U**) or sell (**X**)
 - **H** / Base button: jump to your base · **F** / Front button: jump to your front line
@@ -52,6 +52,8 @@ Four more tracks can be picked: War March, Battle Fury, Tavern Jig and Dark Mist
 ## 3D view
 
 The game is drawn in 3D by default: a sand road winds through an autumn forest between the two territories. The battle rules are the same as in the 2D view; only the picture bends the straight battlefield into a winding path. Tap the **3D / 2D** button in the top bar to switch views (your choice is remembered). If the device has no WebGL, the game stays in 2D.
+
+Three maps can be picked with the map button at the bottom of the start screen: **Autumn Woods** (golden birches), **Green Forest** (oaks, pines, flowers and bushes) and **Haunted Lands** (dead trees, graves, bones and glowing mushrooms under a purple sky).
 
 To see the frame rate, open the game with `?fps` at the end of the address.
 

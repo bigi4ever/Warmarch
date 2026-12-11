@@ -74,7 +74,7 @@
     clampCam();
   }
   // pinch (or ctrl + wheel) zoom: from the normal view up to a moderate close-up
-  const MAX_ZOOM = 1.7;
+  const MAX_ZOOM = 1.7, MIN_ZOOM_3D = 0.6;
   view.zoom = 1;
   function applyScale() {
     view.scale = view.base * view.zoom;
@@ -85,6 +85,13 @@
   }
   // set the zoom keeping world point (wx, wy) under canvas pixel (px, py)
   function zoomTo(z, wx, wy, px, py) {
+    if (is3d()) {
+      // 3D: zoom around the middle of the view, and further out than in 2D
+      const c = view.camX + Math.min(view.vw, WM.W) / 2;
+      view.zoom = Math.max(MIN_ZOOM_3D, Math.min(MAX_ZOOM, z));
+      applyScale(); centerOn(c);
+      return;
+    }
     view.zoom = Math.max(1, Math.min(MAX_ZOOM, z));
     applyScale();
     view.camX = wx - (px - view.ox) / view.scale;
@@ -337,13 +344,11 @@
   cv.addEventListener('wheel', (e) => {
     if (!game) return;
     e.preventDefault();
-    if (e.ctrlKey) { // trackpad pinch / ctrl + wheel zooms
-      const w = toWorld(e), m = canvasPx(e);
-      zoomTo(view.zoom * Math.exp(-e.deltaY * 0.01), w.x, w.y, m.x, m.y);
-      return;
-    }
-    view.camX += (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) * 1.5;
-    clampCam();
+    // the mouse wheel zooms; a sideways trackpad swipe still moves along the road
+    if (!e.ctrlKey && Math.abs(e.deltaX) > Math.abs(e.deltaY)) { view.camX += e.deltaX * 1.5; clampCam(); return; }
+    const w = toWorld(e), m = canvasPx(e);
+    const dy = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
+    zoomTo(view.zoom * Math.exp(-dy * (e.ctrlKey ? 0.01 : 0.0015)), w.x, w.y, m.x, m.y);
   }, { passive: false });
 
   // minimap: click or drag to jump
@@ -434,7 +439,17 @@
     $('viewBtn').title = on ? WM.t('view3d') : WM.t('view2d');
     $('viewBtn').classList.toggle('on', on);
     if (WM.R3 && WM.R3.failed) $('viewBtn').style.display = 'none';
+    // map themes are part of the 3D view
+    $('mapBtn2').style.display = on ? '' : 'none';
+    if (WM.R3) { $('mapBtn2').textContent = '🌲 ' + WM.t('map_' + WM.R3.theme); $('mapBtn2').title = WM.t('map'); }
   }
+  $('mapBtn2').addEventListener('click', () => {
+    if (!WM.R3) return;
+    WM.Sound.play('click');
+    const list = WM.R3.THEMES, i = list.indexOf(WM.R3.theme);
+    WM.R3.setTheme(list[(i + 1) % list.length]);
+    syncView();
+  });
   $('viewBtn').addEventListener('click', () => { WM.Sound.play('click'); if (WM.R3) WM.R3.setOn(!WM.R3.on); syncView(); });
   function syncMusic() {
     const i = WM.Music.track, name = musicName(i);
@@ -620,7 +635,10 @@
       ctx.fillStyle = '#1d140d'; ctx.fillRect(0, 0, cv.width, cv.height);
       WM.render(ctx, scene, view, sui);
     }
-    if (drawn3d !== last3d) { last3d = drawn3d; syncView(); }
+    if (drawn3d !== last3d) {
+      last3d = drawn3d; syncView();
+      if (!drawn3d && view.zoom < 1) { const c = view.camX + Math.min(view.vw, WM.W) / 2; view.zoom = 1; applyScale(); centerOn(c); }
+    }
     drawMinimap();
     requestAnimationFrame(frame);
   }
