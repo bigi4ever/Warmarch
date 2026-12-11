@@ -712,7 +712,14 @@
   let seed = 7;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
   const rr = (a, b) => a + rnd() * (b - a);
-  function laneOff(X, Z) { const p = unmap(X, Z, {}); return { s: p.x / U, off: (p.y - WM.KEEP_Y) / U, x: p.x, y: p.y }; }
+  // where a ground point lies for the scenery: metres along the centre line and to its side.
+  // Measured straight to the nearest point of the centre line, which changes smoothly even far
+  // from the road, where the bent battlefield mapping folds over itself.
+  function laneOff(X, Z) {
+    const gx = Math.max(0, Math.min(GW - 1, Math.round((X - BOX.x0) / GC))), gz = Math.max(0, Math.min(GH - 1, Math.round((Z - BOX.z0) / GC)));
+    const i = nearestIdx(X, Z, grid[gz * GW + gx]), dx = X - PX[i], dz = Z - PZ[i];
+    return { s: i * DS + dx * TX[i] + dz * TZ[i], off: -dx * TZ[i] + dz * TX[i] };
+  }
   const ZW = WM.COLS * WM.CELL / U, ZONE_S = [WM.ZONE_X[0] / U, WM.ZONE_X[1] / U];
   function inZone(s, off, m) { m = m || 0; return Math.abs(off) < 15.2 + m && ZONE_S.some((z) => s > z - 0.8 - m && s < z + ZW + 0.8 + m); }
   const ROAD_S = [(WM.ROAD[0] - 30) / U, (WM.ROAD[1] + 30) / U];
@@ -765,7 +772,7 @@
       scene.remove(terrain);
       terrain.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
     }
-    terrain = new T.Group();
+    terrain = new T.Group(); R3._terrain = terrain;
     scene.add(terrain);
     applyLights(th);
     seed = 7;
@@ -1073,12 +1080,13 @@
   // ---- ambience: falling leaves, birds and butterflies, creeping mist and bats -----------
   const hsh = (i, k) => { const v = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); };
   const wrap = (v, r) => ((v + r) % (2 * r) + 2 * r) % (2 * r) - r;
+  const AMB_R = 75;
   function ambience(rt) {
     const th = THEMES[R3.theme] || THEMES.autumn;
-    const R = Math.max(22, camD * 0.75), cx = camT.x, cz = camT.z;
+    const R = AMB_R, cx = camT.x, cz = camT.z; // fixed size: zooming must not move anything
     if (R3.theme === 'autumn') {
       const pal = th.trees[0].leaves.map(col);
-      for (let i = 0; i < 150; i++) {
+      for (let i = 0; i < 520; i++) {
         const H = 13, vs = 0.55 + hsh(i, 4) * 0.6;
         const y = H - ((rt * vs + hsh(i, 3) * H) % H);
         const X = cx + wrap(hsh(i, 1) * 2 * R + rt * 1.3 + Math.sin(rt * 1.1 + i) * 0.7 - cx, R);
@@ -1088,9 +1096,10 @@
     } else if (R3.theme === 'forest') {
       // birds flying across in small flocks
       const dark = col('#5a4c46');
-      for (let f = 0; f < 3; f++) {
-        const P = 26 + f * 5, u = ((rt + f * 9) / P) % 1, dir = f % 2 ? -1 : 1;
-        const bx = cx - dir * R * 1.4 + dir * u * 2.8 * R, bz = cz + (hsh(f, 1) - 0.6) * R * 1.4, by = 9 + hsh(f, 2) * 3;
+      for (let f = 0; f < 9; f++) {
+        // each flock flies its own line across the world (it does not follow the camera)
+        const dir = f % 2 ? -1 : 1, sp = 5 + hsh(f, 3) * 2;
+        const bx = cx + wrap(hsh(f, 4) * 2 * R + dir * sp * rt - cx, R), bz = cz + wrap(hsh(f, 1) * 2 * R - cz, R), by = 9 + hsh(f, 2) * 3;
         for (let j = -2; j <= 2; j++) {
           const X = bx - dir * Math.abs(j) * 1.3, Z = bz + j * 1.1, Y = by + Math.sin(rt * 1.5 + j) * 0.2;
           const yaw = dir > 0 ? 0 : Math.PI, a = Math.sin(rt * 11 + j * 1.7) * 0.7;
@@ -1100,7 +1109,7 @@
       }
       // butterflies over the meadows
       const pal = ['#ffd84a', '#ff8ac0', '#ffffff', '#8ac8ff', '#ffa040'].map(col);
-      for (let i = 0; i < 30; i++) {
+      for (let i = 0; i < 160; i++) {
         const X = cx + wrap(hsh(i, 1) * 2 * R + Math.sin(rt * 0.45 + i) * 3 + rt * 0.3 - cx, R);
         const Z = cz + wrap(hsh(i, 2) * 2 * R + Math.cos(rt * 0.37 + i * 1.3) * 3 - cz, R);
         const Y = 0.7 + Math.sin(rt * 1.9 + i) * 0.35, a = Math.abs(Math.sin(rt * 14 + i)) * 1.2, yaw = rt * 0.6 + i;
@@ -1108,16 +1117,16 @@
       }
     } else if (R3.theme === 'haunted') {
       // mist creeping along the ground
-      for (let i = 0; i < 46; i++) {
-        const X = cx + wrap(hsh(i, 1) * 2 * R + rt * 0.7 - cx, R * 1.2);
-        const Z = cz + wrap(hsh(i, 2) * 2 * R + Math.sin(rt * 0.2 + i) * 2 - cz, R * 1.2);
+      for (let i = 0; i < 150; i++) {
+        const X = cx + wrap(hsh(i, 1) * 2 * R + rt * 0.7 - cx, R);
+        const Z = cz + wrap(hsh(i, 2) * 2 * R + Math.sin(rt * 0.2 + i) * 2 - cz, R);
         const pulse = 0.7 + 0.3 * Math.sin(rt * 0.6 + i * 1.7), sx = 6 + hsh(i, 3) * 6, sz = 4 + hsh(i, 4) * 4, q = 0.0028 * pulse; // tiny: additive blending works on the screen (sRGB) values
         // three thin layers, each smaller: a soft edge without a texture
         for (const k of [1, 0.72, 0.45]) prim('sph', 'add', X, 0.3 + (1 - k) * 0.3, Z, sx * k, 0.25, sz * k, hsh(i, 5) * 3, null, q, q * 0.95, q * 1.45);
       }
       // bats flitting overhead
       const bat = col('#141018');
-      for (let i = 0; i < 12; i++) {
+      for (let i = 0; i < 40; i++) {
         const dir = i % 2 ? 1 : -1;
         const X = cx + wrap(hsh(i, 1) * 2 * R + dir * rt * 3.2 + Math.sin(rt * 2.1 + i) * 1.5 - cx, R);
         const Z = cz + wrap(hsh(i, 2) * 2 * R + Math.sin(rt * 1.6 + i * 2) * 3 - cz, R);
