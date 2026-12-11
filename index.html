@@ -37,6 +37,7 @@
       <button id="frontBtn" class="btn sm" title="F" data-t="front">Front</button>
       <button id="muteBtn" class="btn sm" title="Sound on or off">Sound on</button>
       <button id="musicBtn" class="btn sm">♪</button>
+      <button id="viewBtn" class="btn sm">3D</button>
       <button id="pauseBtn" class="btn sm" title="Space">Pause</button>
       <button id="speedBtn" class="btn sm">1×</button>
       <button id="langBtn" class="btn sm lang" data-t="lang" data-t-title="langTitle">עברית</button>
@@ -129,8 +130,14 @@
 <script src="src/sprites-buildings.js"></script>
 <script src="src/sprites-units.js"></script>
 <script src="src/render.js"></script>
+<script src="src/render3d.js"></script>
 <script src="src/main.js"></script>
 <script src="src/online.js"></script>
+<script type="module">
+  // the 3D view: Three.js is loaded as a module and handed to render3d.js
+  import * as THREE from './lib/three.min.js';
+  window.THREE = THREE;
+</script>
 <script>
   // installable app: register the service worker where the page allows it
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {

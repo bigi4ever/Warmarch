@@ -49,6 +49,12 @@ Background music is synthesised live in the browser (no audio files). By default
 
 Four more tracks can be picked: War March, Battle Fury, Tavern Jig and Dark Mist. Tap the ♪ button on the start screen or in the top bar to go through them: your people's theme, tracks 1 to 4, then off. Your choice is remembered, and the Sound button mutes music too.
 
+## 3D view
+
+The game is drawn in 3D by default: a sand road winds through an autumn forest between the two territories. The battle rules are the same as in the 2D view; only the picture bends the straight battlefield into a winding path. Tap the **3D / 2D** button in the top bar to switch views (your choice is remembered). If the device has no WebGL, the game stays in 2D.
+
+To see the frame rate, open the game with `?fps` at the end of the address.
+
 ## Buildings
 
 | Building | Cost | Produces (timer) |
@@ -76,5 +82,7 @@ The keep pays base income every 20 s. Each building upgrades twice (stronger uni
 - `src/audio.js` — sound effects synthesised with Web Audio
 - `src/sprites-buildings.js` — building and castle art
 - `src/sprites-units.js` — soldier art
-- `src/render.js` — terrain, camera, fog and effects
+- `src/render.js` — terrain, camera, fog and effects (2D view)
+- `src/render3d.js` — the 3D view (Three.js): winding road, forest, models built from simple shapes, fog of war
+- `lib/three.min.js` — Three.js r187 (MIT licence, see `lib/THREE-LICENSE.txt`)
 - `src/main.js` — input, camera, HUD, minimap and game loop

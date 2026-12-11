@@ -19,6 +19,7 @@
   const cv = $('cv'), ctx = cv.getContext('2d');
   const mm = $('minimap'), mctx = mm.getContext('2d');
   const view = { scale: 1, ox: 0, oy: 0, camX: 0, camY: 0, vw: 1600, vh: 900, dpr: 1 };
+  WM.view = view;
   const ui = { placing: null, hover: null, selected: null };
   let game = null, ai = null, difficulty = 'normal';
   // [net] online battle (set by online.js through WM.startGame), and the side this client plays
@@ -101,9 +102,12 @@
   function centerOn(x) { view.camX = x - view.vw / 2; clampCam(); }
   new ResizeObserver(resize).observe($('stage'));
 
-  function toWorld(e) {
+  const is3d = () => !!(WM.R3 && WM.R3.active());
+  // h: in 3D, the height in metres of the plane the pointer ray is cut at (0 = the ground)
+  function toWorld(e, h) {
     const r = cv.getBoundingClientRect();
     const px = (e.clientX - r.left) * view.dpr, py = (e.clientY - r.top) * view.dpr;
+    if (is3d()) { const w = WM.R3.toWorld(px, py, cv.width, cv.height, h || 0); if (w) return w; }
     return { x: (px - view.ox) / view.scale + view.camX, y: (py - view.oy) / view.scale + view.camY };
   }
 
@@ -266,7 +270,8 @@
       refreshPanel(true);
       return;
     }
-    const b = pick(p);
+    // in 3D a tap on a roof lands behind the building on the ground: also try higher up
+    const b = (p.hi && pick(p.hi)) || pick(p);
     if (b) { ui.selected = b; WM.Sound.play('click'); refreshPanel(true); return; }
     ui.selected = null;
     if (WM.cellAt(me(), p.x, p.y)) act({ t: 'move', x: Math.round(p.x), y: Math.round(p.y) });
@@ -324,7 +329,7 @@
     endTouch(e);
     if (drag.id !== e.pointerId) return;
     drag.id = null; cv.classList.remove('grabbing');
-    if (!drag.moved && game && !game.over && !paused) tapAt(toWorld(e), e.shiftKey);
+    if (!drag.moved && game && !game.over && !paused) { const p = toWorld(e); if (is3d()) p.hi = toWorld(e, 1.0); tapAt(p, e.shiftKey); }
   });
   cv.addEventListener('pointercancel', (e) => { endTouch(e); drag.id = null; cv.classList.remove('grabbing'); });
   cv.addEventListener('pointerleave', () => { if (drag.id == null) ui.hover = null; });
@@ -421,6 +426,16 @@
   function musicName(i) {
     return i === WM.Music.PEOPLE ? WM.t('m_people') + ': ' + WM.t(WM.Music.themeKey()) : WM.t(WM.Music.key(i));
   }
+  // 2D / 3D view
+  let last3d = null;
+  function syncView() {
+    const on = !!(WM.R3 && WM.R3.on && !WM.R3.failed);
+    $('viewBtn').textContent = on ? '3D' : '2D';
+    $('viewBtn').title = on ? WM.t('view3d') : WM.t('view2d');
+    $('viewBtn').classList.toggle('on', on);
+    if (WM.R3 && WM.R3.failed) $('viewBtn').style.display = 'none';
+  }
+  $('viewBtn').addEventListener('click', () => { WM.Sound.play('click'); if (WM.R3) WM.R3.setOn(!WM.R3.on); syncView(); });
   function syncMusic() {
     const i = WM.Music.track, name = musicName(i);
     $('musicBtn').textContent = i === WM.Music.PEOPLE ? '♪ ★' : i ? '♪ ' + i : '♪ ✕';
@@ -596,9 +611,16 @@
       hudT -= dt;
       if (hudT <= 0) { hud(); hudT = 0.1; }
     }
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.fillStyle = '#1d140d'; ctx.fillRect(0, 0, cv.width, cv.height);
-    WM.render(ctx, game || preview, view, game ? ui : { noFog: true });
+    const scene = game || preview, sui = game ? ui : { noFog: true };
+    let drawn3d = false;
+    if (WM.R3 && WM.R3.on && !WM.R3.failed) { drawn3d = WM.R3.render(ctx, scene, view, sui); WM.R3.show(drawn3d); }
+    else if (WM.R3) WM.R3.show(false);
+    if (!drawn3d) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = '#1d140d'; ctx.fillRect(0, 0, cv.width, cv.height);
+      WM.render(ctx, scene, view, sui);
+    }
+    if (drawn3d !== last3d) { last3d = drawn3d; syncView(); }
     drawMinimap();
     requestAnimationFrame(frame);
   }
@@ -612,7 +634,7 @@
   // language switching
   WM.onLang = function () {
     buildCards(); syncFaction();
-    syncMute(); syncMusic();
+    syncMute(); syncMusic(); syncView();
     $('pauseBtn').textContent = paused ? WM.t('resume') : WM.t('pause');
     if (game) { refreshPanel(true); researchKey = ''; refreshResearch(); hud(); }
   };
