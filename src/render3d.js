@@ -515,20 +515,71 @@
           for (const x of [-1.4, 1.4]) out.push(P('box', st.wood, x, 1.6, 1.6, 0.14, 3.0, 0.14), P('sph', st.bone, x, 3.2, 1.6, 0.38, 0.38, 0.38), P('box', 'T', x + 0.3, 2.6, 1.6, 0.5, 0.7, 0.03, 0, 0, 0, 'bob'));
           out.push(P('box', '#2a1d14', 0, 0.75, 1.0, 0.8, 1.1, 0.05));
           out = out.concat(spikes(10, 2.35, 0.5, st.bone));
-        } else {
-          const tw = D ? '#6c6784' : '#e2dccf', tw2 = D ? '#524c6a' : '#c9c0b4';
-          out.push(P('box', tw, 0, 1.3, -0.25, 2.3, 2.4, 2.3), P('box', tw2, 0, 2.6, -0.25, 2.5, 0.25, 2.5));
-          for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; out.push(P('box', tw, Math.cos(a) * 1.08, 2.88, -0.25 + Math.sin(a) * 1.08, 0.36, 0.34, 0.36)); }
-          for (const x of [-1.75, 1.75]) for (const z of [-1.75, 1.75]) {
-            out.push(P('cyl', tw, x, 1.55, z, 1.05, 3.1, 1.05), P('cyl', 'T', x, 2.7, z, 1.12, 0.22, 1.12));
-            out.push(D ? P('pyr', st.roof, x, 3.9, z, 0.95, 1.9, 0.95) : P('cone', 'T', x, 3.65, z, 1.3, 1.5, 1.3));
+          // orc gate: two lookout platforms, burning braziers and great tusks over the way in
+          for (const x of [-0.75, 0.75]) {
+            for (const dx of [-0.22, 0.22]) for (const dz of [-0.22, 0.22]) out.push(P('box', st.wood, x + dx, 1.25, 2.1 + dz, 0.1, 2.5, 0.1));
+            out.push(P('box', st.wood, x, 2.45, 2.1, 0.75, 0.1, 0.75), P('box', '#6a4628', x, 2.65, 2.1, 0.72, 0.3, 0.06), P('cone', st.roof2, x, 3.05, 2.1, 0.95, 0.6, 0.95));
+            out.push(P('cyl', '#3a2a1a', x * 1.7, 0.45, 2.45, 0.24, 0.5, 0.24), P('sph', GLOW.orcs, x * 1.7, 0.78, 2.45, 0.26, 0.32, 0.26, 0, 0, 0, 'bob', 'glow'));
+            out.push(P('cone', st.bone, x * 0.55, 2.0, 2.2, 0.16, 1.1, 0.16, 0.3, 0, -Math.sign(x) * 0.7));
           }
-          for (const [x, z, w, d] of [[0, -1.75, 3.0, 0.4], [0, 1.75, 3.0, 0.4], [-1.75, 0, 0.4, 3.0], [1.75, 0, 0.4, 3.0]]) out.push(P('box', tw2, x, 0.8, z, w, 1.4, d));
-          out.push(P('box', '#2a1d14', 0, 0.62, 1.96, 0.9, 0.9, 0.05), P('prism', tw2, 0, 1.12, 1.96, 1.1, 0.4, 0.1));
-          out.push(D ? P('pyr', st.roof2, 0, 3.6, -0.25, 1.6, 1.8, 1.6) : P('pyr', st.roof, 0, 3.35, -0.25, 1.6, 1.3, 1.6));
-          out = out.concat(banner(0.1, 4.1, -0.25, 1.4));
-          if (D) out.push(P('gem', g, 0, 5.0, -0.25, 0.42, 0.42, 0.42, 0, 0, 0, 'bob', 'glow'));
-          else out.push(P('box', '#2a1d14', 0, 1.7, 0.92, 0.2, 0.36, 0.04), P('box', '#2a1d14', -0.6, 1.7, 0.92, 0.2, 0.36, 0.04), P('box', '#2a1d14', 0.6, 1.7, 0.92, 0.2, 0.36, 0.04));
+          out.push(P('cone', st.bone, -0.5, 4.0, -0.2, 0.14, 0.8, 0.14, 0, 0, 0.6), P('cone', st.bone, 0.5, 4.0, -0.2, 0.14, 0.8, 0.14, 0, 0, -0.6));
+        } else if (D) {
+          // the undead citadel: a crooked necropolis of leaning spires, bone and green fire
+          const stn = '#5e587a', stD = '#433d5a', bn = st.bone;
+          const spikeRing = (x, z, r, y, n) => { for (let k = 0; k < n; k++) { const a = k / n * TAU; out.push(P('cone', bn, x + Math.cos(a) * r, y, z + Math.sin(a) * r, 0.16, 0.42, 0.16)); } };
+          // walls between four corner towers
+          for (const [x, z, w, d] of [[0, -1.45, 2.6, 0.38], [-1.5, 0, 0.38, 2.5], [1.5, 0, 0.38, 2.5], [-0.95, 1.5, 0.75, 0.38], [0.95, 1.5, 0.75, 0.38]]) {
+            out.push(P('box', stD, x, 0.85, z, w, 1.3, d));
+            const n = Math.max(2, Math.round(Math.max(w, d) / 0.42));
+            for (let k = 0; k < n; k++) { const f = (k + 0.5) / n - 0.5; out.push(P('cone', bn, x + (w > d ? f * w : 0), 1.7, z + (w > d ? 0 : f * d), 0.14, 0.4, 0.14)); }
+          }
+          for (const x of [-1.5, 1.5]) for (const z of [-1.45, 1.45]) {
+            const lean = 0.1;
+            out.push(P('cyl', stn, x, 1.2, z, 1.05, 2.0, 1.05), P('cyl', 'T', x, 1.6, z, 1.1, 0.18, 1.1), P('cyl', stD, x, 2.3, z, 1.25, 0.25, 1.25));
+            out.push(P('pyr', st.roof, x + Math.sign(x) * 0.12, 3.35, z + Math.sign(z) * 0.12, 0.8, 1.9, 0.8, Math.sign(z) * lean, 0, -Math.sign(x) * lean));
+            out.push(P('box', g, x + Math.sign(x) * 0.02, 1.2, z + 0.53, 0.12, 0.3, 0.04, 0, 0, 0, null, 'glow'));
+          }
+          // the central spire with its floating soul-gem
+          out.push(P('cyl', stn, 0, 1.0, -0.35, 2.4, 1.6, 2.4), P('cyl', stD, 0, 1.85, -0.35, 2.6, 0.2, 2.6));
+          spikeRing(0, -0.35, 1.22, 2.15, 10);
+          out.push(P('cyl', stn, 0, 2.9, -0.35, 1.5, 2.0, 1.5), P('cyl', 'T', 0, 3.2, -0.35, 1.56, 0.18, 1.56), P('cyl', stD, 0, 3.98, -0.35, 1.75, 0.22, 1.75));
+          spikeRing(0, -0.35, 0.82, 4.25, 8);
+          out.push(P('pyr', st.roof2, 0, 5.3, -0.35, 1.25, 2.6, 1.25));
+          out.push(P('gem', g, 0, 6.95, -0.35, 0.5, 0.5, 0.5, 0, 0, 0, 'bob', 'glow'));
+          for (let k = 0; k < 4; k++) { const a = k / 4 * TAU + Math.PI / 4; out.push(P('box', g, Math.cos(a) * 0.76, 2.95, -0.35 + Math.sin(a) * 0.76, 0.14, 0.34, 0.04, 0, Math.PI / 2 - a, 0, null, 'glow')); }
+          for (const x of [-0.45, 0.45]) out.push(P('box', g, x, 1.15, 0.86, 0.16, 0.34, 0.04, 0, 0, 0, null, 'glow'));
+          // the gate: rib bones arching over a door that glows from within, a skull above it
+          out.push(P('box', stD, 0, 0.95, 1.5, 1.2, 1.5, 0.42), P('box', '#141018', 0, 0.62, 1.72, 0.66, 0.9, 0.05), P('box', g, 0, 0.62, 1.73, 0.4, 0.06, 0.02, 0, 0, 0, null, 'glow'));
+          for (let k = 0; k < 4; k++) { const z = 1.95 + k * 0.18; for (const sd of [-1, 1]) out.push(P('box', bn, sd * 0.42, 1.05, z, 0.09, 1.2, 0.09, 0, 0, -sd * 0.42)); }
+          out.push(P('sph', bn, 0, 1.92, 1.74, 0.5, 0.46, 0.42), P('box', '#141018', 0, 1.72, 1.92, 0.3, 0.12, 0.06));
+          for (const x of [-0.11, 0.11]) out.push(P('box', g, x, 1.96, 1.95, 0.1, 0.09, 0.04, 0, 0, 0, null, 'glow'));
+          out = out.concat(banner(1.75, 2.45, 1.45, 1.1));
+        } else {
+          // the kingdom citadel: white towers joined together, crenellated, with blue roofs and banners
+          const stn = '#ece6dc', stD = '#c9c0b4', win = '#ffcf5a';
+          const tower = (x, z, r, h, roofC) => {
+            const top = 0.24 + h;
+            out.push(P('cyl', stD, x, 0.5, z, r * 2.2, 0.55, r * 2.2), P('cyl', stn, x, 0.24 + h / 2, z, r * 2, h, r * 2));
+            out.push(P('cyl', 'T', x, 0.24 + h * 0.62, z, r * 2.05, 0.2, r * 2.05), P('cyl', stD, x, top + 0.13, z, r * 2.3, 0.26, r * 2.3));
+            if (roofC) { out.push(P('cone', roofC, x, top + 0.26 + r * 1.05, z, r * 2.45, r * 2.1, r * 2.45)); return top + 0.26 + r * 2.1; }
+            for (let k = 0; k < 8; k++) { const a = k / 8 * TAU + Math.PI / 8; out.push(P('box', stn, x + Math.cos(a) * r * 1.06, top + 0.42, z + Math.sin(a) * r * 1.06, r * 0.55, 0.34, 0.2, 0, Math.PI / 2 - a, 0)); }
+            for (let k = 0; k < 4; k++) { const a = k / 4 * TAU + Math.PI / 4; out.push(P('box', '#2a1d14', x + Math.cos(a) * r, 0.24 + h * 0.38, z + Math.sin(a) * r, 0.1, 0.3, 0.04, 0, Math.PI / 2 - a, 0)); }
+            return top + 0.6;
+          };
+          tower(0, -0.15, 1.15, 3.0);
+          tower(-1.15, 0.95, 0.88, 2.2);
+          tower(1.15, 0.85, 0.82, 2.0);
+          const tip = tower(0, -1.3, 0.72, 3.8, st.roof);
+          out = out.concat(banner(0, tip - 0.1, -1.3, 1.1));
+          for (const [x, z, y] of [[-1.15, 0.95, 3.3], [1.15, 0.85, 3.1]]) out.push(P('box', '#5a4030', x, y, z, 0.04, 0.5, 0.04), P('box', 'T', x + 0.14, y + 0.12, z, 0.26, 0.18, 0.02, 0, 0, 0, 'bob'));
+          // gatehouse between the front towers
+          out.push(P('box', stn, 0, 0.9, 1.35, 1.4, 1.35, 0.6), P('box', stD, 0, 1.64, 1.35, 1.5, 0.14, 0.7));
+          for (let k = 0; k < 4; k++) out.push(P('box', stn, -0.54 + k * 0.36, 1.84, 1.62, 0.22, 0.26, 0.14));
+          out.push(P('box', '#2a1d14', 0, 0.68, 1.66, 0.62, 0.86, 0.04), P('prism', '#2a1d14', 0, 1.11, 1.66, 0.62, 0.22, 0.04), P('box', '#6b5440', 0, 0.68, 1.68, 0.5, 0.74, 0.02));
+          out.push(P('box', 'T', 0, 1.3, 1.68, 0.36, 0.3, 0.02), P('box', '#ffd76a', 0, 1.3, 1.69, 0.12, 0.12, 0.02, 0, 0, 0, null, 'glow'));
+          // warm windows and a hanging banner on the great tower
+          for (const x of [-0.45, 0.45]) out.push(P('box', win, x, 2.3, 0.97, 0.16, 0.28, 0.04, 0, 0, 0, null, 'glow'));
+          out.push(P('box', 'T', 0, 2.1, 1.03, 0.42, 0.9, 0.03), P('box', '#ffd76a', 0, 2.3, 1.05, 0.16, 0.16, 0.02));
         }
         break;
       }
@@ -634,7 +685,7 @@
     }
     return out;
   }
-  const BTOP = { keep: 5.2, tower: 3.6, magetower: 4.6, aerie: 3.0, temple: 2.4 };
+  const BTOP = { keep: 6.4, tower: 3.6, magetower: 4.6, aerie: 3.0, temple: 2.4 };
   const bModels = new Map();
   function buildingModel(type, fac) {
     const key = type + '|' + fac;
