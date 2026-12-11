@@ -178,8 +178,13 @@
     GEO.cyl = new T.CylinderGeometry(0.5, 0.5, 1, 8);
     GEO.cone = new T.ConeGeometry(0.5, 1, 8);
     GEO.pyr = new T.ConeGeometry(0.5 * Math.SQRT2, 1, 4); GEO.pyr.rotateY(Math.PI / 4);
-    const pr = new T.CylinderGeometry(0.5, 0.5, 1, 3); pr.rotateX(Math.PI / 2); pr.rotateZ(Math.PI / 2); pr.translate(0, -0.25, 0); pr.scale(1, 1.333, 1.155);
-    GEO.prism = pr; // a gable roof: ridge along X, 1 wide, 1 high, 1 deep
+    // a gable roof: ridge along X at the top, 1 wide (X), 1 high (Y, centred), 1 deep (Z)
+    const v = [], A = [-0.5, -0.5], B = [0.5, 0], C = [-0.5, 0.5]; // (y, z) of the cross-section
+    const tri = (a, b, c) => v.push(...a, ...c, ...b), q = (x, yz) => [x, yz[0], yz[1]];
+    for (const [a, b] of [[A, B], [B, C], [C, A]]) { tri(q(-0.5, a), q(0.5, a), q(0.5, b)); tri(q(-0.5, a), q(0.5, b), q(-0.5, b)); }
+    tri(q(0.5, A), q(0.5, C), q(0.5, B)); tri(q(-0.5, A), q(-0.5, B), q(-0.5, C));
+    const pr = new T.BufferGeometry(); pr.setAttribute('position', new T.Float32BufferAttribute(v, 3)); pr.computeVertexNormals();
+    GEO.prism = pr;
     GEO.disc = new T.CylinderGeometry(0.5, 0.5, 1, 16);
     GEO.oct = new T.OctahedronGeometry(0.5, 0);
   }
@@ -506,6 +511,70 @@
     const st = STYLE[fac] || STYLE.kingdom, g = GLOW[fac], O = fac === 'orcs', D = fac === 'undead';
     let out = type === 'keep' ? [] : [P('box', st.base, 0, 0.1, 0, 2.15, 0.2, 2.15)];
     const front = 0.62;
+    // a round faction tower: white crenellated stone (kingdom), dark stone with a leaning spire (undead)
+    // or a stake tower with a hide roof (orcs). top: 'crown' (battlements), 'roof', 'mage' (tall roof), 'nest'
+    function ftower(x, z, r, h, top) {
+      const o = [];
+      if (O) {
+        const q = r * 0.78;
+        for (const dx of [-q, q]) for (const dz of [-q, q]) o.push(P('box', st.wood, x + dx, 0.2 + h / 2, z + dz, 0.12, h, 0.12));
+        o.push(P('box', st.wall, x, 0.2 + h * 0.45, z, r * 1.5, h * 0.9, r * 1.5), P('box', st.wood, x, 0.25 + h, z, r * 2.1, 0.1, r * 2.1));
+        for (const sd of [-1, 1]) o.push(P('box', '#6a4628', x, 0.45 + h, z + sd * r, r * 2.0, 0.34, 0.06), P('box', '#6a4628', x + sd * r, 0.45 + h, z, 0.06, 0.34, r * 2.0));
+        if (top !== 'nest' && top !== 'crown') o.push(P('cone', st.roof, x, 0.7 + h + r * (top === 'mage' ? 1.1 : 0.7), z, r * 2.6, r * (top === 'mage' ? 2.2 : 1.4), r * 2.6), P('cone', st.bone, x, 0.8 + h + r * (top === 'mage' ? 2.3 : 1.5), z, 0.08, 0.4, 0.08));
+        else o.push(P('sph', st.bone, x + r, 0.85 + h, z + r, 0.2, 0.2, 0.2));
+        o.push(P('box', '#2a1d14', x, 0.2 + h * 0.5, z + r * 0.76, 0.16, 0.24, 0.03), P('box', GLOW.orcs, x, 0.2 + h * 0.5, z + r * 0.77, 0.1, 0.16, 0.02, 0, 0, 0, null, 'glow'));
+        return o;
+      }
+      const stn = D ? '#5e587a' : '#ece6dc', stD = D ? '#433d5a' : '#c9c0b4', tp = 0.2 + h;
+      o.push(P('cyl', stD, x, 0.38, z, r * 2.25, 0.36, r * 2.25), P('cyl', stn, x, 0.2 + h / 2, z, r * 2, h, r * 2));
+      o.push(P('cyl', 'T', x, 0.2 + h * 0.64, z, r * 2.06, 0.16, r * 2.06), P('cyl', stD, x, tp + 0.11, z, r * 2.3, 0.22, r * 2.3));
+      for (let k = 0; k < 3; k++) { const a = k / 3 * TAU + Math.PI / 2 + 0.6; o.push(P('box', D ? g : '#2a1d14', x + Math.cos(a) * r, 0.2 + h * 0.4, z + Math.sin(a) * r, 0.09, 0.24, 0.04, 0, Math.PI / 2 - a, 0, null, D ? 'glow' : 'lit')); }
+      o.push(P('box', D ? g : '#ffcf5a', x, 0.2 + h * 0.82, z + r * 1.0, 0.12, 0.2, 0.04, 0, 0, 0, null, 'glow'));
+      if (top === 'crown' || top === 'nest' || (D && top === 'roof' && false)) {
+        for (let k = 0; k < 8; k++) {
+          const a = k / 8 * TAU + Math.PI / 8;
+          if (D) o.push(P('cone', st.bone, x + Math.cos(a) * r * 1.05, tp + 0.38, z + Math.sin(a) * r * 1.05, 0.12, 0.34, 0.12));
+          else o.push(P('box', stn, x + Math.cos(a) * r * 1.06, tp + 0.36, z + Math.sin(a) * r * 1.06, r * 0.55, 0.3, 0.16, 0, Math.PI / 2 - a, 0));
+        }
+        if (D && top === 'crown') o.push(P('sph', st.bone, x, tp + 0.45, z, 0.46, 0.46, 0.46), P('box', g, x - 0.1, tp + 0.47, z + 0.22, 0.07, 0.08, 0.03, 0, 0, 0, null, 'glow'), P('box', g, x + 0.1, tp + 0.47, z + 0.22, 0.07, 0.08, 0.03, 0, 0, 0, null, 'glow'));
+      } else {
+        const tall = top === 'mage' ? 2.6 : 1.9;
+        if (D) { o.push(P('pyr', st.roof2, x + 0.06, tp + 0.22 + r * tall * 0.5, z, r * 1.6, r * tall * 1.15, r * 1.6, 0, 0, -0.08)); for (let k = 0; k < 6; k++) { const a = k / 6 * TAU; o.push(P('cone', st.bone, x + Math.cos(a) * r * 1.08, tp + 0.36, z + Math.sin(a) * r * 1.08, 0.1, 0.3, 0.1)); } }
+        else o.push(P('cone', top === 'mage' ? 'T' : st.roof, x, tp + 0.22 + r * tall * 0.5, z, r * 2.45, r * tall, r * 2.45), P('sph', '#ffd76a', x, tp + 0.24 + r * tall, z, 0.1, 0.1, 0.1));
+      }
+      return o;
+    }
+    // a faction hall: whitewash and timber with a blue gable (kingdom), dark stone with buttresses and a
+    // steep spiked roof (undead), or a log longhouse with a hide roof and crossed poles (orcs)
+    function fhall(w, h, d, x, z) {
+      const o = [], y0 = 0.2, fz = z + d / 2;
+      if (O) {
+        o.push(P('box', st.wall, x, y0 + h / 2, z, w, h, d));
+        const n = Math.max(4, Math.round(w / 0.2));
+        for (let i = 0; i < n; i++) o.push(P('cyl', '#6a4628', x - w / 2 + (i + 0.5) * w / n, y0 + h / 2, fz + 0.03, 0.16, h, 0.08));
+        o.push(P('prism', st.roof, x, y0 + h + 0.32, z, w * 1.12, 0.65, d * 1.2));
+        for (const sd of [-1, 1]) { o.push(P('box', st.wood, x + sd * w * 0.5, y0 + h + 0.7, z, 0.06, 0.7, 0.06, 0, 0, sd * 0.5), P('box', st.wood, x + sd * w * 0.5, y0 + h + 0.7, z, 0.06, 0.7, 0.06, 0, 0, -sd * 0.5)); }
+        o.push(P('cone', st.bone, x - 0.18, y0 + h * 0.85, fz + 0.12, 0.08, 0.4, 0.08, 1.2, 0, 0.4), P('cone', st.bone, x + 0.18, y0 + h * 0.85, fz + 0.12, 0.08, 0.4, 0.08, 1.2, 0, -0.4));
+        return o;
+      }
+      if (D) {
+        o.push(P('box', st.wall, x, y0 + h / 2, z, w, h, d), P('box', st.trim, x, y0 + 0.05, z, w + 0.12, 0.1, d + 0.12));
+        for (const sd of [-1, 1]) o.push(P('box', st.trim, x + sd * w / 2, y0 + h * 0.4, fz, 0.16, h * 0.8, 0.22), P('cone', st.bone, x + sd * w / 2, y0 + h * 0.85, fz, 0.1, 0.3, 0.1));
+        for (const xx of [-w * 0.28, w * 0.28]) o.push(P('box', g, x + xx, y0 + h * 0.6, fz + 0.01, 0.12, 0.24, 0.03, 0, 0, 0, null, 'glow'));
+        o.push(P('prism', st.roof2, x, y0 + h + 0.48, z, w * 1.06, 0.95, d * 1.1), P('box', st.trim, x, y0 + h + 0.04, z, w * 1.08, 0.08, d * 1.12));
+        for (let i = 0; i < 3; i++) o.push(P('cone', st.bone, x - w * 0.3 + i * w * 0.3, y0 + h + 1.05, z, 0.1, 0.32, 0.1));
+        return o;
+      }
+      o.push(P('box', '#c9c0b4', x, y0 + 0.14, z, w + 0.06, 0.28, d + 0.06), P('box', st.wall, x, y0 + h / 2 + 0.1, z, w, h - 0.2, d));
+      for (const xx of [-w / 2, w / 2, 0]) o.push(P('box', st.wood, x + xx, y0 + h / 2 + 0.1, fz + 0.01, 0.07, h - 0.2, 0.04));
+      o.push(P('box', st.wood, x, y0 + h * 0.62, fz + 0.01, w, 0.06, 0.04));
+      for (const xx of [-w * 0.27, w * 0.27]) o.push(P('box', '#ffcf5a', x + xx, y0 + h * 0.4, fz + 0.02, 0.14, 0.2, 0.03, 0, 0, 0, null, 'glow'), P('box', st.wood, x + xx, y0 + h * 0.4, fz + 0.03, 0.18, 0.03, 0.03));
+      o.push(P('prism', st.roof, x, y0 + h + 0.36, z, w * 1.1, 0.72, d * 1.16), P('box', st.trim, x, y0 + h + 0.03, z, w * 1.12, 0.07, d * 1.18));
+      o.push(P('box', '#c9c0b4', x + w * 0.32, y0 + h + 0.55, z - d * 0.2, 0.18, 0.55, 0.18), P('box', '#8a8476', x + w * 0.32, y0 + h + 0.85, z - d * 0.2, 0.22, 0.06, 0.22));
+      return o;
+    }
+    function skullPost(x, z) { return [P('box', st.wood, x, 0.7, z, 0.07, 1.1, 0.07), P('sph', st.bone, x, 1.3, z, 0.22, 0.22, 0.2), P('cone', st.bone, x - 0.1, 1.42, z, 0.05, 0.2, 0.05, 0, 0, 0.6), P('cone', st.bone, x + 0.1, 1.42, z, 0.05, 0.2, 0.05, 0, 0, -0.6)]; }
+    function brazier(x, z) { return [P('cyl', '#3a2a1a', x, 0.42, z, 0.22, 0.44, 0.22), P('sph', GLOW.orcs, x, 0.72, z, 0.24, 0.3, 0.24, 0, 0, 0, 'bob', 'glow')]; }
     switch (type) {
       case 'keep': {
         out.push(P('box', st.base, 0, 0.12, 0, 4.6, 0.24, 4.6));
@@ -584,108 +653,117 @@
         break;
       }
       case 'barracks':
-        out = out.concat(hall(st, fac, 1.8, 1.0, 1.3, 0, -0.2), door(st, 0, 0.46, 0.4, 0.6), windows(st, fac, 0, 0.85, 0.46, 2, 0.9), banner(0.82, 0.2, 0.7, 1.6));
-        if (O) out = out.concat(spikes(6, 1.05, 0.45, st.bone)); else if (D) out.push(P('sph', st.bone, 0, 1.6, 0.48, 0.3, 0.3, 0.3));
-        else out.push(P('box', st.metal, -0.75, 0.55, 0.75, 0.05, 0.7, 0.05, 0, 0, 0.3), P('box', st.metal, -0.6, 0.55, 0.75, 0.05, 0.7, 0.05, 0, 0, -0.3));
+        out = out.concat(fhall(1.55, 1.0, 1.15, -0.1, -0.25), door(st, -0.1, 0.36, 0.36, 0.58), ftower(0.72, -0.5, 0.34, 1.7, !O ? 'crown' : 'roof'), banner(0.85, 0.2, 0.78, 1.5));
+        if (O) out = out.concat(spikes(6, 1.05, 0.45, st.bone), skullPost(-0.85, 0.75), brazier(0.4, 0.8));
+        else if (D) out.push(P('sph', st.bone, -0.1, 1.08, 0.42, 0.26, 0.24, 0.22), P('box', g, -0.16, 1.1, 0.53, 0.05, 0.05, 0.02, 0, 0, 0, null, 'glow'), P('box', g, -0.04, 1.1, 0.53, 0.05, 0.05, 0.02, 0, 0, 0, null, 'glow'));
+        else out.push(P('box', st.wood, -0.75, 0.5, 0.75, 0.5, 0.06, 0.06), P('box', st.metal, -0.88, 0.62, 0.78, 0.04, 0.62, 0.04, 0, 0, 0.25), P('box', st.metal, -0.62, 0.62, 0.78, 0.04, 0.62, 0.04, 0, 0, -0.25), P('disc', 'T', -0.75, 0.55, 0.84, 0.32, 0.04, 0.32, Math.PI / 2, 0, 0));
         break;
       case 'range':
-        out = out.concat(hall(st, fac, 1.05, 0.8, 1.0, -0.5, -0.35), door(st, -0.5, 0.16, 0.32, 0.5));
+        out = out.concat(ftower(-0.5, -0.4, 0.46, 1.6, 'roof'), door(st, -0.5, 0.07, 0.3, 0.5));
         out.push(P('box', st.wood, 0.55, 0.65, 0.3, 0.08, 0.9, 0.08), P('disc', O ? '#a8865a' : D ? st.bone : '#f2ead8', 0.55, 1.0, 0.36, 0.8, 0.06, 0.8, Math.PI / 2, 0, 0), P('disc', D ? '#2a2634' : '#c8372d', 0.55, 1.0, 0.4, 0.5, 0.06, 0.5, Math.PI / 2, 0, 0), P('disc', D ? g : '#f2ead8', 0.55, 1.0, 0.43, 0.2, 0.06, 0.2, Math.PI / 2, 0, 0, null, D ? 'glow' : 'lit'));
+        out.push(P('box', st.wood, 0.35, 0.45, 0.3, 0.06, 0.6, 0.06, 0.4, 0, 0), P('box', st.wood, 0.75, 0.45, 0.3, 0.06, 0.6, 0.06, 0.4, 0, 0));
+        out.push(P('cyl', st.wood, 0.75, 0.45, -0.6, 0.3, 0.5, 0.3), P('cyl', st.trim, 0.75, 0.72, -0.6, 0.32, 0.05, 0.32));
+        for (const dx of [-0.06, 0, 0.06]) out.push(P('box', '#e8dcc0', 0.75 + dx, 0.85, -0.6, 0.02, 0.36, 0.02));
         out = out.concat(banner(-0.95, 0.2, 0.75, 1.4));
-        out.push(P('cyl', st.wood, 0.75, 0.45, -0.6, 0.3, 0.5, 0.3), P('box', st.trim, 0.75, 0.8, -0.6, 0.04, 0.4, 0.04));
+        if (O) out = out.concat(skullPost(0.85, -0.1));
         break;
       case 'pikeyard':
-        out = out.concat(hall(st, fac, 1.3, 0.85, 1.1, -0.3, -0.35), door(st, -0.3, 0.21, 0.34, 0.5));
+        out = out.concat(fhall(1.25, 0.85, 1.05, -0.3, -0.38), door(st, -0.3, 0.16, 0.32, 0.5));
         for (let i = 0; i < 4; i++) out.push(P('box', st.wood, 0.55 + i * 0.12, 1.1, 0.55, 0.05, 1.8, 0.05), P('cone', O ? st.bone : st.metal, 0.55 + i * 0.12, 2.05, 0.55, 0.1, 0.22, 0.1));
-        out.push(P('box', st.wood, 0.73, 0.7, 0.55, 0.6, 0.06, 0.08));
-        out = out.concat(banner(-0.95, 0.2, 0.75, 1.3));
+        out.push(P('box', st.wood, 0.73, 0.7, 0.55, 0.6, 0.06, 0.08), P('box', st.wood, 0.73, 1.4, 0.55, 0.6, 0.06, 0.08));
+        for (const x of [-0.9, -0.55, -0.2]) out.push(P('box', st.wood, x, 0.4, 0.82, 0.06, 0.42, 0.06));
+        out.push(P('box', st.wood, -0.55, 0.52, 0.82, 0.8, 0.05, 0.04));
+        if (D) out.push(P('sph', st.bone, 0.73, 1.62, 0.6, 0.2, 0.2, 0.2));
+        out = out.concat(banner(0.9, 0.2, -0.75, 1.5));
         break;
       case 'warlodge':
-        out.push(P('cyl', st.wall, 0, 0.75, -0.1, 1.8, 1.1, 1.8));
-        out.push(O ? P('cone', st.roof2, 0, 1.85, -0.1, 2.3, 1.2, 2.3) : D ? P('pyr', st.roof, 0, 2.05, -0.1, 1.6, 1.7, 1.6) : P('cone', st.roof2, 0, 1.75, -0.1, 2.2, 1.0, 2.2));
-        out = out.concat(door(st, 0, 0.8, 0.4, 0.6));
-        out.push(P('box', st.wood, -0.25, 1.15, 0.85, 0.06, 0.9, 0.06, 0, 0, 0.6), P('box', st.wood, 0.25, 1.15, 0.85, 0.06, 0.9, 0.06, 0, 0, -0.6), P('box', st.metal, -0.45, 1.5, 0.86, 0.3, 0.3, 0.04), P('box', st.metal, 0.45, 1.5, 0.86, 0.3, 0.3, 0.04));
-        if (D) out.push(P('disc', '#3a5a2a', 0.6, 0.22, 0.65, 0.7, 0.05, 0.7), P('gem', g, 0.6, 0.3, 0.65, 0.3, 0.12, 0.3, 0, 0, 0, null, 'glow'));
-        if (O) out.push(P('disc', '#7a1e16', 0.65, 0.22, 0.65, 0.6, 0.05, 0.6));
-        out = out.concat(banner(-0.9, 0.2, 0.7, 1.5));
+        out = out.concat(ftower(0, -0.15, 0.82, 1.3, 'roof'), door(st, 0, 0.66, 0.42, 0.62));
+        out.push(P('box', st.wood, -0.28, 1.15, 0.74, 0.06, 0.9, 0.06, 0, 0, 0.6), P('box', st.wood, 0.28, 1.15, 0.74, 0.06, 0.9, 0.06, 0, 0, -0.6));
+        out.push(P(O ? 'disc' : 'box', O ? '#6a4628' : 'T', -0.6, 0.9, 0.6, 0.34, O ? 0.05 : 0.38, 0.34, O ? Math.PI / 2 : 0, 0, 0), P(O ? 'disc' : 'box', O ? '#6a4628' : 'D', 0.6, 0.9, 0.6, 0.34, O ? 0.05 : 0.38, 0.34, O ? Math.PI / 2 : 0, 0, 0));
+        if (D) out.push(P('disc', '#2a3a22', 0.65, 0.22, 0.75, 0.6, 0.04, 0.6), P('gem', g, 0.65, 0.32, 0.75, 0.28, 0.12, 0.28, 0, 0, 0, null, 'glow'));
+        if (O) out = out.concat(brazier(0.75, 0.8), brazier(-0.75, 0.8));
+        out = out.concat(banner(-0.92, 0.2, -0.7, 1.7));
         break;
       case 'stable':
-        out = out.concat(hall(st, fac, 1.9, 0.75, 1.0, 0, -0.45), door(st, -0.4, 0.06, 0.4, 0.5), door(st, 0.4, 0.06, 0.4, 0.5));
-        for (const x of [-0.9, -0.3, 0.3, 0.9]) out.push(P('box', st.wood, x, 0.45, 0.75, 0.08, 0.5, 0.08));
-        out.push(P('box', st.wood, 0, 0.6, 0.75, 1.9, 0.06, 0.06));
+        out = out.concat(fhall(1.9, 0.8, 0.95, 0, -0.5), door(st, -0.45, -0.02, 0.42, 0.52), door(st, 0.45, -0.02, 0.42, 0.52));
+        for (const x of [-0.9, -0.3, 0.3, 0.9]) out.push(P('box', st.wood, x, 0.42, 0.78, 0.08, 0.46, 0.08));
+        out.push(P('box', st.wood, 0, 0.55, 0.78, 1.9, 0.05, 0.05), P('box', st.wood, 0, 0.35, 0.78, 1.9, 0.05, 0.05));
+        out.push(P('box', st.wood, -0.55, 0.3, 0.35, 0.6, 0.2, 0.22), P('box', D ? '#2a3a22' : '#5a8ab0', -0.55, 0.39, 0.35, 0.52, 0.03, 0.16, 0, 0, 0, null, D ? 'glow' : 'lit'));
         out.push(D ? P('sph', st.bone, 0.6, 0.4, 0.35, 0.4, 0.3, 0.3) : P('box', '#e0c060', 0.6, 0.38, 0.35, 0.5, 0.36, 0.4));
-        out = out.concat(banner(-0.95, 0.2, 0.3, 1.3));
+        if (!D) out.push(P('box', '#d6b450', 0.75, 0.3, 0.1, 0.3, 0.22, 0.3));
+        out = out.concat(banner(-0.95, 0.2, 0.25, 1.3));
         break;
       case 'magetower':
-        out.push(P('cyl', st.wall, 0, 1.4, 0, 1.1, 2.4, 1.1), P('cyl', st.trim, 0, 2.6, 0, 1.25, 0.16, 1.25));
-        out.push(D ? P('pyr', st.roof2, 0, 3.4, 0, 0.9, 1.6, 0.9) : P('cone', O ? st.roof : 'T', 0, 3.25, 0, 1.4, 1.3, 1.4));
-        out.push(P('gem', g, 0, 4.3, 0, 0.42, 0.42, 0.42, 0, 0, 0, 'bob', 'glow'));
-        out = out.concat(windows(st, fac, 0, 1.6, 0.56, 1, 0), door(st, 0, 0.56, 0.36, 0.55));
-        if (O) out.push(P('sph', st.bone, 0.62, 2.1, 0.2, 0.26, 0.26, 0.26));
+        out = out.concat(ftower(0, 0, 0.55, 2.4, 'mage'), door(st, 0, 0.53, 0.32, 0.55));
+        out.push(P('gem', g, 0, 4.45, 0, 0.42, 0.42, 0.42, 0, 0, 0, 'bob', 'glow'));
+        for (let k = 0; k < 4; k++) { const a = k / 4 * TAU + 0.4; out.push(P('gem', g, Math.cos(a) * 0.9, 0.5, Math.sin(a) * 0.9, 0.16, 0.24, 0.16, 0, 0, 0, 'bob', 'glow')); }
+        out.push(P('box', st.trim, 0.3, 1.7, 0.42, 0.5, 0.06, 0.3), P('box', st.wood, 0.3, 1.82, 0.56, 0.5, 0.18, 0.03));
+        if (O) out.push(P('sph', st.bone, 0.62, 2.1, 0.2, 0.26, 0.26, 0.26), P('cone', st.bone, 0.5, 2.25, 0.2, 0.08, 0.3, 0.08, 0, 0, 0.7), P('cone', st.bone, 0.74, 2.25, 0.2, 0.08, 0.3, 0.08, 0, 0, -0.7));
         break;
       case 'temple':
         if (O) { // war drums
           out.push(P('cyl', 'T', -0.45, 0.6, 0.1, 0.9, 0.8, 0.9), P('disc', '#e8dcc0', -0.45, 1.02, 0.1, 0.86, 0.04, 0.86), P('cyl', 'D', 0.5, 0.5, 0.3, 0.7, 0.6, 0.7), P('disc', '#e8dcc0', 0.5, 0.82, 0.3, 0.66, 0.04, 0.66));
-          out.push(P('box', st.wood, 0.4, 1.3, -0.6, 0.2, 2.2, 0.2), P('box', '#c8372d', 0.4, 2.2, -0.5, 0.36, 0.3, 0.06), P('sph', st.bone, 0.4, 2.55, -0.6, 0.34, 0.34, 0.34));
-          out = out.concat(spikes(6, 1.0, 0.45, st.bone));
-        } else if (D) { // bone altar
-          out.push(P('box', st.wall, 0, 0.45, 0, 1.4, 0.5, 0.9), P('box', st.trim, 0, 0.75, 0, 1.5, 0.1, 1.0), P('gem', g, 0, 1.15, 0, 0.5, 0.5, 0.5, 0, 0, 0, 'bob', 'glow'));
-          for (const x of [-0.85, 0.85]) out.push(P('box', st.bone, x, 1.0, -0.4, 0.16, 1.6, 0.16), P('sph', st.bone, x, 1.9, -0.4, 0.32, 0.32, 0.32));
-          for (let i = 0; i < 5; i++) out.push(P('box', st.bone, -0.6 + i * 0.3, 0.3, 0.75, 0.08, 0.08, 0.36, 0, i, 0));
-        } else {
-          out.push(P('box', st.wall, 0, 0.75, -0.25, 1.6, 1.1, 1.1));
-          for (const x of [-0.6, -0.2, 0.2, 0.6]) out.push(P('cyl', '#f4efe2', x, 0.75, 0.48, 0.18, 1.1, 0.18));
-          out.push(P('box', st.wall, 0, 1.36, 0.1, 1.7, 0.14, 1.85), P('prism', st.roof, 0, 1.65, 0.1, 1.8, 0.6, 1.9));
-          out.push(P('gem', g, 0, 2.2, 0.15, 0.3, 0.3, 0.3, 0, 0, 0, 'bob', 'glow'));
-          out = out.concat(door(st, 0, 0.31, 0.36, 0.6));
+          for (const [x, z] of [[-0.45, 0.1], [0.5, 0.3]]) for (let k = 0; k < 6; k++) { const a = k / 6 * TAU; out.push(P('box', '#e8dcc0', x + Math.cos(a) * (x < 0 ? 0.45 : 0.35), x < 0 ? 0.6 : 0.5, z + Math.sin(a) * (x < 0 ? 0.45 : 0.35), 0.03, x < 0 ? 0.8 : 0.6, 0.03)); }
+          out.push(P('box', st.wood, 0.4, 1.3, -0.6, 0.2, 2.2, 0.2), P('box', '#c8372d', 0.4, 2.2, -0.5, 0.36, 0.3, 0.06), P('sph', st.bone, 0.4, 2.55, -0.6, 0.34, 0.34, 0.34), P('cone', st.bone, 0.25, 2.75, -0.6, 0.08, 0.36, 0.08, 0, 0, 0.6), P('cone', st.bone, 0.55, 2.75, -0.6, 0.08, 0.36, 0.08, 0, 0, -0.6));
+          out = out.concat(spikes(6, 1.0, 0.45, st.bone), brazier(-0.8, -0.65));
+        } else if (D) { // bone altar between two obelisks
+          out.push(P('box', st.trim, 0, 0.27, 0, 1.7, 0.14, 1.2), P('box', st.wall, 0, 0.5, 0, 1.4, 0.32, 0.9), P('box', st.trim, 0, 0.71, 0, 1.5, 0.1, 1.0), P('gem', g, 0, 1.15, 0, 0.5, 0.5, 0.5, 0, 0, 0, 'bob', 'glow'));
+          for (const x of [-0.85, 0.85]) out.push(P('box', st.wall, x, 0.95, -0.45, 0.3, 1.5, 0.3), P('pyr', st.roof2, x, 1.95, -0.45, 0.32, 0.5, 0.32), P('box', g, x, 1.1, -0.29, 0.08, 0.5, 0.02, 0, 0, 0, null, 'glow'), P('sph', st.bone, x, 0.4, -0.15, 0.24, 0.22, 0.2));
+          for (let i = 0; i < 5; i++) out.push(P('box', st.bone, -0.6 + i * 0.3, 0.26, 0.75, 0.08, 0.08, 0.36, 0, i, 0));
+          for (let k = 0; k < 4; k++) { const a = k / 4 * TAU; out.push(P('cyl', '#2a2634', Math.cos(a) * 0.55, 0.8, Math.sin(a) * 0.4, 0.08, 0.14, 0.08), P('sph', g, Math.cos(a) * 0.55, 0.92, Math.sin(a) * 0.4, 0.07, 0.1, 0.07, 0, 0, 0, 'bob', 'glow')); }
+        } else { // white temple with columns, steps and a golden light
+          out.push(P('box', '#d8d0c2', 0, 0.26, 0.05, 1.9, 0.12, 1.9), P('box', '#e2dccf', 0, 0.34, 0.1, 1.75, 0.1, 1.75));
+          out.push(P('box', st.wall, 0, 0.92, -0.3, 1.5, 1.1, 1.0));
+          for (const x of [-0.62, -0.21, 0.21, 0.62]) out.push(P('cyl', '#f4efe2', x, 0.92, 0.45, 0.17, 1.05, 0.17), P('box', '#e2dccf', x, 1.47, 0.45, 0.24, 0.06, 0.24), P('box', '#e2dccf', x, 0.41, 0.45, 0.24, 0.06, 0.24));
+          out.push(P('box', st.wall, 0, 1.55, 0.05, 1.6, 0.14, 1.8), P('box', 'T', 0, 1.47, 0.95, 1.6, 0.06, 0.02), P('prism', st.roof, 0, 1.92, 0.05, 1.95, 0.6, 1.75, 0, Math.PI / 2, 0), P('box', st.trim, 0, 1.64, 0.05, 1.74, 0.06, 1.94));
+          out.push(P('gem', g, 0, 2.45, 0.15, 0.3, 0.3, 0.3, 0, 0, 0, 'bob', 'glow'), P('box', '#ffd76a', 0, 0.85, 0.21, 0.4, 0.62, 0.03, 0, 0, 0, null, 'glow'));
         }
         break;
       case 'aerie':
         if (O) {
           for (const x of [-0.6, 0.6]) for (const z of [-0.6, 0.6]) out.push(P('box', st.wood, x, 1.2, z, 0.14, 2.2, 0.14));
+          out.push(P('box', st.wood, 0, 0.9, 0, 1.3, 0.08, 0.08, 0, 0, 0.9), P('box', st.wood, 0, 0.9, 0, 0.08, 0.08, 1.3, 0.9, 0, 0));
           out.push(P('box', st.wood, 0, 2.3, 0, 1.6, 0.14, 1.6));
-        } else {
-          out.push(P('cyl', st.wall, 0, 1.25, 0, 1.2, 2.1, 1.2), P('cyl', st.trim, 0, 2.35, 0, 1.6, 0.16, 1.6));
-          out = out.concat(windows(st, fac, 0, 1.4, 0.6, 1, 0));
-        }
-        for (let i = 0; i < 9; i++) { const a = i / 9 * TAU; out.push(P('box', O ? '#6a4a2a' : D ? st.bone : '#a07a4a', Math.cos(a) * 0.62, 2.55, Math.sin(a) * 0.62, 0.5, 0.18, 0.18, 0, -a + Math.PI / 2, 0.2)); }
-        out.push(P('gem', D ? g : '#f2ead8', 0, 2.65, 0, 0.3, 0.24, 0.3, 0, 0, 0, null, D ? 'glow' : 'lit'));
-        out = out.concat(banner(0.8, 0.2, 0.8, 1.4));
+          out = out.concat(spikes(6, 1.0, 0.45, st.bone));
+        } else out = out.concat(ftower(0, 0, 0.62, 2.05, 'nest'));
+        for (let i = 0; i < 11; i++) { const a = i / 11 * TAU; out.push(P('box', O ? '#6a4a2a' : D ? st.bone : '#a07a4a', Math.cos(a) * 0.62, 2.55, Math.sin(a) * 0.62, 0.5, 0.18, 0.18, 0, -a + Math.PI / 2, 0.2)); }
+        out.push(P('gem', D ? g : '#f2ead8', 0, 2.65, 0, 0.3, 0.24, 0.3, 0, 0, 0, null, D ? 'glow' : 'lit'), P('gem', D ? g : '#efe2c6', 0.15, 2.62, 0.1, 0.22, 0.18, 0.22, 0, 0, 0, null, D ? 'glow' : 'lit'));
+        for (const sd of [-1, 1]) out.push(P('box', '#e8dcc0', sd * 0.25, 2.62, -0.2, 0.1, 0.02, 0.24, 0, sd * 0.6, 0));
+        out = out.concat(banner(0.85, 0.2, 0.85, 1.4));
         break;
       case 'workshop':
-        out = out.concat(hall(st, fac, 1.5, 0.95, 1.2, -0.25, -0.3), door(st, -0.25, 0.31, 0.6, 0.6));
-        out.push(P('box', O ? '#5a4a3c' : D ? st.trim : '#8a8476', 0.45, 1.4, -0.6, 0.32, 1.4, 0.32));
+        out = out.concat(fhall(1.45, 0.95, 1.15, -0.3, -0.35), door(st, -0.3, 0.24, 0.62, 0.62));
+        out.push(P('box', O ? '#5a4a3c' : D ? st.trim : '#8a8476', 0.42, 1.45, -0.65, 0.34, 1.5, 0.34), P('box', O ? '#3a2a1a' : '#5a544a', 0.42, 2.25, -0.65, 0.4, 0.12, 0.4));
+        out.push(P('sph', D ? g : '#ff8a3a', 0.42, 2.38, -0.65, 0.18, 0.12, 0.18, 0, 0, 0, 'bob', 'glow'));
         out.push(P('disc', st.wood, 0.75, 0.6, 0.55, 0.9, 0.1, 0.9, Math.PI / 2, 0, 0, 'spin'), P('box', st.metal, 0.75, 0.6, 0.6, 0.12, 0.12, 0.1));
-        if (D) out.push(P('gem', g, 0.45, 2.2, -0.6, 0.22, 0.22, 0.22, 0, 0, 0, 'bob', 'glow'));
+        for (let k = 0; k < 4; k++) out.push(P('box', st.wood, 0.75, 0.6, 0.56, 0.84, 0.06, 0.04, 0, 0, k * Math.PI / 4, 'spin'));
+        out.push(P('box', st.wood, 0.1, 1.9, 0.2, 0.08, 1.6, 0.08, 0.3, 0, 0), P('box', st.wood, 0.1, 2.55, 0.55, 0.08, 0.08, 0.9), P('box', '#3a2a1a', 0.1, 2.25, 0.95, 0.02, 0.6, 0.02), P('box', st.metal, 0.1, 1.95, 0.95, 0.2, 0.14, 0.2));
+        out.push(P('box', '#a07a4a', -0.85, 0.32, 0.75, 0.28, 0.28, 0.28), P('cyl', '#7a5230', -0.55, 0.36, 0.8, 0.26, 0.34, 0.26));
+        if (D) out.push(P('gem', g, -0.3, 2.3, -0.35, 0.22, 0.22, 0.22, 0, 0, 0, 'bob', 'glow'));
         break;
       case 'tower':
-        if (O) {
-          for (const x of [-0.45, 0.45]) for (const z of [-0.45, 0.45]) out.push(P('box', st.wood, x, 1.3, z, 0.16, 2.4, 0.16));
-          out.push(P('box', st.wall, 0, 2.55, 0, 1.3, 0.5, 1.3), P('cone', st.roof, 0, 3.25, 0, 1.6, 0.9, 1.6));
-          out = out.concat(spikes(8, 0.75, 2.5, st.bone));
-        } else {
-          out.push(P('box', D ? st.wall : '#d8d0c2', 0, 1.35, 0, 1.15, 2.5, 1.15), P('box', D ? st.trim : '#c2b8aa', 0, 2.65, 0, 1.4, 0.2, 1.4));
-          for (const x of [-0.55, 0, 0.55]) for (const z of [-0.55, 0.55]) out.push(P('box', D ? st.wall : '#d8d0c2', x, 2.92, z, 0.28, 0.34, 0.24));
-          for (const z of [-0.55, 0.55]) out.push(P('box', D ? st.wall : '#d8d0c2', z, 2.92, 0, 0.24, 0.34, 0.28));
-          if (D) out.push(P('sph', st.bone, 0, 3.1, 0, 0.5, 0.5, 0.5), P('box', g, 0.24, 3.12, 0.08, 0.06, 0.08, 0.08, 0, 0, 0, null, 'glow'), P('box', g, 0.24, 3.12, -0.08, 0.06, 0.08, 0.08, 0, 0, 0, null, 'glow'));
-          out = out.concat(windows(st, fac, 0, 1.7, 0.58, 1, 0));
-        }
-        out = out.concat(banner(0.0, 3.0, 0, 1.0));
+        out = out.concat(ftower(0, 0, 0.56, 2.45, 'crown'));
+        out = out.concat(banner(0.0, 3.05, 0, 1.0));
         break;
       case 'market':
         for (const x of [-0.8, 0.8]) for (const z of [-0.5, 0.5]) out.push(P('box', st.wood, x, 0.8, z, 0.08, 1.2, 0.08));
         for (let i = 0; i < 5; i++) out.push(P('box', i % 2 ? (O ? '#a8865a' : D ? '#463c5c' : '#f2ead8') : 'T', -0.72 + i * 0.36, 1.48, 0, 0.36, 0.08, 1.3, 0.25, 0, 0));
+        for (let i = 0; i < 5; i++) out.push(P('prism', i % 2 ? (O ? '#a8865a' : D ? '#463c5c' : '#f2ead8') : 'T', -0.72 + i * 0.36, 1.25, 0.66, 0.36, 0.16, 0.05));
         out.push(P('box', st.wood, 0, 0.55, 0.15, 1.5, 0.12, 0.7));
-        out.push(P('box', '#a07a4a', -0.6, 0.38, 0.78, 0.36, 0.36, 0.36), P('box', '#a07a4a', -0.25, 0.32, 0.85, 0.26, 0.26, 0.26));
-        out.push(P('disc', '#ffd76a', 0.2, 0.68, 0.15, 0.3, 0.06, 0.3, 0, 0, 0, null, 'glow'), P('disc', '#ffd76a', 0.5, 0.7, 0.2, 0.24, 0.08, 0.24, 0, 0, 0, null, 'glow'));
-        if (D) out.push(P('sph', st.bone, 0.7, 0.4, 0.75, 0.3, 0.3, 0.3));
+        out.push(P('box', '#a07a4a', -0.6, 0.38, 0.78, 0.36, 0.36, 0.36), P('box', '#a07a4a', -0.25, 0.32, 0.85, 0.26, 0.26, 0.26), P('box', '#8a6238', -0.6, 0.62, 0.78, 0.2, 0.12, 0.2));
+        out.push(P('cyl', '#7a5230', 0.85, 0.38, 0.75, 0.32, 0.44, 0.32), P('cyl', '#3a2a1a', 0.85, 0.5, 0.75, 0.34, 0.04, 0.34), P('cyl', '#7a5230', 0.55, 0.34, 0.85, 0.26, 0.36, 0.26));
+        out.push(P('disc', '#ffd76a', 0.2, 0.68, 0.15, 0.3, 0.06, 0.3, 0, 0, 0, null, 'glow'), P('disc', '#ffd76a', 0.5, 0.7, 0.2, 0.24, 0.08, 0.24, 0, 0, 0, null, 'glow'), P('disc', '#ffd76a', 0.32, 0.76, 0.12, 0.2, 0.06, 0.2, 0, 0, 0, null, 'glow'));
+        out.push(P('box', '#5a4030', -0.4, 0.95, 0.12, 0.3, 0.04, 0.3), P('sph', '#c8372d', -0.45, 1.0, 0.1, 0.12, 0.12, 0.12), P('sph', '#e0a030', -0.33, 1.0, 0.16, 0.12, 0.12, 0.12));
+        out.push(P('box', '#2a1d14', 0.8, 1.35, 0.5, 0.02, 0.2, 0.02), P('box', D ? g : '#ffcf5a', 0.8, 1.2, 0.5, 0.1, 0.14, 0.1, 0, 0, 0, null, 'glow'));
+        if (D) out.push(P('sph', st.bone, 0.7, 0.62, 0.15, 0.22, 0.2, 0.2));
+        if (O) out.push(P('sph', st.bone, 0.0, 1.62, 0.66, 0.2, 0.2, 0.2));
         break;
       default:
         out = out.concat(hall(st, fac, 1.6, 1.0, 1.3));
     }
     return out;
   }
-  const BTOP = { keep: 6.4, tower: 3.6, magetower: 4.6, aerie: 3.0, temple: 2.4 };
+  const BTOP = { keep: 6.4, tower: 3.5, magetower: 4.8, aerie: 3.0, temple: 2.6, warlodge: 2.9, range: 3.0, workshop: 2.7 };
   const bModels = new Map();
   function buildingModel(type, fac) {
     const key = type + '|' + fac;
