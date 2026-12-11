@@ -772,6 +772,93 @@
     return m;
   }
 
+  // what an upgrade adds: level 2 gets gilded edges and two banners at the back, level 3 also banners in
+  // front, golden lanterns and a crown jewel floating over the roof. The model also grows taller (LV_TALL).
+  const LV_TALL = 0.08;
+  function levelParts(type, fac, lv) {
+    const st = STYLE[fac] || STYLE.kingdom, top = BTOP[type] || 2.3, gold = '#ffd76a', o = [];
+    for (const [x, z, w, d] of [[0, 1.08, 2.2, 0.06], [0, -1.08, 2.2, 0.06], [1.08, 0, 0.06, 2.2], [-1.08, 0, 0.06, 2.2]]) o.push(P('box', gold, x, 0.22, z, w, 0.07, d));
+    const pole = (x, z) => {
+      o.push(P('box', '#5a4030', x, 0.95, z, 0.05, 1.5, 0.05), P('box', 'T', x + 0.17 * Math.sign(-x || 1), 1.5, z, 0.32, 0.24, 0.02, 0, 0, 0, 'bob'));
+      if (fac === 'undead') o.push(P('sph', st.bone, x, 1.76, z, 0.13, 0.13, 0.12), P('box', GLOW.undead, x, 1.77, z + 0.06, 0.08, 0.03, 0.02, 0, 0, 0, null, 'glow'));
+      else if (fac === 'orcs') o.push(P('cone', st.bone, x - 0.06, 1.8, z, 0.05, 0.22, 0.05, 0, 0, 0.5), P('cone', st.bone, x + 0.06, 1.8, z, 0.05, 0.22, 0.05, 0, 0, -0.5));
+      else o.push(P('sph', gold, x, 1.74, z, 0.1, 0.1, 0.1));
+    };
+    pole(-0.98, -0.98); pole(0.98, -0.98);
+    if (lv >= 3) {
+      pole(-0.98, 0.98); pole(0.98, 0.98);
+      for (const x of [-0.6, 0.6]) o.push(P('box', '#3a2a1a', x, 0.35, 1.02, 0.12, 0.3, 0.12), P('box', fac === 'undead' ? GLOW.undead : gold, x, 0.56, 1.02, 0.14, 0.14, 0.14, 0, 0, 0, null, 'glow'));
+      o.push(P('gem', fac === 'undead' ? GLOW.undead : gold, 0, top / (1 + 2 * LV_TALL) + 0.75, 0, 0.32, 0.4, 0.32, 0, 0, 0, 'bob', 'glow'));
+      for (let k = 0; k < 5; k++) { const a = k / 5 * TAU; o.push(P('cone', gold, Math.cos(a) * 0.2, top / (1 + 2 * LV_TALL) + 0.42, Math.sin(a) * 0.2, 0.08, 0.18, 0.08, 0, 0, 0, 'bob', 'glow')); }
+    }
+    return o;
+  }
+  function levelModel(type, fac, lv) {
+    const key = type + '|' + fac + '|L' + lv;
+    let m = bModels.get(key);
+    if (!m) { m = { parts: compile(levelParts(type, fac, lv)), top: 0 }; bModels.set(key, m); }
+    return m;
+  }
+  // what is left of a destroyed building: broken wall stubs, rubble, charred beams, embers and a torn banner
+  function ruinParts(fac, big) {
+    const st = STYLE[fac] || STYLE.kingdom, k = big ? 2.1 : 1, o = [P('box', '#3a3430', 0, 0.08, 0, 2.1 * k, 0.12, 2.1 * k)];
+    const a1 = fac === 'orcs' ? '#6a4628' : fac === 'undead' ? '#5e587a' : '#ece6dc', a2 = fac === 'orcs' ? '#4a3420' : fac === 'undead' ? '#433d5a' : '#c9c0b4';
+    const n = big ? 8 : 5;
+    for (let i = 0; i < n; i++) { const a = i / n * TAU + 0.3, h = 0.25 + hsh(i, 7) * (big ? 1.7 : 0.9); o.push(P('box', i % 2 ? a1 : a2, Math.cos(a) * 0.75 * k, 0.12 + h / 2, Math.sin(a) * 0.75 * k, 0.3 * k, h, 0.3, 0, Math.PI / 2 - a, (hsh(i, 9) - 0.5) * 0.3)); }
+    for (let i = 0; i < (big ? 30 : 14); i++) { const sz = 0.12 + hsh(i, 3) * 0.28; o.push(P(i % 3 ? 'box' : 'gem', i % 2 ? a1 : a2, (hsh(i, 1) - 0.5) * 1.8 * k, 0.12 + sz * 0.35, (hsh(i, 2) - 0.5) * 1.8 * k, sz, sz * 0.7, sz * 1.2, hsh(i, 4) * 2, hsh(i, 5) * 3, hsh(i, 6) * 2)); }
+    for (let i = 0; i < (big ? 5 : 3); i++) o.push(P('box', '#2a201a', (hsh(i, 8) - 0.5) * 1.2 * k, 0.3, (hsh(i, 10) - 0.5) * 1.2 * k, 0.1, 0.1, 0.7 * k, 0.4 + hsh(i, 11) * 0.6, hsh(i, 12) * 3, 0));
+    for (let i = 0; i < (big ? 5 : 3); i++) o.push(P('gem', '#ff6a20', (hsh(i, 13) - 0.5) * k, 0.18, (hsh(i, 14) - 0.5) * k, 0.14, 0.08, 0.14, 0, 0, 0, null, 'glow'));
+    if (fac === 'undead') o.push(P('sph', st.bone, 0.3 * k, 0.25, 0.2 * k, 0.3, 0.27, 0.25));
+    if (fac === 'orcs') o.push(P('cone', st.bone, -0.3 * k, 0.3, 0.3 * k, 0.12, 0.6, 0.12, 1.2, 0, 0.3));
+    o.push(P('box', '#5a4030', -0.6 * k, 0.55, -0.5 * k, 0.05, 0.9, 0.05, 0, 0, 0.35), P('box', 'T', -0.46 * k, 0.78, -0.5 * k, 0.28, 0.22, 0.02, 0, 0, 0.35));
+    return o;
+  }
+  function ruinModel(fac, big) {
+    const key = 'ruin|' + fac + '|' + (big ? 1 : 0);
+    let m = bModels.get(key);
+    if (!m) { m = { parts: compile(ruinParts(fac, big)), top: 0 }; bModels.set(key, m); }
+    return m;
+  }
+  // display-only memory of destroyed buildings (the simulation simply removes them)
+  const ruins = [], prevB = new Map();
+  let ruinGame = null;
+  function trackRuins(game, rt) {
+    if (ruinGame !== game) { ruins.length = 0; prevB.clear(); ruinGame = game; }
+    const now = new Set(game.buildings);
+    for (const b of game.buildings) if (!prevB.has(b.id)) prevB.set(b.id, b);
+    for (const [id, b] of prevB) {
+      if (now.has(b)) continue;
+      prevB.delete(id);
+      if (b.sold || b.state === 'planned') continue;
+      const fac = b.fac || (game.sides[b.side] && game.sides[b.side].faction) || 'kingdom';
+      ruins.push({ x: b.x, y: b.y, fac, type: b.type, side: b.side, big: b.type === 'keep', t0: rt, id, lv: b.type === 'keep' ? 1 : b.level || 1 });
+    }
+    for (let i = ruins.length - 1; i >= 0; i--) { const r = ruins[i]; if (game.buildings.some((b) => Math.abs(b.x - r.x) < 22 && Math.abs(b.y - r.y) < 22)) ruins.splice(i, 1); }
+  }
+  // smoke rising from damaged buildings and ruins; flames once badly hurt
+  function smoke(X, Z, Y, id, n, spread, dark, rt) {
+    for (let i = 0; i < n; i++) {
+      const u = (rt * 0.28 + hsh(id, i)) % 1, ox = (hsh(id, i + 10) - 0.5) * spread, oz = (hsh(id, i + 20) - 0.5) * spread;
+      const sz = (0.28 + u * 0.8) * Math.sin(Math.min(1, u * 1.15) * Math.PI) + 0.05;
+      prim('sph', 'amb', X + ox + u * 0.9, Y + u * 3.2, Z + oz + u * 0.4, sz, sz * 0.85, sz, u * 2, col(dark > 0.6 ? '#5a5552' : dark > 0.3 ? '#77716c' : '#948e88'));
+    }
+  }
+  function flames(X, Z, Y, id, n, spread, rt) {
+    for (let i = 0; i < n; i++) {
+      const ox = (hsh(id, i + 30) - 0.5) * spread, oz = (hsh(id, i + 40) - 0.5) * spread, y = Y * (0.35 + hsh(id, i + 50) * 0.55);
+      const f = 0.75 + 0.25 * Math.sin(rt * 13 + i * 2.1) + 0.12 * Math.sin(rt * 23 + i);
+      prim('cone', 'glow', X + ox, y + 0.28 * f, Z + oz, 0.42 * f, 0.6 * f, 0.42 * f, rt * 2 + i, col('#ff5a1a'));
+      prim('cone', 'glow', X + ox, y + 0.2 * f, Z + oz, 0.24 * f, 0.42 * f, 0.24 * f, rt * 3 + i, col('#ffd24a'));
+    }
+  }
+  function damageFx(b, X, Z, top, rt) {
+    const f = b.hp / b.maxHp;
+    if (f > 0.72) return;
+    const sev = Math.min(1, (0.72 - f) / 0.62), k = b.type === 'keep' ? 2 : 1;
+    smoke(X, Z, top * 0.75, b.id, Math.round((2 + sev * 5) * (k > 1 ? 1.6 : 1)), 1.2 * k, sev, rt);
+    if (f < 0.45) flames(X, Z, top, b.id, Math.round((1 + (0.45 - f) / 0.45 * 3) * k), 1.3 * k, rt);
+  }
+
   // ---- drawing models -----------------------------------------------------------------
   const M_ROOT = [], M_A = [], M_B = [];
   let mRoot, mA, mOut, vQ, vS, vP, qY, eTmp;
@@ -1303,6 +1390,25 @@
     }
 
     const seeEnemy = (e) => !fogOn || e.side === me || game.isVisible(e.x, e.y);
+    // ruins of destroyed buildings: the old building sinks into a dust cloud, then rubble smoulders
+    trackRuins(game, rt);
+    for (const r of ruins) {
+      if (fogOn && r.side !== me && !game.isVisible(r.x, r.y)) continue;
+      map(r.x, r.y, p);
+      const age = rt - r.t0, k = r.big ? 2 : 1;
+      if (age < 0.9) {
+        const m = buildingModel(r.type, r.fac), q = age / 0.9;
+        drawModel(m, p.x, -q * q * 1.2, p.z, 0, 1, r.side, { t: rt, sy: Math.max(0.05, (1 - q * q)) * (1 + LV_TALL * (r.lv - 1)) });
+        for (let i = 0; i < 10 * k; i++) {
+          const a = hsh(r.id, i) * TAU, d = (0.6 + q * 1.6) * k * (0.6 + hsh(r.id, i + 5) * 0.6), sz = (0.5 + q) * k * 0.6 * (1 - q * 0.5);
+          prim('sph', 'amb', p.x + Math.cos(a) * d, 0.4 + q * 0.8 + hsh(r.id, i + 9) * 0.6, p.z + Math.sin(a) * d, sz, sz * 0.8, sz, a, col('#a89a86'));
+        }
+      }
+      const g = Math.min(1, age / 0.6);
+      drawModel(ruinModel(r.fac, r.big), p.x, 0, p.z, hsh(r.id, 3) * 0.6, 1, r.side, { t: rt, sy: g });
+      const n = Math.round((age < 14 ? 5 - age * 0.25 : 1.5) * (r.big ? 1.6 : 1));
+      if (n > 0) smoke(p.x, p.z, 0.4, r.id + 0.5, n, 1.1 * k, 0.5, rt);
+    }
     // buildings
     for (const b of game.buildings) {
       if (fogOn && b.side !== me && !b.seen) continue;
@@ -1315,8 +1421,11 @@
       }
       const model = buildingModel(b.type, fac);
       const building = b.state === 'constructing';
-      const sc = b.type === 'keep' ? 1 : 1;
-      drawModel(model, p.x, 0, p.z, 0, sc, b.side, { t: rt, flash: b.hitFlash > 0, sy: building ? Math.max(0.08, b.progress) : 1, roll: rt * 1.5 });
+      const lv = b.type === 'keep' ? 1 : Math.min(3, b.level || 1), tall = 1 + LV_TALL * (lv - 1);
+      // no white hit flash on buildings: damage shows as smoke and fire instead
+      drawModel(model, p.x, 0, p.z, 0, 1, b.side, { t: rt, sy: (building ? Math.max(0.08, b.progress) : 1) * tall, roll: rt * 1.5 });
+      if (!building && lv > 1) drawModel(levelModel(b.type, fac, lv), p.x, 0, p.z, 0, 1, b.side, { t: rt, sy: tall });
+      if (!building) damageFx(b, p.x, p.z, model.top * tall, rt);
       if (building) {
         const h = 0.3 + 2.3 * b.progress, c = col('#7a5532');
         for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) prim('box', 'lit', p.x + dx, h / 2 + 0.2, p.z + dz, 0.08, h, 0.08, 0, c);
