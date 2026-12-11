@@ -21,6 +21,34 @@
   const view = { scale: 1, ox: 0, oy: 0, camX: 0, camY: 0, vw: 1600, vh: 900, dpr: 1 };
   const ui = { placing: null, hover: null, selected: null };
   let game = null, ai = null, difficulty = 'normal';
+  // [net] online battle (set by online.js through WM.startGame), and the side this client plays
+  let online = null;
+  const me = () => (game ? game.me : 0);
+  const BASE_COLORS = WM.SIDE_COLORS.slice();
+  // you are always blue: playing the right side swaps the side colours
+  function useColors(side) {
+    const want = side === 1 ? [BASE_COLORS[1], BASE_COLORS[0]] : BASE_COLORS;
+    document.body.classList.toggle('wm-right', side === 1); // panels move away from your territory
+    if (WM.SIDE_COLORS[0] === want[0]) return;
+    WM.SIDE_COLORS[0] = want[0]; WM.SIDE_COLORS[1] = want[1];
+    if (WM.resetTerrain) WM.resetTerrain();
+  }
+  // every player action is a command: applied now offline, sent through the lockstep online
+  function act(cmd) {
+    if (online) { online.local(cmd); return; }
+    afterCommand(cmd, game.command(game.me, cmd));
+  }
+  // feedback once a command of yours has been applied (online: ~0.2 s later, on both screens)
+  function afterCommand(cmd, r) {
+    if (!game) return;
+    if (cmd.t === 'keep') { if (r) toast(game.keep(1 - me()) ? WM.t('tBoth') : WM.t('tKeepWait')); }
+    else if (cmd.t === 'build') { if (!r) { WM.Sound.play('error'); toast(WM.t('tNoGold'), true); } }
+    else if (cmd.t === 'res') { if (r) { WM.Sound.play('build'); toast(WM.t('tUpgraded', { name: WM.upName(cmd.k) })); } }
+    else if (cmd.t === 'up') { const b = game.buildings.find((x) => x.id === cmd.id); if (r && b) { WM.Sound.play('build'); toast(WM.t('tLevel', { name: WM.bName(b.type), n: b.level })); } }
+    else if (cmd.t === 'sell') { if (r !== false) { WM.Sound.play('coin'); toast(WM.t('tGold', { n: r })); if (ui.selected && ui.selected.id === cmd.id) ui.selected = null; } }
+    refreshPanel(true);
+  }
+  WM.afterCommand = afterCommand;
   WM.playerFaction = 'kingdom';
   try { const f = localStorage.getItem('wm-fac'); if (f && WM.FACTIONS[f]) WM.playerFaction = f; } catch (e) { /* storage unavailable */ }
   try { const d = localStorage.getItem('wm-diff'); if (d && WM.DIFFICULTY[d]) difficulty = d; } catch (e) { /* storage unavailable */ }
@@ -96,7 +124,7 @@
   // ---- build cards ------------------------------------------------------------
   function buildCards() {
     // one people for both the art and the names: your side in a running battle, else your pick
-    const fac = game && !game.over ? game.sides[0].faction : WM.playerFaction;
+    const fac = game && !game.over ? game.sides[me()].faction : WM.playerFaction;
     $('cards').innerHTML = WM.BUILD_ORDER.map((k, i) => {
       const d = WM.BUILDINGS[k];
       return `<button class="bcard" data-k="${k}" title="${WM.bName(k, fac)}: ${WM.bDesc(k, fac)}"><span class="hk">${WM.HOTKEYS[i]}</span><canvas width="120" height="120"></canvas><span class="nm">${WM.bName(k, fac)}</span><span class="cs">${d.cost}</span></button>`;
@@ -104,7 +132,7 @@
     for (const btn of $('cards').querySelectorAll('.bcard')) {
       const c = btn.querySelector('canvas').getContext('2d');
       c.scale(1.45, 1.45);
-      WM.drawBuildingSprite(c, btn.dataset.k, 0, 41, 54, 0.82, null, fac);
+      WM.drawBuildingSprite(c, btn.dataset.k, me(), 41, 54, 0.82, null, fac);
       btn.addEventListener('click', () => { WM.Sound.play('click'); choose(btn.dataset.k); });
     }
   }
@@ -114,7 +142,8 @@
     ui.placing = ui.placing === k ? null : k;
     ui.selected = null;
     if (ui.placing) {
-      if (view.camX > WM.ZONE_X[0] + 200) centerOn(WM.ZONE_X[0] + 300);
+      if (me() === 0) { if (view.camX > WM.ZONE_X[0] + 200) centerOn(WM.ZONE_X[0] + 300); }
+      else { const zr = WM.ZONE_X[1] + WM.COLS * WM.CELL; if (view.camX + view.vw < zr - 200) centerOn(zr - 300); }
       toast(WM.t('tPlace', { name: WM.bName(k) }));
     }
     refreshPanel(true);
@@ -123,21 +152,21 @@
   // ---- panels -------------------------------------------------------------------
   let panelKey = '';
   function refreshPanel(force) {
-    const g = game, s = g.sides[0];
+    const g = game, s = g.sides[me()];
     if (ui.placing === 'keep' && g.phase !== 'setup') ui.placing = null;
     if (ui.selected && !g.buildings.includes(ui.selected)) ui.selected = null;
     const sel = ui.selected;
     let html;
     if (g.phase === 'setup') {
-      html = g.keep(0)
-        ? `<h3>${WM.t('keepPlaced')}</h3><p>${g.keep(1) ? WM.t('enemyPlaced') : WM.t('enemyWaiting')}</p>`
+      html = g.keep(me())
+        ? `<h3>${WM.t('keepPlaced')}</h3><p>${g.keep(1 - me()) ? WM.t('enemyPlaced') : WM.t('enemyWaiting')}</p>`
         : `<h3>${WM.t('placeKeep')}</h3><p>${WM.t('placeKeepHelp')}</p>`;
     } else if (sel && sel.type === 'keep') {
-      html = `<h3>${sel.side === 0 ? WM.t('yourKeep') : WM.t('enemyKeep')}</h3><div class="kv"><span>${WM.t('health')}</span>${Math.ceil(sel.hp)} / ${sel.maxHp}</div><p>${WM.t('keepHelp')}</p>`;
-      if (sel.side === 0) html += `<div class="keep-smith"><h3>${WM.t('blacksmith')}</h3><div class="row">${researchButtons()}</div></div>`;
+      html = `<h3>${sel.side === me() ? WM.t('yourKeep') : WM.t('enemyKeep')}</h3><div class="kv"><span>${WM.t('health')}</span>${Math.ceil(sel.hp)} / ${sel.maxHp}</div><p>${WM.t('keepHelp')}</p>`;
+      if (sel.side === me()) html += `<div class="keep-smith"><h3>${WM.t('blacksmith')}</h3><div class="row">${researchButtons()}</div></div>`;
     } else if (sel) {
       const def = WM.BUILDINGS[sel.type];
-      const mine = sel.side === 0, fac = g.sides[sel.side].faction;
+      const mine = sel.side === me(), fac = g.sides[sel.side].faction;
       const lines = [`<div class="kv"><span>${WM.t('health')}</span>${Math.ceil(sel.hp)} / ${sel.maxHp}</div>`];
       if (def.unit) {
         const ut = WM.unitFor(fac, sel.type), u = WM.UNITS[ut], m = WM.TIER_MULT[sel.level - 1];
@@ -169,9 +198,9 @@
 
   let researchKey = '';
   function researchButtons() {
-    const s = game.sides[0];
+    const s = game.sides[me()];
     return Object.entries(WM.UPGRADES).map(([k]) => {
-      const c = game.upgradeCostGlobal(0, k);
+      const c = game.upgradeCostGlobal(me(), k);
       return `<button class="btn" data-r="${k}" title="${WM.upDesc(k)}" ${c == null || s.gold < c ? 'disabled' : ''}>${WM.upName(k)} ${s.upgrades[k]}/3${c != null ? ' · ' + c : ''}</button>`;
     }).join('');
   }
@@ -184,7 +213,7 @@
   // pointerdown (not click): the panel re-renders as health changes, which would swallow a click
   $('panel').addEventListener('pointerdown', (e) => {
     const r = e.target.closest('[data-r]');
-    if (r && !r.disabled && game.research(0, r.dataset.r)) { WM.Sound.play('build'); toast(WM.t('tUpgraded', { name: WM.upName(r.dataset.r) })); refreshPanel(true); return; }
+    if (r && !r.disabled) { act({ t: 'res', k: r.dataset.r }); return; }
     const a = e.target.closest('[data-act]');
     if (!a || a.disabled || !ui.selected) return;
     if (a.dataset.act === 'up') doUpgrade(); else doSell();
@@ -192,24 +221,23 @@
   $('research').addEventListener('pointerdown', (e) => {
     const r = e.target.closest('[data-r]');
     if (!r || r.disabled) return;
-    if (game.research(0, r.dataset.r)) { WM.Sound.play('build'); toast(WM.t('tUpgraded', { name: WM.upName(r.dataset.r) })); }
+    act({ t: 'res', k: r.dataset.r });
   });
   function doUpgrade() {
     const b = ui.selected;
-    if (b && b.side === 0 && game.upgradeBuilding(0, b)) { WM.Sound.play('build'); toast(WM.t('tLevel', { name: WM.bName(b.type), n: b.level })); refreshPanel(true); }
+    if (b && b.side === me() && game.upgradeCost(b) != null) act({ t: 'up', id: b.id });
   }
   function doSell() {
     const b = ui.selected;
-    if (!b || b.side !== 0) return;
-    const r = game.sellBuilding(0, b);
-    if (r !== false) { WM.Sound.play('coin'); toast(WM.t('tGold', { n: r })); ui.selected = null; refreshPanel(true); }
+    if (!b || b.side !== me() || b.type === 'keep') return;
+    act({ t: 'sell', id: b.id });
   }
 
   // ---- canvas input: tap to act, drag to pan --------------------------------------
   function pick(p) {
     let best = null;
     for (const b of game.buildings) {
-      if (b.side === 1 && !b.seen) continue;
+      if (b.side !== me() && !b.seen) continue;
       const h = b.size / 2 + 4;
       if (Math.abs(p.x - b.x) < h && Math.abs(p.y - b.y) < h + (b.type === 'keep' ? 20 : 10)) best = b;
     }
@@ -218,22 +246,21 @@
 
   function tapAt(p, shift) {
     if (game.phase === 'setup') {
-      if (game.keep(0)) return;
-      const c = WM.keepCell(p);
+      if (game.keep(me()) || ui.placing !== 'keep') return;
+      const c = WM.keepCell(p, me());
       if (!c) { WM.Sound.play('error'); toast(WM.t('tKeepOutside'), true); return; }
-      game.placeKeep(0, c.col, c.row);
       ui.placing = null;
-      toast(game.keep(1) ? WM.t('tBoth') : WM.t('tKeepWait'));
+      act({ t: 'keep', c: c.col, r: c.row });
       refreshPanel(true);
       return;
     }
     if (game.phase !== 'battle' && ui.placing) return;
     if (ui.placing) {
-      const cell = WM.cellAt(0, p.x, p.y);
+      const cell = WM.cellAt(me(), p.x, p.y);
       if (!cell) { WM.Sound.play('error'); toast(WM.t('tOutside'), true); return; }
-      if (game.buildingAtCell(0, cell.col, cell.row)) { WM.Sound.play('error'); toast(WM.t('tTaken'), true); return; }
-      if (game.sides[0].gold < WM.BUILDINGS[ui.placing].cost) { WM.Sound.play('error'); toast(WM.t('tNoGold'), true); return; }
-      game.orderBuild(0, ui.placing, cell.col, cell.row);
+      if (game.buildingAtCell(me(), cell.col, cell.row)) { WM.Sound.play('error'); toast(WM.t('tTaken'), true); return; }
+      if (game.sides[me()].gold < WM.BUILDINGS[ui.placing].cost) { WM.Sound.play('error'); toast(WM.t('tNoGold'), true); return; }
+      act({ t: 'build', k: ui.placing, c: cell.col, r: cell.row });
       WM.Sound.play('place');
       if (!shift) ui.placing = null;
       refreshPanel(true);
@@ -242,7 +269,7 @@
     const b = pick(p);
     if (b) { ui.selected = b; WM.Sound.play('click'); refreshPanel(true); return; }
     ui.selected = null;
-    if (WM.cellAt(0, p.x, p.y)) game.moveBuilder(0, p.x, p.y);
+    if (WM.cellAt(me(), p.x, p.y)) act({ t: 'move', x: Math.round(p.x), y: Math.round(p.y) });
     refreshPanel(true);
   }
 
@@ -337,17 +364,21 @@
   window.addEventListener('keyup', (e) => { keys[e.code] = false; });
   window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 
-  function goBase() { const k = game && game.keep(0); centerOn(k ? k.x + 150 : WM.ZONE_X[0] + 260); }
+  function goBase() {
+    const m = me(), k = game && game.keep(m), d = m === 0 ? 1 : -1;
+    centerOn(k ? k.x + 150 * d : m === 0 ? WM.ZONE_X[0] + 260 : WM.ZONE_X[1] + WM.COLS * WM.CELL - 260);
+  }
   function goFront() {
     if (!game) return;
+    const m = me();
     let fx = null;
-    for (const u of game.units) if (u.side === 0 && (fx == null || u.x > fx)) fx = u.x;
-    centerOn(fx == null ? WM.ZONE_X[0] + 260 : fx);
+    for (const u of game.units) if (u.side === m && (fx == null || (m === 0 ? u.x > fx : u.x < fx))) fx = u.x;
+    if (fx == null) goBase(); else centerOn(fx);
   }
 
   // ---- controls -------------------------------------------------------------------
   function setPaused(v) { paused = v; if (!v) resetConfirm(); $('pauseScreen').classList.toggle('hidden', !v); $('pauseBtn').textContent = v ? WM.t('resume') : WM.t('pause'); }
-  $('pauseBtn').addEventListener('click', () => running && !game.over && setPaused(!paused));
+  $('pauseBtn').addEventListener('click', () => running && !game.over && setPaused(!paused)); // online: opens the menu, the battle goes on
   $('resumeBtn').addEventListener('click', () => setPaused(false));
   // leaving a battle: the first tap asks "sure?", a second tap within 3 s confirms
   let confirmT = 0;
@@ -361,14 +392,17 @@
     for (const [id, key] of [['menuBtn', 'menu'], ['exitBtn', 'exitGame']]) { $(id).classList.remove('confirm'); $(id).textContent = WM.t(key); }
   }
   function toMenu() {
+    if (online) { online.leave(); online = null; } // [net] leaving an online battle forfeits it
     running = false; setPaused(false);
     game = null; ai = null; WM.game = null; WM.ai = null;
     ui.placing = null; ui.selected = null;
     view.camX = 0; clampCam();
     $('endScreen').classList.add('hidden'); $('byeScreen').classList.add('hidden');
     $('startScreen').classList.remove('hidden');
+    useColors(0);
     buildCards();
   }
+  WM.toMenu = toMenu;
   $('menuBtn').addEventListener('click', () => { WM.Sound.play('click'); confirmTap($('menuBtn'), 'menu', toMenu); });
   $('exitBtn').addEventListener('click', () => confirmTap($('exitBtn'), 'exitGame', () => {
     toMenu();
@@ -377,7 +411,7 @@
     setTimeout(() => { if (!window.closed) { $('startScreen').classList.add('hidden'); $('byeScreen').classList.remove('hidden'); } }, 300);
   }));
   $('byeBack').addEventListener('click', () => { $('byeScreen').classList.add('hidden'); $('startScreen').classList.remove('hidden'); });
-  $('speedBtn').addEventListener('click', () => { speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]; $('speedBtn').textContent = speed + '×'; });
+  $('speedBtn').addEventListener('click', () => { if (online) return; speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]; $('speedBtn').textContent = speed + '×'; });
   $('baseBtn').addEventListener('click', goBase);
   $('frontBtn').addEventListener('click', goFront);
   function syncMute() { $('muteBtn').textContent = WM.Sound.muted ? WM.t('soundOff') : WM.t('soundOn'); $('muteBtn').classList.toggle('on', !WM.Sound.muted); }
@@ -421,20 +455,25 @@
     for (const pb of preview.buildings) if (pb.side === 0) pb.fac = WM.playerFaction; // the keep behind the start screen
     syncFaction(); buildCards();
   });
-  $('startBtn').addEventListener('click', start);
-  $('againBtn').addEventListener('click', () => { $('endScreen').classList.add('hidden'); $('startScreen').classList.remove('hidden'); });
+  $('startBtn').addEventListener('click', () => start());
+  $('againBtn').addEventListener('click', () => { if (online) { online.leave(); online = null; } $('endScreen').classList.add('hidden'); $('startScreen').classList.remove('hidden'); });
 
-  function start() {
+  // opts (online.js): { factions, seed, me, online: { step(dt), local(cmd), leave() } }
+  function start(opts) {
+    opts = opts || {};
     WM.Sound.init();
     // the enemy is a random people
     const foe = WM.FACTION_ORDER[Math.floor(Math.random() * WM.FACTION_ORDER.length)];
-    game = new WM.Game({ difficulty, factions: [WM.playerFaction, foe] });
-    ai = new WM.AI(game, 1);
+    online = opts.online || null;
+    game = new WM.Game({ difficulty, factions: opts.factions || [WM.playerFaction, foe], seed: opts.seed, me: opts.me || 0, pvp: !!online });
+    ai = online ? null : new WM.AI(game, 1);
+    useColors(game.me);
+    if (online) { speed = 1; $('speedBtn').textContent = '1×'; }
     ui.placing = null; ui.selected = null;
     WM.game = game; WM.ai = ai; WM.ui = ui; WM.view = view;
     running = true;
     setPaused(false);
-    view.camX = 0; clampCam();
+    view.camX = game.me === 1 ? WM.W : 0; clampCam();
     ui.placing = 'keep';
     $('startScreen').classList.add('hidden');
     $('endScreen').classList.add('hidden');
@@ -442,14 +481,15 @@
     refreshPanel(true);
     toast(WM.t('tStart'));
   }
+  WM.startGame = start;
 
   // ---- HUD ----------------------------------------------------------------------------
   function hud() {
-    const g = game, s = g.sides[0];
+    const g = game, m = g.me, s = g.sides[m];
     $('gold').textContent = Math.floor(s.gold);
-    $('income').textContent = '+' + g.income(0);
+    $('income').textContent = '+' + g.income(m);
     if (g.phase === 'battle') {
-      const k = g.keep(0);
+      const k = g.keep(m);
       $('waveLbl').textContent = WM.t('incomeIn');
       const ok = k && k.every;
       $('waveTime').textContent = ok ? WM.t('sec', { n: Math.ceil(k.prod) }) : '';
@@ -460,7 +500,7 @@
       $('waveBar').style.width = g.phase === 'setup' ? '0%' : (100 * (1 - g.countdown / WM.SETUP_COUNTDOWN)) + '%';
     }
     for (const i of [0, 1]) {
-      const k = g.keep(i);
+      const k = g.keep(i === 0 ? m : 1 - m); // bar 0 is always you
       $('hp' + i).style.width = (k ? (100 * k.hp) / k.maxHp : 0) + '%';
     }
     for (const btn of $('cards').children) {
@@ -480,14 +520,14 @@
     const g = game;
     if (g) {
       for (const b of g.buildings) {
-        if (b.side === 1 && !b.seen) continue;
+        if (b.side !== g.me && !b.seen) continue;
         mctx.fillStyle = WM.SIDE_COLORS[b.side].main;
         const sz = b.type === 'keep' ? 6 : 3;
         mctx.fillRect(b.x * sx - sz * view.dpr / 2, b.y * sy - sz * view.dpr / 2, sz * view.dpr, sz * view.dpr);
       }
       for (const u of g.units) {
-        if (u.side === 1 && !g.isVisible(u.x, u.y)) continue;
-        mctx.fillStyle = u.side === 0 ? '#9cc2ff' : '#ff8a7a';
+        if (u.side !== g.me && !g.isVisible(u.x, u.y)) continue;
+        mctx.fillStyle = u.side === g.me ? '#9cc2ff' : '#ff8a7a';
         mctx.fillRect(u.x * sx - view.dpr, u.y * sy - view.dpr, 2 * view.dpr, 2 * view.dpr);
       }
       // fog
@@ -505,7 +545,7 @@
 
   function handleEvents() {
     for (const ev of game.events) {
-      if (ev.type === 'battle') toast(WM.t('tBattle') + ' · ' + WM.t('enemyIs', { name: WM.fName(game.sides[1].faction) }));
+      if (ev.type === 'battle') toast(WM.t('tBattle') + ' · ' + WM.t('enemyIs', { name: WM.fName(game.sides[1 - game.me].faction) }));
       if (ev.type === 'alert') {
         const visible = ev.x > view.camX && ev.x < view.camX + view.vw;
         if (!visible) { toast(WM.t('tAttack'), true); WM.Sound.play('alarm'); }
@@ -517,12 +557,13 @@
   }
 
   function finish() {
-    const g = game, s = g.sides[0], won = g.over.winner === 0;
+    const g = game, s = g.sides[g.me], won = g.over.winner === g.me;
     running = false;
     WM.Sound.play(won ? 'victory' : 'defeat');
     $('endTitle').textContent = won ? WM.t('victory') : WM.t('defeat');
     const m = Math.floor(g.time / 60), sec = String(Math.floor(g.time % 60)).padStart(2, '0');
     $('endSub').textContent = WM.t(won ? 'won' : 'lost', { t: m + ':' + sec });
+    if (g.over.forfeit === 1 - g.me) $('endSub').textContent = WM.t('oppLeft'); // [net] the other player left
     const st = [[s.stats.kills, WM.t('sKills')], [s.stats.lost, WM.t('sLost')], [s.stats.built, WM.t('sBuilt')], [s.stats.earned, WM.t('sGold')], [m + ':' + sec, WM.t('sTime')]];
     $('endStats').innerHTML = st.map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('');
     setTimeout(() => $('endScreen').classList.remove('hidden'), 1200);
@@ -537,7 +578,12 @@
     const pan = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
     if (pan && game) { view.camX += pan * WM.PAN_SPEED * dt; clampCam(); }
     if (game) {
-      if (running && !paused) {
+      if (running && online) {
+        // [net] online: the lockstep decides when the simulation may move on; pausing only opens the menu
+        online.step(dt);
+        if (game.over) { finish(); const k = game.keep(game.me) || game.keep(1 - game.me); if (k) centerOn(k.x); }
+        handleEvents();
+      } else if (running && !paused) {
         acc += dt * speed;
         while (acc >= STEP) {
           game.update(STEP);

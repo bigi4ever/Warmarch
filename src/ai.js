@@ -16,7 +16,12 @@
       this.openingStep = 0;
       this.level = WM.DIFFICULTY[game.difficulty] || WM.DIFFICULTY.normal;
       this.think = this.level.think;
+      // [net] its own seeded stream, so AI matches replay exactly from the game seed
+      this.rng = WM.RNG ? new WM.RNG(((game.seed || 1) ^ Math.imul(side + 1, 0x9e3779b1)) >>> 0) : { next: Math.random };
     }
+
+    // [net] every action is a command; online the lockstep replaces this to send it instead
+    issue(cmd) { return this.g.command(this.side, cmd); }
 
     mine() { return this.g.buildings.filter((b) => b.side === this.side && b.type !== 'keep'); }
     count(type) { return this.mine().filter((b) => b.type === type).length; }
@@ -29,10 +34,10 @@
       let best = null, bestS = Infinity;
       for (let c = 0; c < WM.COLS; c++) for (let r = 0; r < WM.ROWS; r++) {
         if (this.g.buildingAtCell(this.side, c, r)) continue;
-        let s = Math.hypot(c - kx, (r - ky) * 0.8) + Math.random() * 0.3;
+        let s = WM.hyp(c - kx, (r - ky) * 0.8) + this.rng.next() * 0.3;
         if (front) s -= (c - kx) * toRoad * 1.2;
         // smart AIs fill the back of the territory first, far from the road
-        else if (this.level.smart) s = (this.side === 0 ? c : WM.COLS - 1 - c) * 2 + Math.abs(r - ky) * 0.35 + Math.random() * 0.2;
+        else if (this.level.smart) s = (this.side === 0 ? c : WM.COLS - 1 - c) * 2 + Math.abs(r - ky) * 0.35 + this.rng.next() * 0.2;
         if (s < bestS) { bestS = s; best = { col: c, row: r }; }
       }
       return best;
@@ -40,11 +45,11 @@
 
     // Keep placement: back, middle or front of the territory, at a random height.
     placeKeep() {
-      const style = Math.random();
+      const style = this.rng.next();
       const depth = this.level.smart ? (style < 0.6 ? 0 : 2) : style < 0.4 ? 0 : style < 0.75 ? 2 : 4; // tiles from the back edge
       const col = this.side === 0 ? depth : WM.COLS - 2 - depth;
-      const row = 2 + Math.floor(Math.random() * (WM.ROWS - 5));
-      this.g.placeKeep(this.side, col, row);
+      const row = 2 + Math.floor(this.rng.next() * (WM.ROWS - 5));
+      this.issue({ t: 'keep', c: col, r: row });
     }
 
     threatened() {
@@ -92,7 +97,7 @@
         !(t === 'workshop' && g.wave < 4) && !(t === 'aerie' && g.wave < 6) && !(t === 'temple' && army < 3) &&
         !(cheap && WM.BUILDINGS[t].cost > 180));
       const total = opts.reduce((s, [, x]) => s + x, 0);
-      let r = Math.random() * total;
+      let r = this.rng.next() * total;
       for (const [t, x] of opts) { r -= x; if (r <= 0) return t; }
       return 'barracks';
     }
@@ -104,33 +109,33 @@
       const opening = smart ? SMART_OPENING : OPENING;
       if (this.openingStep < opening.length) return { kind: 'build', type: opening[this.openingStep++] };
       const towers = this.count('tower');
-      if (this.threatened() && towers < (smart ? 5 : 4) && Math.random() < 0.6) return { kind: 'build', type: 'tower', front: true };
+      if (this.threatened() && towers < (smart ? 5 : 4) && this.rng.next() < 0.6) return { kind: 'build', type: 'tower', front: true };
 
       if (smart) {
         const mine = this.power(this.side), theirs = this.power(1 - this.side);
         // behind on army: catch up with cheap counters first
         if (mine < theirs * (this.level.lead || 1)) return { kind: 'build', type: this.counterPick(true) };
         // a tower or two once the enemy army outgrows the defences
-        if (towers < Math.min(3, Math.floor(theirs / 700)) && Math.random() < 0.35) return { kind: 'build', type: 'tower', front: true };
+        if (towers < Math.min(3, Math.floor(theirs / 700)) && this.rng.next() < 0.35) return { kind: 'build', type: 'tower', front: true };
         // ahead: invest in the economy and global upgrades
         const markets = this.count('market');
-        if (markets < Math.min(5, 3 + Math.floor(g.wave / 4)) && Math.random() < 0.6) return { kind: 'build', type: 'market' };
+        if (markets < Math.min(5, 3 + Math.floor(g.wave / 4)) && this.rng.next() < 0.6) return { kind: 'build', type: 'market' };
         if (army.length >= 4) {
           const s = side.upgrades;
           const key = s.weapons <= s.armor ? 'weapons' : 'armor';
           const c = g.upgradeCostGlobal(this.side, key);
-          if (c != null && Math.random() < 0.4) return { kind: 'research', key };
+          if (c != null && this.rng.next() < 0.4) return { kind: 'research', key };
         }
         const upgradable = this.mine().filter((b) => b.state === 'active' && g.upgradeCost(b) != null && (WM.BUILDINGS[b.type].unit || b.type === 'market'));
-        if (upgradable.length && army.length >= 5 && Math.random() < 0.45) {
+        if (upgradable.length && army.length >= 5 && this.rng.next() < 0.45) {
           upgradable.sort((a, b) => a.level - b.level || (b.type === 'market') - (a.type === 'market') || WM.BUILDINGS[b.type].cost - WM.BUILDINGS[a.type].cost);
           return { kind: 'upgrade', b: upgradable[0] };
         }
         return { kind: 'build', type: this.counterPick(false) };
       }
 
-      if (this.count('market') < Math.min(3, 1 + Math.floor(g.wave / 5)) && Math.random() < 0.5) return { kind: 'build', type: 'market' };
-      const roll = Math.random();
+      if (this.count('market') < Math.min(3, 1 + Math.floor(g.wave / 5)) && this.rng.next() < 0.5) return { kind: 'build', type: 'market' };
+      const roll = this.rng.next();
       if (g.wave >= 5 && roll < 0.15) {
         const s = side.upgrades;
         const key = s.weapons <= s.armor ? 'weapons' : 'armor';
@@ -157,19 +162,19 @@
       const g = this.g;
       if (g.over) return;
       if (g.phase === 'setup') {
-        if (this.keepDelay == null) this.keepDelay = 1.5 + Math.random() * 2.5;
+        if (this.keepDelay == null) this.keepDelay = 1.5 + this.rng.next() * 2.5;
         this.keepDelay -= dt;
-        if (this.keepDelay <= 0 && !g.keep(this.side)) this.placeKeep();
+        if (this.keepDelay <= 0 && !g.keep(this.side)) { this.placeKeep(); this.keepDelay = 1; } // online it lands a moment later
         return;
       }
       if (g.phase !== 'battle') return;
       this.timer -= dt;
       if (this.timer > 0) return;
-      this.timer = this.think * (0.7 + Math.random() * 0.6);
+      this.timer = this.think * (0.7 + this.rng.next() * 0.6);
       // emergency: keep under heavy attack → tower now if affordable
       if (this.threatened() && this.count('tower') < 2 && g.sides[this.side].gold >= WM.BUILDINGS.tower.cost) {
         const c = this.freeCell(true);
-        if (c) { g.orderBuild(this.side, 'tower', c.col, c.row); return; }
+        if (c) { this.issue({ t: 'build', k: 'tower', c: c.col, r: c.row }); return; }
       }
       if (!this.goal) this.goal = this.pickGoal();
       const cost = this.goalCost(this.goal);
@@ -184,9 +189,9 @@
           if (up) this.goal = { kind: 'upgrade', b: up };
           return;
         }
-        g.orderBuild(this.side, goal.type, c.col, c.row);
-      } else if (goal.kind === 'upgrade') g.upgradeBuilding(this.side, goal.b);
-      else if (goal.kind === 'research') g.research(this.side, goal.key);
+        this.issue({ t: 'build', k: goal.type, c: c.col, r: c.row });
+      } else if (goal.kind === 'upgrade') this.issue({ t: 'up', id: goal.b.id });
+      else if (goal.kind === 'research') this.issue({ t: 'res', k: goal.key });
     }
   }
 

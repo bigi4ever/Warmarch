@@ -1,0 +1,323 @@
+// Warmarch — online battles with a friend (room number), screens and session.
+// Flow: "Battle a friend" → create a room (get a number to send) or type a friend's
+// number → both players in the room → the room creator starts → deterministic
+// lockstep battle (src/lockstep.js) relayed by the server (src/net.js, server/).
+// Builds its own screen and styles, so the shared page needs only a script tag.
+(function () {
+  if (!WM.RoomClient || !WM.Lockstep || !WM.startGame) return; // an old cached page: no online play
+
+  WM.addStrings && WM.addStrings({
+    en: {
+      friendBtn: '⚔ Battle a friend', onTitle: 'Battle a friend', onCreate: 'Create a room', onJoin: 'Join',
+      onOr: 'or join a friend’s room', onCodePh: 'Room no.', onBack: 'Back', onYourCode: 'Room number',
+      onShare: 'Send to a friend', onShareText: 'Join my battle in Warmarch! Room {code}: {url}', onCopied: 'Link copied — paste it to your friend',
+      onWaitFriend: 'Waiting for your friend to join…', onFriendHere: 'Your opponent is here · {fac}',
+      onStart: 'Start the battle', onWaitHost: 'Waiting for the room creator to start…', onConnecting: 'Connecting…',
+      onNoRoom: 'No room with that number', onFull: 'That room is full', onNetErr: 'Can’t reach the server. Check your internet connection.',
+      onFriendLeft: 'Your opponent left the room', onWaitingOpp: 'Waiting for opponent…', onReconnecting: 'Connection lost · reconnecting…',
+      onOppGone: 'Opponent disconnected · waiting {n} s', oppLeft: 'Your opponent left the battle', onDesync: 'The battle went out of sync — sorry! Please start a new one.',
+      onEnterCode: 'Enter a 4-digit room number', onYourPeople: 'Your people', onYouVs: 'You: {me} · Opponent: {them}',
+      onPeerJoined: 'Your opponent joined the room',
+    },
+    he: {
+      friendBtn: '⚔ קרב עם חבר', onTitle: 'קרב עם חבר', onCreate: 'צור חדר', onJoin: 'הצטרף',
+      onOr: 'או הצטרפו לחדר של חבר', onCodePh: 'מספר חדר', onBack: 'חזרה', onYourCode: 'מספר החדר',
+      onShare: 'שלח לחבר', onShareText: 'בוא לקרב איתי ב-Warmarch! חדר {code}: {url}', onCopied: 'הקישור הועתק – הדביקו אותו לחבר',
+      onWaitFriend: 'ממתין שהחבר יצטרף...', onFriendHere: 'היריב בחדר · {fac}',
+      onStart: 'התחל את הקרב', onWaitHost: 'ממתין שיוצר החדר יתחיל...', onConnecting: 'מתחבר...',
+      onNoRoom: 'אין חדר עם המספר הזה', onFull: 'החדר מלא', onNetErr: 'אין חיבור לשרת. בדקו את החיבור לאינטרנט.',
+      onFriendLeft: 'היריב יצא מהחדר', onWaitingOpp: 'ממתין ליריב...', onReconnecting: 'החיבור נותק · מתחבר מחדש...',
+      onOppGone: 'היריב התנתק · ממתין עוד {n} שנ׳', oppLeft: 'היריב עזב את הקרב', onDesync: 'הקרב יצא מסנכרון – סליחה! התחילו קרב חדש.',
+      onEnterCode: 'הכניסו מספר חדר בן 4 ספרות', onYourPeople: 'העם שלך', onYouVs: 'אתם: {me} · היריב: {them}',
+      onPeerJoined: 'היריב הצטרף לחדר',
+    },
+  });
+
+  const OPP_GRACE = 60; // seconds an opponent may be gone before the battle is given to you
+
+  // ---- styles and markup ----------------------------------------------------
+  const css = document.createElement('style');
+  css.textContent = `
+    .on-start-row { display: flex; gap: 10px; justify-content: center; align-items: center; flex-wrap: wrap; }
+    #app:has(#onlineScreen:not(.hidden)) .hud, #app:has(#onlineScreen:not(.hidden)) .dock { visibility: hidden; }
+    .on-code-row { display: flex; gap: 14px; justify-content: center; align-items: center; flex-wrap: wrap; }
+    #onlineScreen .card-pop { width: min(440px, 100%); }
+    #onlineScreen h1 { font-size: clamp(26px, 5vw, 38px); }
+    .on-row { display: flex; gap: 8px; justify-content: center; align-items: center; flex-wrap: wrap; margin: 10px 0; }
+    .on-or { margin: 12px 0 2px; opacity: 0.75; font-size: 14px; }
+    #onCode { width: 6.2em; font: 800 26px/1 "Alegreya Sans", Assistant, sans-serif; letter-spacing: 0.18em; text-align: center; direction: ltr;
+      padding: 8px 6px; border: 3px solid #a58a5c; border-radius: 10px; background: #fffaf0; color: #2a1d14; }
+    .on-code { font: 900 54px/1 Cinzel, serif; letter-spacing: 0.12em; color: #5a1f14; direction: ltr; margin: 4px 0 6px; user-select: all; }
+    .on-status { min-height: 1.3em; margin: 8px 0; font-weight: 700; }
+    .on-status.err { color: #a02816; }
+    .on-fac { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+    .on-fac .btn { padding: 6px 12px; }
+    .on-small { font-size: 13px; opacity: 0.75; margin: 4px 0 0; }
+    #netBanner { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); z-index: 4; pointer-events: none;
+      background: rgba(20,12,6,0.82); color: #ffd76a; border: 2px solid #8b6a3a; border-radius: 10px; padding: 6px 14px; font-weight: 800; white-space: nowrap; }
+    #netBanner.hidden { display: none; }
+    body.wm-right .panel { left: 8px; right: auto; }
+    @media (max-height: 420px) {
+      #onlineScreen .card-pop { padding: 10px 16px; }
+      #onlineScreen h1 { font-size: 24px; margin-bottom: 2px; }
+      .on-code { font-size: 40px; }
+      .on-row { margin: 6px 0; }
+      #onCode { font-size: 22px; padding: 5px; }
+    }`;
+  document.head.appendChild(css);
+
+  const stage = document.getElementById('stage');
+  const startBtn = document.getElementById('startBtn');
+  const friendBtn = document.createElement('button');
+  friendBtn.className = 'btn soft'; friendBtn.id = 'friendBtn'; friendBtn.dataset.t = 'friendBtn';
+  // side by side with "March to war", so the start card stays short on a phone
+  const startRow = document.createElement('div');
+  startRow.className = 'on-start-row';
+  startBtn.insertAdjacentElement('beforebegin', startRow);
+  startRow.appendChild(startBtn); startRow.appendChild(friendBtn);
+
+  const scr = document.createElement('div');
+  scr.className = 'overlay hidden'; scr.id = 'onlineScreen';
+  scr.innerHTML = '<div class="card-pop"><h1 data-t="onTitle"></h1><div id="onBody"></div></div>';
+  stage.appendChild(scr);
+  const body = scr.querySelector('#onBody');
+
+  const banner = document.createElement('div');
+  banner.id = 'netBanner'; banner.className = 'hidden';
+  stage.appendChild(banner);
+
+  // ---- state -------------------------------------------------------------------
+  let net = null, view = 'menu', status = '', statusErr = false, peerFac = null, session = null;
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const facOk = (f) => typeof f === 'string' && WM.FACTIONS[f] ? f : null;
+  const toast = (msg, warn) => {
+    const t = document.getElementById('toast'); if (!t) return;
+    t.textContent = msg; t.classList.add('show'); t.classList.toggle('warn', !!warn);
+    clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2200);
+  };
+  const setStatus = (key, err, vars) => { status = key ? WM.t(key, vars) : ''; statusErr = !!err; render(); };
+
+  function facRow() {
+    return `<div class="on-small">${WM.t('onYourPeople')}</div><div class="on-fac">${WM.FACTION_ORDER.map((f) =>
+      `<button class="btn${f === WM.playerFaction ? ' on' : ''}" data-of="${f}">${esc(WM.fName(f))}</button>`).join('')}</div>`;
+  }
+
+  function render() {
+    let h = '';
+    if (view === 'menu') {
+      h = `<div class="on-row"><button class="btn big" data-a="create">${WM.t('onCreate')}</button></div>
+        <div class="on-or">${WM.t('onOr')}</div>
+        <div class="on-row"><input id="onCode" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="${WM.t('onCodePh')}">
+        <button class="btn" data-a="join">${WM.t('onJoin')}</button></div>`;
+    } else {
+      const host = net && net.side === 0;
+      if (net && net.code) {
+        h += `<div class="on-small">${WM.t('onYourCode')}</div><div class="on-code-row"><div class="on-code">${esc(net.code)}</div>`;
+        if (host && !net.peer) h += `<button class="btn" data-a="share">${WM.t('onShare')}</button>`;
+        h += '</div>';
+      }
+      h += facRow();
+      if (host && net.peer) h += `<div class="on-row"><button class="btn big" data-a="start" ${peerFac ? '' : 'disabled'}>${WM.t('onStart')}</button></div>`;
+    }
+    h += `<div class="on-status${statusErr ? ' err' : ''}">${esc(status)}</div>`;
+    h += `<button class="btn sm corner" data-a="back">${WM.t('onBack')}</button>`;
+    const typed = document.getElementById('onCode');
+    const keep = typed ? typed.value : null;
+    body.innerHTML = h;
+    const inp = document.getElementById('onCode');
+    if (inp && keep != null) inp.value = keep;
+  }
+
+  function open(code) {
+    view = 'menu'; setStatus('');
+    document.getElementById('startScreen').classList.add('hidden');
+    scr.classList.remove('hidden');
+    WM.applyLang();
+    render();
+    if (code) { const inp = document.getElementById('onCode'); if (inp) inp.value = code; join(code); }
+  }
+  function close() {
+    if (net && !session) { try { net.send({ k: 'bye' }); } catch (e) { /* ignore */ } net.close(); }
+    if (!session) net = null;
+    peerFac = null;
+    scr.classList.add('hidden');
+    document.getElementById('startScreen').classList.remove('hidden');
+  }
+
+  // ---- room ------------------------------------------------------------------
+  function connect(code) {
+    net = new WM.RoomClient(code);
+    peerFac = null;
+    net.on.hello = (m) => {
+      if (session) return;
+      view = 'room';
+      setStatus(m.side === 0 ? (m.peer ? '' : 'onWaitFriend') : 'onWaitHost');
+      if (m.peer) sendPick();
+    };
+    net.on.peer = (on) => {
+      if (session) { session.peerChanged(on); return; }
+      if (on) { sendPick(); WM.Sound.play('click'); toast(WM.t('onPeerJoined')); }
+      else { peerFac = null; setStatus('onFriendLeft', true); }
+      render();
+    };
+    net.on.error = (e) => {
+      if (session) return;
+      view = 'menu';
+      setStatus(e === 'full' ? 'onFull' : e === 'no-room' ? 'onNoRoom' : 'onNetErr', true);
+      net = null;
+    };
+    net.on.message = (m) => {
+      if (session) { session.message(m); return; }
+      if (m.k === 'pick') {
+        peerFac = facOk(m.fac);
+        setStatus(net.side === 0 ? 'onFriendHere' : 'onWaitHost', false, { fac: WM.fName(peerFac || 'kingdom') });
+      } else if (m.k === 'start' && net.side === 1) {
+        const f = [facOk(m.f && m.f[0]) || 'kingdom', facOk(m.f && m.f[1]) || WM.playerFaction];
+        begin(m.seed >>> 0, f);
+      } else if (m.k === 'bye') { peerFac = null; setStatus('onFriendLeft', true); }
+    };
+    net.on.state = (s) => { if (!session && s === 'reconnecting' && net.retries > 3) setStatus('onNetErr', true); };
+    net.connect();
+  }
+  function sendPick() { if (net) net.send({ k: 'pick', fac: WM.playerFaction }); }
+
+  async function create() {
+    setStatus('onConnecting');
+    try {
+      const code = await WM.RoomClient.create();
+      connect(code);
+    } catch (e) { setStatus('onNetErr', true); }
+  }
+  async function join(code) {
+    code = String(code || '').replace(/\D/g, '');
+    if (code.length !== 4) { setStatus('onEnterCode', true); return; }
+    setStatus('onConnecting');
+    try {
+      const info = await WM.RoomClient.info(code);
+      if (!info.exists) { setStatus('onNoRoom', true); return; }
+      if (info.players >= 2) { setStatus('onFull', true); return; }
+      connect(code);
+    } catch (e) { setStatus('onNetErr', true); }
+  }
+  async function share() {
+    const url = location.origin + location.pathname + '?room=' + net.code;
+    const text = WM.t('onShareText', { code: net.code, url });
+    try {
+      if (navigator.share) { await navigator.share({ title: 'Warmarch', text }); return; }
+    } catch (e) { if (e && e.name === 'AbortError') return; }
+    try { await navigator.clipboard.writeText(text); toast(WM.t('onCopied')); }
+    catch (e) { window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank'); }
+  }
+
+  body.addEventListener('click', (e) => {
+    const of = e.target.closest('[data-of]');
+    if (of) {
+      const b = document.querySelector('#fac [data-f="' + of.dataset.of + '"]');
+      if (b) b.click(); else WM.playerFaction = of.dataset.of; // reuses the start screen's own choice
+      sendPick(); render(); return;
+    }
+    const a = e.target.closest('[data-a]');
+    if (!a || a.disabled) return;
+    WM.Sound.init(); WM.Sound.play('click');
+    const act = a.dataset.a;
+    if (act === 'create') create();
+    else if (act === 'join') join((document.getElementById('onCode') || {}).value);
+    else if (act === 'share') share();
+    else if (act === 'back') { if (view === 'room') { close(); open(); } else close(); }
+    else if (act === 'start' && net && net.side === 0 && net.peer && peerFac) {
+      const seed = WM.newSeed(), f = [WM.playerFaction, peerFac];
+      net.send({ k: 'start', seed, f });
+      begin(seed, f);
+    }
+  });
+  body.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'onCode') join(e.target.value); });
+  friendBtn.addEventListener('click', () => { WM.Sound.init(); WM.Sound.play('click'); open(); });
+
+  // ---- the battle ----------------------------------------------------------------
+  function begin(seed, factions) {
+    const side = net.side;
+    scr.classList.add('hidden');
+    session = new Session(net, side);
+    WM.startGame({ factions, seed, me: side, online: session });
+    toast(WM.t('onYouVs', { me: WM.fName(factions[side]), them: WM.fName(factions[1 - side]) }));
+  }
+
+  class Session {
+    constructor(conn, side) {
+      this.net = conn; this.side = side;
+      this.ls = null; this.early = []; this.pendingLocal = [];
+      this.peerOn = true; this.peerGoneAt = 0; this.ended = false;
+    }
+    init() {
+      const g = WM.game;
+      this.ls = new WM.Lockstep({
+        game: g, side: this.side,
+        send: (m) => this.net.send(m),
+        onCommand: (side, cmd, r) => { if (side === this.side && WM.afterCommand) WM.afterCommand(cmd, r); },
+        onDesync: (n, a, b) => { console.warn('desync at turn', n, a, b); toast(WM.t('onDesync'), true); },
+      });
+      for (const m of this.early) this.ls.receive(m);
+      for (const c of this.pendingLocal) this.ls.local(c);
+      this.early = []; this.pendingLocal = [];
+      WM.lockstep = this.ls; // for debugging
+    }
+    message(m) {
+      if (m.k !== 'turn') return;
+      if (this.ls) this.ls.receive(m); else this.early.push(m);
+    }
+    local(cmd) { if (this.ls) this.ls.local(cmd); else this.pendingLocal.push(cmd); }
+    peerChanged(on) {
+      this.peerOn = on;
+      this.peerGoneAt = on ? 0 : performance.now();
+    }
+    step(dt) {
+      if (!this.ls) this.init();
+      const g = this.ls.game;
+      if (!g.over) {
+        this.ls.step(dt);
+        // an opponent who stays away too long loses the battle
+        if (!this.peerOn && this.peerGoneAt && (performance.now() - this.peerGoneAt) / 1000 > OPP_GRACE) g.forfeit(1 - this.side);
+      }
+      if (g.over && !this.ended) { this.ended = true; setTimeout(() => this.finish(), 3000); }
+      this.banner();
+    }
+    banner() {
+      let msg = '';
+      if (!this.ended) {
+        if (this.net.state === 'reconnecting') msg = WM.t('onReconnecting');
+        else if (!this.peerOn) msg = WM.t('onOppGone', { n: Math.max(0, Math.ceil(OPP_GRACE - (performance.now() - this.peerGoneAt) / 1000)) });
+        else if (this.ls && this.ls.waiting) msg = WM.t('onWaitingOpp');
+      }
+      if (banner.textContent !== msg) banner.textContent = msg;
+      banner.classList.toggle('hidden', !msg);
+    }
+    // leaving mid-battle: the quit travels as a normal command, so both screens end the same way
+    leave() {
+      if (this.ls && !this.ls.game.over) {
+        this.ls.local({ t: 'quit' });
+        this.ls.flush(this.ls.sent + 1);
+      }
+      this.finish(400);
+    }
+    finish(delay) {
+      if (session !== this) return;
+      session = null;
+      banner.classList.add('hidden');
+      const conn = this.net;
+      setTimeout(() => conn.close(), delay || 0);
+      if (net === conn) net = null;
+    }
+  }
+
+  // a shared link (?room=1234) opens the room screen and joins at once
+  const shared = new URLSearchParams(location.search).get('room');
+  if (shared && /^\d{4}$/.test(shared)) {
+    try { history.replaceState(null, '', location.pathname); } catch (e) { /* ignore */ }
+    setTimeout(() => open(shared), 0);
+  }
+
+  const prevLang = WM.onLang;
+  WM.onLang = function () { if (prevLang) prevLang(); if (!scr.classList.contains('hidden')) render(); };
+  WM.applyLang();
+  WM.online = { open, get session() { return session; } };
+})();

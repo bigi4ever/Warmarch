@@ -768,9 +768,9 @@
 
   function sprite(type, side, fac) {
     fac = THEMES[fac] ? fac : 'kingdom';
-    const key = type + side + fac;
-    if (cache[key]) return cache[key];
     const col = WM.SIDE_COLORS[side];
+    const key = type + side + fac + col.main; // [net] colours swap when you play the right side
+    if (cache[key]) return cache[key];
     TH = THEMES[fac];
     let c;
     if (type === 'keep') c = makeSprite(key, KBOX, (x) => (fac === 'orcs' ? drawKeepOrcs : fac === 'undead' ? drawKeepUndead : drawKeepArt)(x, col));

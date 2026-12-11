@@ -213,35 +213,36 @@
     for (const ch of chunks) if (ch.x + CHUNK >= L && ch.x <= R) ctx.drawImage(ch.c, ch.x, 0, CHUNK, WM.H);
     const inView = (px, m) => px > L - (m || 80) && px < R + (m || 80);
     const fogOn = !ui.noFog;
-    const seeEnemy = (e) => !fogOn || e.side === 0 || game.isVisible(e.x, e.y);
+    const me = game.me || 0; // [net] the side this client plays
+    const seeEnemy = (e) => !fogOn || e.side === me || game.isVisible(e.x, e.y);
 
     // keep placement ghost (setup phase)
     if (ui.placing === 'keep' && ui.hover) {
-      const c = keepCell(ui.hover);
+      const c = keepCell(ui.hover, me);
       if (c) {
-        const ok = game.canPlaceKeep(0, c.col, c.row);
-        const x0 = WM.ZONE_X[0] + c.col * WM.CELL, y0 = WM.ZONE_TOP + c.row * WM.CELL;
+        const ok = game.canPlaceKeep(me, c.col, c.row);
+        const x0 = WM.ZONE_X[me] + c.col * WM.CELL, y0 = WM.ZONE_TOP + c.row * WM.CELL;
         ctx.fillStyle = ok ? 'rgba(120,255,140,0.3)' : 'rgba(255,80,80,0.3)';
         ctx.fillRect(x0 + 2, y0 + 2, WM.CELL * 2 - 4, WM.CELL * 2 - 4);
-        ctx.globalAlpha = 0.65; WM.drawBuildingSprite(ctx, 'keep', 0, x0 + WM.CELL, y0 + WM.CELL, 1, null, game.sides[0].faction); ctx.globalAlpha = 1;
+        ctx.globalAlpha = 0.65; WM.drawBuildingSprite(ctx, 'keep', me, x0 + WM.CELL, y0 + WM.CELL, 1, null, game.sides[me].faction); ctx.globalAlpha = 1;
         ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 1.5; ctx.setLineDash([8, 8]);
         ctx.beginPath(); ctx.arc(x0 + WM.CELL, y0 + WM.CELL, WM.KEEP.range, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
       }
     }
     if (game.phase === 'setup' && ui.placing === 'keep') {
-      const zx = WM.ZONE_X[0], zw = WM.COLS * WM.CELL, zh = WM.ROWS * WM.CELL;
+      const zx = WM.ZONE_X[me], zw = WM.COLS * WM.CELL, zh = WM.ROWS * WM.CELL;
       ctx.strokeStyle = `rgba(255,215,106,${0.5 + 0.4 * Math.sin(performance.now() / 250)})`; ctx.lineWidth = 4;
       ctx.strokeRect(zx - 8, WM.ZONE_TOP - 8, zw + 16, zh + 16);
     }
     // placement ghost
     if (ui.placing && ui.placing !== 'keep' && ui.hover) {
-      const cell = WM.cellAt(0, ui.hover.x, ui.hover.y);
+      const cell = WM.cellAt(me, ui.hover.x, ui.hover.y);
       if (cell) {
-        const c = WM.cellCenter(0, cell.col, cell.row);
-        const ok = game.canPlace(0, ui.placing, cell.col, cell.row);
+        const c = WM.cellCenter(me, cell.col, cell.row);
+        const ok = game.canPlace(me, ui.placing, cell.col, cell.row);
         ctx.fillStyle = ok ? 'rgba(120,255,140,0.35)' : 'rgba(255,80,80,0.35)';
         ctx.fillRect(c.x - WM.CELL / 2 + 2, c.y - WM.CELL / 2 + 2, WM.CELL - 4, WM.CELL - 4);
-        ctx.globalAlpha = 0.6; WM.drawBuildingSprite(ctx, ui.placing, 0, c.x, c.y, 1, null, game.sides[0].faction); ctx.globalAlpha = 1;
+        ctx.globalAlpha = 0.6; WM.drawBuildingSprite(ctx, ui.placing, me, c.x, c.y, 1, null, game.sides[me].faction); ctx.globalAlpha = 1;
         const def = WM.BUILDINGS[ui.placing];
         if (def.defense) { ctx.strokeStyle = 'rgba(255,255,255,0.4)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(c.x, c.y, def.defense.range, 0, TAU); ctx.stroke(); }
       }
@@ -253,7 +254,7 @@
     const scene = [];
     for (const b of game.buildings) {
       if (!inView(b.x, 120)) continue;
-      if (fogOn && b.side === 1 && !b.seen) continue;
+      if (fogOn && b.side !== me && !b.seen) continue;
       scene.push({ y: b.y + 20, b });
     }
     const flyers = [];
@@ -264,7 +265,7 @@
     for (const s of [0, 1]) {
       const bd = game.sides[s].builder;
       if (bd.hidden) continue;
-      if (inView(bd.x) && (s === 0 || !fogOn || game.isVisible(bd.x, bd.y))) scene.push({ y: bd.y + 8, bd, s });
+      if (inView(bd.x) && (s === me || !fogOn || game.isVisible(bd.x, bd.y))) scene.push({ y: bd.y + 8, bd, s });
     }
     scene.sort((a, b) => a.y - b.y);
     for (const it of scene) {
@@ -280,11 +281,11 @@
       ctx.strokeStyle = 'rgba(255,255,255,0.4)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(sel.x, sel.y, r, 0, TAU); ctx.stroke();
     }
     // builder path
-    const bd0 = game.sides[0].builder;
+    const bd0 = game.sides[me].builder;
     const tgt = bd0.task ? { x: bd0.task.x, y: bd0.task.y + 22 } : bd0.tx != null ? { x: bd0.tx, y: bd0.ty } : null;
     if (tgt) { ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.setLineDash([4, 6]); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(bd0.x, bd0.y); ctx.lineTo(tgt.x, tgt.y); ctx.stroke(); ctx.setLineDash([]); }
 
-    for (const p of game.projectiles) if (inView(p.x) && (!fogOn || p.side === 0 || game.isVisible(p.x, p.y))) drawProjectile(ctx, p);
+    for (const p of game.projectiles) if (inView(p.x) && (!fogOn || p.side === me || game.isVisible(p.x, p.y))) drawProjectile(ctx, p);
     for (const e of game.effects) if (e.type !== 'die' && inView(e.x) && (!fogOn || game.isVisible(e.x, e.y))) drawEffect(ctx, e);
 
     if (fogOn) drawFog(ctx, game);
@@ -313,12 +314,13 @@
   };
 
   // top-left tile of a 2×2 keep centred on the pointer
-  function keepCell(p) {
-    const col = Math.round((p.x - WM.ZONE_X[0]) / WM.CELL - 1), row = Math.round((p.y - WM.ZONE_TOP) / WM.CELL - 1);
+  function keepCell(p, side) {
+    const col = Math.round((p.x - WM.ZONE_X[side || 0]) / WM.CELL - 1), row = Math.round((p.y - WM.ZONE_TOP) / WM.CELL - 1);
     if (col < -1 || col > WM.COLS - 1 || row < -1 || row > WM.ROWS - 1) return null;
     return { col: Math.max(0, Math.min(WM.COLS - 2, col)), row: Math.max(0, Math.min(WM.ROWS - 2, row)) };
   }
   WM.keepCell = keepCell;
+  WM.resetTerrain = () => { chunks = null; }; // [net] redraw after the side colours swap
 
   function drawBuilding(x, b, sel, t) {
     const col = WM.SIDE_COLORS[b.side];
