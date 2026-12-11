@@ -1,7 +1,7 @@
 // Warmarch service worker: makes the game installable and playable offline.
 // Game files: always fetched fresh from the network when online (so updates show up
 // on the next launch), with the cached copy used when offline or the network is slow.
-const VERSION = 'warmarch-v23';
+const VERSION = 'warmarch-v24';
 const FILES = [
   './', 'index.html', 'style.css', 'manifest.webmanifest',
   'src/config.js', 'src/i18n.js', 'src/rng.js', 'src/game.js', 'src/ai.js', 'src/lockstep.js', 'src/net.js', 'src/audio.js', 'src/music.js',

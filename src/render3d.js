@@ -44,11 +44,24 @@
     BOX = { x0: x0 - cx - M, x1: x1 - cx + M, z0: z0 - cz - M, z1: z1 - cz + M };
   }
   // logical (x, y) -> world (X, Z) on the ground
+  // Lines beside the centre of a bend are longer (outside) or shorter (inside) than the
+  // centre line. To keep a soldier's speed the same everywhere, a logical distance x is
+  // measured along the soldier's own line: centre position s solves s - off * heading(s) = x / U.
+  function alongCentre(s0, off) {
+    if (!off) return s0;
+    let s = s0;
+    for (let n = 0; n < 4; n++) {
+      const h = heading(s), k = (heading(s + 0.02) - heading(s - 0.02)) / 0.04;
+      s -= (s - off * h - s0) / (1 - off * k);
+    }
+    return s;
+  }
   function map(x, y, out) {
-    const s = x / U, off = (y - WM.KEEP_Y) / U;
+    const off = (y - WM.KEEP_Y) / U, s = alongCentre(x / U, off);
     let i, k;
     if (s <= 0) { i = 0; k = s / DS; } else if (s >= LEN) { i = NS; k = (s - LEN) / DS; } else { const f = s / DS; i = Math.min(NS - 1, Math.floor(f)); k = f - i; }
-    const tx = TX[i], tz = TZ[i];
+    // the side direction turns smoothly along the bend (not in steps between samples)
+    const hd = heading(Math.max(0, Math.min(LEN, s))), tx = Math.cos(hd), tz = Math.sin(hd);
     let px, pz;
     if (i === NS || s <= 0) { px = PX[i] + tx * k * DS; pz = PZ[i] + tz * k * DS; } else { px = PX[i] + (PX[i + 1] - PX[i]) * k; pz = PZ[i] + (PZ[i + 1] - PZ[i]) * k; }
     out.x = px - tz * off; out.z = pz + tx * off;
@@ -79,9 +92,17 @@
     const i = nearestIdx(X, Z, grid[gz * GW + gx]);
     const dx = X - PX[i], dz = Z - PZ[i];
     const s = i * DS + dx * TX[i] + dz * TZ[i], off = -dx * TZ[i] + dz * TX[i];
-    out.x = s * U; out.y = WM.KEEP_Y + off * U;
+    out.x = (s - off * heading(s)) * U; out.y = WM.KEEP_Y + off * U;
+    // refine: map the guess back and correct by the leftover, in the local road frame
+    for (let n = 0; n < 2; n++) {
+      map(out.x, out.y, um);
+      const sc = alongCentre(out.x / U, (out.y - WM.KEEP_Y) / U), h = heading(Math.max(0, Math.min(LEN, sc)));
+      const ex = X - um.x, ez = Z - um.z, tx = Math.cos(h), tz = Math.sin(h);
+      out.x += (ex * tx + ez * tz) * U; out.y += (-ex * tz + ez * tx) * U;
+    }
     return out;
   }
+  const um = {};
   R3.map = map; R3.unmap = unmap;
 
   // ---- fog of war, applied to every material in world space ---------------------------
@@ -981,23 +1002,41 @@
   // ---- camera ---------------------------------------------------------------------------
   const camT = { x: 0, z: 0 };
   let camD = 40;
-  function placeCamera(view, W, H) {
-    const asp = W / H;
-    camera.aspect = asp;
-    camera.fov = asp < 1 ? 52 : 34;
-    const cy = view.vh >= WM.H ? WM.KEEP_Y : view.camY + view.vh / 2;
+  let lastW = 16, lastH = 9;
+  const pitch = 0.88;
+  // camera distance and half the visible width (logical) for a view
+  function geom(view) {
+    const asp = lastW / lastH, fov = asp < 1 ? 52 : 34;
     const widthM = Math.min(view.vw, WM.W) / U;
-    const pitch = 0.88;
     const visM = (view.vh >= WM.H ? WM.H : view.vh) / U;
-    camD = Math.max(widthM / (2 * Math.tan(camera.fov * Math.PI / 360) * asp) * 0.82, visM * 0.8 * Math.sin(pitch) / (camera.fov * Math.PI / 180));
-    if (asp < 1) camD = Math.min(camD, 70);
-    camD *= R3.dz || 1;
-    // the 3D view can be narrower than the 2D one: stretch the camera's range so that
-    // both ends of the map still come fully into view
-    const vw = Math.min(view.vw, WM.W), hw = Math.min(WM.W / 2, camD * Math.tan(camera.fov * Math.PI / 360) * asp * U * 0.92);
-    const k = WM.W > vw ? Math.max(0, Math.min(1, view.camX / (WM.W - vw))) : 0.5;
-    const cx = hw + k * (WM.W - 2 * hw);
-    map(cx, cy + 40, camT);
+    let d = Math.max(widthM / (2 * Math.tan(fov * Math.PI / 360) * asp) * 0.82, visM * 0.8 * Math.sin(pitch) / (fov * Math.PI / 180));
+    if (asp < 1) d = Math.min(d, 70);
+    d *= R3.dz || 1;
+    // the 3D view can be narrower than the 2D one: the camera's range is stretched so
+    // that both ends of the map still come fully into view
+    const hw = Math.min(WM.W / 2, d * Math.tan(fov * Math.PI / 360) * asp * U * 0.92);
+    return { asp, fov, widthM, d, hw };
+  }
+  // the logical x the 3D camera looks at, and back
+  function centreX(view, g) {
+    const vw = Math.min(view.vw, WM.W), k = WM.W > vw ? Math.max(0, Math.min(1, view.camX / (WM.W - vw))) : 0.5;
+    return g.hw + k * (WM.W - 2 * g.hw);
+  }
+  R3.centreX = (view) => centreX(view, geom(view));
+  R3.aim = (view) => { if (R3.ready) placeCamera(view, lastW, lastH); };
+  R3.camXFor = (cx, view) => {
+    const g = geom(view), vw = Math.min(view.vw, WM.W);
+    const k = Math.max(0, Math.min(1, (cx - g.hw) / Math.max(1, WM.W - 2 * g.hw)));
+    return k * (WM.W - vw);
+  };
+  function placeCamera(view, W, H) {
+    lastW = W; lastH = H;
+    const g = geom(view), asp = g.asp, widthM = g.widthM;
+    camera.aspect = asp;
+    camera.fov = g.fov;
+    camD = g.d;
+    const cy = view.vh >= WM.H ? WM.KEEP_Y : view.camY + view.vh / 2;
+    map(centreX(view, g), cy + 40, camT);
     camera.position.set(camT.x, camD * Math.sin(pitch), camT.z + camD * Math.cos(pitch));
     camera.lookAt(camT.x, 0, camT.z);
     camera.far = camD * 5; camera.near = Math.max(0.5, camD * 0.1);

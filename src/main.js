@@ -86,10 +86,22 @@
   // set the zoom keeping world point (wx, wy) under canvas pixel (px, py)
   function zoomTo(z, wx, wy, px, py) {
     if (is3d()) {
-      // 3D: zoom around the middle of the view, and further out than in 2D
-      const c = view.camX + Math.min(view.vw, WM.W) / 2;
+      // 3D: zoom towards (or away from) the point under the pointer, and further out than in 2D
+      const c0 = WM.R3.centreX(view), vw0 = view.vw;
       view.zoom = Math.max(MIN_ZOOM_3D, Math.min(MAX_ZOOM, z));
-      applyScale(); centerOn(c);
+      applyScale();
+      view.camX = WM.R3.camXFor(wx - (wx - c0) * (view.vw / vw0), view);
+      clampCam();
+      // then nudge the camera until the same ground point is back under the pointer
+      for (let n = 0; n < 3; n++) {
+        WM.R3.aim(view);
+        const p = WM.R3.toWorld(px, py, cv.width, cv.height, 0);
+        if (!p) break;
+        view.camX = WM.R3.camXFor(WM.R3.centreX(view) + (wx - p.x), view);
+        if (view.vh < WM.H) view.camY += wy - p.y;
+        clampCam();
+      }
+      clampCam();
       return;
     }
     view.zoom = Math.max(1, Math.min(MAX_ZOOM, z));
