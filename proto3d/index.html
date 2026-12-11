@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#2a1a10">
+<title>Warmarch 3D — אב-טיפוס</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1d140d; font-family: system-ui, "Segoe UI", Arial, sans-serif; touch-action: none; }
+  canvas { display: block; width: 100%; height: 100%; }
+  .bar { position: fixed; top: 8px; inset-inline: 8px; display: flex; gap: 6px; align-items: center; pointer-events: none; }
+  .bar > * { pointer-events: auto; }
+  .ttl { color: #ffe6b8; font-weight: 700; text-shadow: 0 1px 3px #000; margin-inline-end: auto; font-size: 15px; }
+  button { font: 600 14px system-ui, Arial, sans-serif; padding: 7px 12px; border-radius: 9px; border: 1px solid #a58a5c; background: linear-gradient(#f6e3b4, #d9bd84); color: #2a1d14; box-shadow: 0 2px 0 #8b7349; -webkit-tap-highlight-color: transparent; }
+  button.on { background: linear-gradient(#ffd76a, #d9a42c); }
+  .fps { position: fixed; bottom: 8px; inset-inline-start: 8px; color: #fff; font: 12px monospace; text-shadow: 0 1px 2px #000; }
+  .hint { position: fixed; bottom: 8px; inset-inline-end: 8px; color: #ffe6b8; font-size: 12px; text-shadow: 0 1px 2px #000; }
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div class="bar">
+  <div class="ttl">Warmarch 3D · אב-טיפוס</div>
+  <button id="bHome">הבסיס שלי</button>
+  <button id="bMid">אמצע</button>
+  <button id="bFoe">האויב</button>
+  <button id="bPause">השהה</button>
+  <button id="bShadow" class="on">צללים</button>
+</div>
+<div class="fps" id="fps"></div>
+<div class="hint">גררו כדי לזוז · צביטה או גלגלת לזום</div>
+<script type="module" src="scene.js"></script>
+</body>
+</html>
