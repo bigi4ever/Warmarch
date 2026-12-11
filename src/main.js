@@ -417,6 +417,7 @@
     if (online) { online.leave(); online = null; } // [net] leaving an online battle forfeits it
     running = false; setPaused(false);
     game = null; ai = null; WM.game = null; WM.ai = null;
+    if (WM.Music.setHeat) WM.Music.setHeat(0);
     ui.placing = null; ui.selected = null;
     view.camX = 0; clampCam();
     $('endScreen').classList.add('hidden'); $('byeScreen').classList.add('hidden');
@@ -611,6 +612,21 @@
     setTimeout(() => $('endScreen').classList.remove('hidden'), 1200);
   }
 
+  // battle heat for the music: how many soldiers are fighting, and how close the enemy is to you
+  function musicHeat() {
+    if (!WM.Music.setHeat) return;
+    const g = game;
+    if (!g || g.over || g.phase !== 'battle' || paused) { WM.Music.setHeat(0); return; }
+    let fighting = 0, threat = 0;
+    const zx = WM.ZONE_X[g.me], z0 = zx - 400, z1 = zx + WM.COLS * WM.CELL + 400;
+    for (const u of g.units) {
+      if (u.target && !u.moving) fighting++;
+      if (u.side !== g.me && u.x > z0 && u.x < z1) threat++;
+    }
+    const k = g.keep(g.me), hurt = k ? 1 - k.hp / k.maxHp : 0;
+    WM.Music.setHeat(Math.min(1, fighting / 22 + threat / 8 + hurt * 0.6));
+  }
+
   // ---- loop -------------------------------------------------------------------------------
   let last = performance.now(), acc = 0, hudT = 0;
   const STEP = 1 / 60;
@@ -636,7 +652,7 @@
         handleEvents();
       } else if (!running) game.updateFx(dt);
       hudT -= dt;
-      if (hudT <= 0) { hud(); hudT = 0.1; }
+      if (hudT <= 0) { hud(); hudT = 0.1; musicHeat(); }
     }
     const scene = game || preview, sui = game ? ui : { noFog: true };
     let drawn3d = false;

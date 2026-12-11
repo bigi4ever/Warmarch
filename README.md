@@ -49,11 +49,13 @@ Background music is synthesised live in the browser (no audio files). By default
 
 Four more tracks can be picked: War March, Battle Fury, Tavern Jig and Dark Mist. Tap the ♪ button on the start screen or in the top bar to go through them: your people's theme, tracks 1 to 4, then off. Your choice is remembered, and the Sound button mutes music too.
 
+The music follows the battle: when many soldiers fight, or enemies come near your base, it grows louder and brighter and war drums in the style of the track join in. It calms down again when the fighting stops.
+
 ## 3D view
 
 The game is drawn in 3D by default: a sand road winds through an autumn forest between the two territories. The battle rules are the same as in the 2D view; only the picture bends the straight battlefield into a winding path. Tap the **3D / 2D** button in the top bar to switch views (your choice is remembered). If the device has no WebGL, the game stays in 2D.
 
-Three maps can be picked with the map button at the bottom of the start screen: **Autumn Woods** (golden birches), **Green Forest** (oaks, pines, flowers and bushes) and **Haunted Lands** (dead trees, graves, bones and glowing mushrooms under a purple sky).
+Three maps can be picked with the map button at the bottom of the start screen: **Autumn Woods** (golden birches), **Green Forest** (oaks, pines, flowers and bushes) and **Haunted Lands** (dead trees, graves, bones and glowing mushrooms under a purple sky). Each map moves: autumn leaves drift down, birds and butterflies fly over the green forest, and mist creeps over the haunted lands under flitting bats.
 
 To see the frame rate, open the game with `?fps` at the end of the address.
 

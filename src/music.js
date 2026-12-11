@@ -202,7 +202,7 @@
         for (const [s, v] of hs) at(b * pl + s, (out, t) => DRUM[drum](out, t, v));
       }
     }
-    return { dt: def.dt, len, steps, gain: def.gain || 1 };
+    return { dt: def.dt, len, steps, gain: def.gain || 1, bar: def.bar, fac: def.fac || null };
   }
 
   const notFill = (bar, n) => bar !== n - 1, isFill = (bar, n) => bar === n - 1;
@@ -300,7 +300,7 @@
     if (!bus) return;
     const old = bus, t = ac.currentTime;
     old.gain.cancelScheduledValues(t); old.gain.setValueAtTime(old.gain.value, t); old.gain.linearRampToValueAtTime(0, t + 0.5);
-    setTimeout(() => old.disconnect(), 4000);
+    setTimeout(() => { old.disconnect(); if (old.out) old.out.disconnect(); }, 4000);
     bus = null;
   }
   function begin() {
@@ -315,7 +315,11 @@
     // phones (touch screens) get a louder mix: their small speakers lose much of the music
     const level = 0.85 * (TOUCH ? 1.3 : 1);
     bus.gain.setValueAtTime(0, ac.currentTime); bus.gain.linearRampToValueAtTime(level * cur.gain, ac.currentTime + 1);
-    bus.connect(WM.Sound.out());
+    // battle heat: a filter that opens and a volume that grows as the fighting gets fiercer
+    heatF = ac.createBiquadFilter(); heatF.type = 'lowpass'; heatF.Q.value = 0.5; heatF.frequency.value = heatHz(heat);
+    heatG = ac.createGain(); heatG.gain.value = heatGain(heat);
+    bus.connect(heatF); heatF.connect(heatG); heatG.connect(WM.Sound.out());
+    bus.out = heatG;
     idx = 0; next = ac.currentTime + 0.1;
     return true;
   }
@@ -324,11 +328,44 @@
     if (!started) { if (WM.Sound.ctx()) started = begin(); else return; }
     if (!cur || !ac || ac.state !== 'running' || document.visibilityState === 'hidden') return;
     if (next < ac.currentTime) next = ac.currentTime + 0.05; // fell behind (tab was hidden)
+    // follow the battle heat slowly, so the music swells and calms over a few seconds
+    heat += (heatWant - heat) * (heatWant > heat ? 0.035 : 0.012);
+    if (heatF) { heatF.frequency.setTargetAtTime(heatHz(heat), ac.currentTime, 0.4); heatG.gain.setTargetAtTime(heatGain(heat), ac.currentTime, 0.4); }
     while (next < ac.currentTime + 0.25) {
       for (const fn of cur.steps[idx]) fn(bus, next);
+      battleLayer(idx % cur.bar, next);
       next += cur.dt; idx = (idx + 1) % cur.len;
     }
   }
+  // extra war drums that join in as the battle heats up, in the style of the people theme
+  const HEAT_KIT = {
+    kingdom: [['timpani', 'x.......x.......', 0.25], ['snare', '..o...o...o..oo.', 0.45], ['snare', 'oooooooooooooooo', 0.8]],
+    orcs: [['bigdrum', 'x.....x...x.....', 0.25], ['tom', '...x.x.....x.x.x', 0.45], ['stick', 'x.x.x.x.x.x.x.x.', 0.75]],
+    undead: [['frame', 'x.......x.......', 0.25], ['stick', '....x.......x.x.', 0.45], ['timpani', 'o...o...o...o...', 0.7]],
+    any: [['kick', 'x.......x.......', 0.25], ['snare', '....x.......x...', 0.45], ['hat', 'o.o.o.o.o.o.o.o.', 0.75]],
+  };
+  const heatPat = {};
+  function battleLayer(step, t) {
+    if (heat < 0.2) return;
+    const kit = HEAT_KIT[cur.fac || M.faction] || HEAT_KIT.any;
+    for (const [drum, pat, from] of kit) {
+      if (heat < from) continue;
+      const key = drum + pat + cur.bar;
+      let hs = heatPat[key];
+      if (!hs) { // fit a 16-step pattern to bars of other lengths
+        hs = heatPat[key] = new Map();
+        for (const [i, v] of hits(pat)) hs.set(Math.round(i * cur.bar / 16), v);
+      }
+      const v = hs.get(step);
+      if (v) DRUM[drum](bus, t, v * Math.min(1, (heat - from) * 2.5 + 0.35) * 0.8);
+    }
+  }
+  let heat = 0, heatWant = 0, heatF = null, heatG = null;
+  const heatHz = (h) => 2200 + 16000 * h * h;
+  const heatGain = (h) => 0.82 + 0.38 * h;
+  // 0 = calm, 1 = a fierce battle (set by the game a few times a second)
+  M.setHeat = function (h) { heatWant = Math.max(0, Math.min(1, h || 0)); };
+  M.heat = () => heat;
   setInterval(tick, 60);
 
   M.set = function (i) {
