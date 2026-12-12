@@ -39,17 +39,15 @@ Pick your people on the start screen. The enemy's people is random. Every people
 
 The table below shows the Kingdom names. Orcs and Undead have their own name for each slot (for example, the Barracks is a War Camp or a Crypt).
 
-## Music
+## Music and sound
 
-Background music is synthesised live in the browser (no audio files). By default you hear the theme of your people:
+Four recorded battle tracks play in the background: **Steel and Fire**, **The Long March**, **Banners at Dawn** and **The Last Stand**. By default they play one after another. Tap the ♪ button on the start screen or in the top bar to go through them: all tracks, tracks 1 to 4 on repeat, then off. Your choice is remembered, and the Sound button mutes music too.
 
-- Kingdom: **Royal Anthem** (brass, strings and timpani)
-- Orcs: **Horde Drums** (war horns over heavy drums)
-- Undead: **Dirge of the Dead** (organ, ghostly choir and harpsichord)
+The music follows the battle: when many soldiers fight, or enemies come near your base, it grows louder and brighter, and it calms down again when the fighting stops. It softens under the victory or defeat fanfare.
 
-Four more tracks can be picked: War March, Battle Fury, Tavern Jig and Dark Mist. Tap the ♪ button on the start screen or in the top bar to go through them: your people's theme, tracks 1 to 4, then off. Your choice is remembered, and the Sound button mutes music too.
+Sound effects are recorded clips: sword clashes, axe blows, arrows in flight and striking home, spells, explosions, a wolf's howl when wolf riders ride out and hooves for knights. Each plays one of several takes at a slightly random pitch, so a big fight does not sound repetitive.
 
-The music follows the battle: when many soldiers fight, or enemies come near your base, it grows louder and brighter and war drums in the style of the track join in. It calms down again when the fighting stops.
+All sounds come from [Pixabay](https://pixabay.com/) (see `assets/CREDITS.md`).
 
 ## 3D view
 
@@ -83,7 +81,7 @@ The keep pays base income every 20 s. Each building upgrades twice (stronger uni
 - `src/i18n.js` — English and Hebrew text
 - `src/game.js` — simulation (units, combat, waves, economy, fog of war)
 - `src/ai.js` — computer opponent (uses the same commands as the player)
-- `src/audio.js` — sound effects synthesised with Web Audio
+- `src/audio.js` — sound effects: recorded clips from `assets/sfx`, with synthesised fallbacks
 - `src/sprites-buildings.js` — building and castle art
 - `src/sprites-units.js` — soldier art
 - `src/render.js` — terrain, camera, fog and effects (2D view)

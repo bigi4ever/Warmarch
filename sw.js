@@ -1,12 +1,13 @@
 // Warmarch service worker: makes the game installable and playable offline.
 // Game files: always fetched fresh from the network when online (so updates show up
 // on the next launch), with the cached copy used when offline or the network is slow.
-const VERSION = 'warmarch-v32';
+const VERSION = 'warmarch-v33';
 const FILES = [
   './', 'index.html', 'style.css', 'manifest.webmanifest',
   'src/config.js', 'src/i18n.js', 'src/rng.js', 'src/game.js', 'src/ai.js', 'src/lockstep.js', 'src/net.js', 'src/audio.js', 'src/music.js',
   'src/sprites-buildings.js', 'src/sprites-units.js', 'src/render.js', 'src/render3d.js', 'src/main.js', 'src/online.js', 'lib/three.min.js',
   'lib/jsm/postprocessing/EffectComposer.js', 'lib/jsm/postprocessing/RenderPass.js', 'lib/jsm/postprocessing/ShaderPass.js', 'lib/jsm/postprocessing/UnrealBloomPass.js', 'lib/jsm/postprocessing/OutputPass.js', 'lib/jsm/postprocessing/Pass.js', 'lib/jsm/postprocessing/MaskPass.js', 'lib/jsm/shaders/CopyShader.js', 'lib/jsm/shaders/LuminosityHighPassShader.js', 'lib/jsm/shaders/OutputShader.js',
+  'assets/sfx/sword1.mp3', 'assets/sfx/sword2.mp3', 'assets/sfx/sword3.mp3', 'assets/sfx/sword4.mp3', 'assets/sfx/sword5.mp3', 'assets/sfx/sword6.mp3', 'assets/sfx/axe1.mp3', 'assets/sfx/axe2.mp3', 'assets/sfx/bow1.mp3', 'assets/sfx/bow2.mp3', 'assets/sfx/bow3.mp3', 'assets/sfx/arrowhit.mp3', 'assets/sfx/magic.mp3', 'assets/sfx/boom.mp3', 'assets/sfx/wolf.mp3', 'assets/sfx/horse.mp3', 'assets/sfx/victory.mp3', 'assets/sfx/defeat.mp3',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png',
 ];
 const NET_TIMEOUT = 9000; // long enough that a slow phone network still gets one consistent version
@@ -30,6 +31,8 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
   const isFont = url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com';
   if (url.origin !== self.location.origin && !isFont) return;
+  // music streams in parts (range requests): leave it to the browser
+  if (url.pathname.includes('/assets/music/') || url.pathname.includes('/assets/source/')) return;
 
   if (isFont) {
     // fonts never change: cache first

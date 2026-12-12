@@ -486,6 +486,7 @@
     if (id === 'musicBtn') toast(WM.t('tMusic', { name: musicName(i) }));
   });
   syncMusic();
+  WM.Music.onChange = syncMusic; // the label follows when the next track starts
   $('diff').addEventListener('click', (e) => {
     const b = e.target.closest('[data-d]'); if (!b) return;
     difficulty = b.dataset.d;
@@ -606,12 +607,23 @@
     game.events.length = 0;
     for (const s of game.sounds) WM.Sound.play(s.name, sfxVolume(s.x));
     game.sounds.length = 0;
+    // a howl when wolf riders ride out, hooves when knights do
+    if (seenGame !== game) { seenGame = game; seenUnits.clear(); for (const u of game.units) seenUnits.add(u.id); }
+    for (const u of game.units) {
+      if (seenUnits.has(u.id)) continue;
+      seenUnits.add(u.id);
+      const n = u.type === 'wolfrider' ? 'wolf' : u.type === 'knight' || u.type === 'deathrider' ? 'horse' : null;
+      if (n) WM.Sound.play(n, sfxVolume(u.x) * (u.side === game.me ? 1 : 0.7));
+    }
   }
 
+  const seenUnits = new Set();
+  let seenGame = null;
   function finish() {
     const g = game, s = g.sides[g.me], won = g.over.winner === g.me;
     running = false;
     WM.Sound.play(won ? 'victory' : 'defeat');
+    if (WM.Music.duck) WM.Music.duck(won ? 7 : 12);
     $('endTitle').textContent = won ? WM.t('victory') : WM.t('defeat');
     const m = Math.floor(g.time / 60), sec = String(Math.floor(g.time % 60)).padStart(2, '0');
     $('endSub').textContent = WM.t(won ? 'won' : 'lost', { t: m + ':' + sec });

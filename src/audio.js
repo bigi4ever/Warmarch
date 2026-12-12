@@ -1,4 +1,5 @@
-// Warmarch — sound effects synthesised with the Web Audio API (no audio files).
+// Warmarch — sound effects: recorded samples (assets/sfx, from Pixabay) where we have them,
+// otherwise synthesised with the Web Audio API.
 (function () {
   let ac = null, master = null, noiseBuf = null;
   const last = {};
@@ -17,7 +18,45 @@
     noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
     const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    loadSamples();
   };
+
+  // recorded sounds: each game sound picks one of its takes at random, at a slightly random pitch
+  const SAMPLES = {
+    sword: { f: ['sword1', 'sword2', 'sword3', 'sword4', 'sword5', 'sword6'], v: 0.32 },
+    stab: { f: ['sword2', 'sword3', 'sword5'], v: 0.28, rate: 1.15 },
+    axe: { f: ['axe1', 'axe2'], v: 0.36 },
+    bow: { f: ['bow1', 'bow2', 'bow3'], v: 0.3, then: ['arrowhit', 0.45, 0.4] },
+    fire: { f: ['magic'], v: 0.3 },
+    boom: { f: ['boom'], v: 0.55 },
+    fireboom: { f: ['boom'], v: 0.45, rate: 1.15 },
+    collapse: { f: ['boom'], v: 0.7, rate: 0.7, synth: true },
+    wolf: { f: ['wolf'], v: 0.5 },
+    horse: { f: ['horse'], v: 0.45 },
+    victory: { f: ['victory'], v: 0.75, jitter: 0 },
+    defeat: { f: ['defeat'], v: 0.75, jitter: 0 },
+  };
+  const buf = {};
+  let loading = false;
+  function loadSamples() {
+    if (loading || !ac) return;
+    loading = true;
+    const names = new Set();
+    for (const k in SAMPLES) { for (const f of SAMPLES[k].f) names.add(f); if (SAMPLES[k].then) names.add(SAMPLES[k].then[0]); }
+    for (const n of names) {
+      fetch('assets/sfx/' + n + '.mp3').then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
+        .then((a) => new Promise((ok, no) => ac.decodeAudioData(a, ok, no)))
+        .then((b) => { buf[n] = b; }).catch(() => { /* keep the synthesised sound */ });
+    }
+  }
+  function sample(n, t, vol, rate, dest) {
+    const b = buf[n];
+    if (!b) return false;
+    const src = ac.createBufferSource(), g = ac.createGain();
+    src.buffer = b; src.playbackRate.value = rate; g.gain.value = vol;
+    src.connect(g); g.connect(dest); src.start(t);
+    return true;
+  }
 
   // Phones only let sound start from a touch, and suspend it when the app goes to the
   // background. Every touch, click or key wakes the audio again if it is not running.
@@ -95,11 +134,11 @@
     victory(t, o) { [523, 659, 784, 1047].forEach((f, i) => tone('triangle', f, 0, t + i * 0.16, 0.5, 0.15, o)); },
     defeat(t, o) { [392, 349, 311, 262].forEach((f, i) => tone('triangle', f, 0, t + i * 0.22, 0.6, 0.15, o)); },
   };
-  const GAP = { coin: 0.09, sword: 0.05, bow: 0.05, stab: 0.05, axe: 0.06, heal: 0.15, fire: 0.08, screech: 0.3, build: 0.2 };
+  const GAP = { coin: 0.09, sword: 0.07, bow: 0.06, stab: 0.07, axe: 0.08, heal: 0.15, fire: 0.35, screech: 0.3, build: 0.2, wolf: 12, horse: 5, boom: 0.15, fireboom: 0.15 };
 
   // vol: 0..1 (distance falloff is computed by the caller)
   S.play = function (name, vol) {
-    if (!ac || S.muted || !SFX[name]) return;
+    if (!ac || S.muted || !(SFX[name] || SAMPLES[name])) return;
     if (ac.state !== 'running') { ac.resume().catch(() => {}); return; }
     if (vol == null) vol = 1;
     if (vol < 0.05) return;
@@ -107,8 +146,16 @@
     if (last[name] && now - last[name] < (GAP[name] || 0.04)) return;
     last[name] = now;
     const g = ac.createGain(); g.gain.value = vol; g.connect(master);
-    SFX[name](now + 0.005, g);
-    setTimeout(() => g.disconnect(), 2500);
+    const sm = SAMPLES[name];
+    let done = false;
+    if (sm) {
+      const f = sm.f[Math.floor(Math.random() * sm.f.length)], j = sm.jitter == null ? 0.08 : sm.jitter;
+      const rate = (sm.rate || 1) * (1 - j + Math.random() * 2 * j);
+      done = sample(f, now + 0.005, sm.v, rate, g);
+      if (done && sm.then) sample(sm.then[0], now + sm.then[1], sm.then[2] * sm.v, rate, g);
+    }
+    if (!done || (sm && sm.synth)) SFX[name] && SFX[name](now + 0.005, g);
+    setTimeout(() => g.disconnect(), sm && (name === 'victory' || name === 'defeat') ? 14000 : 5000);
   };
 
   S.state = () => (ac ? ac.state : 'none');
