@@ -152,9 +152,31 @@
     }
     fogTex.needsUpdate = true;
   }
+  // wind: plants marked with userData.wind = [strength, base height] sway with gusts, more at the top
+  const WIND = { uTime: { value: 0 } };
   function fogify(mat, additive) {
+    // programs are cached by this key: plants with wind need their own
+    mat.customProgramCacheKey = () => 'fog' + (additive ? 'A' : '') + (mat.userData.wind ? 'W' + mat.userData.wind.join(',') : '');
     mat.onBeforeCompile = (sh) => {
       sh.uniforms.uFog = FOGU.uFog; sh.uniforms.uFogBox = FOGU.uFogBox;
+      const w = mat.userData.wind;
+      if (w) {
+        sh.uniforms.uTime = WIND.uTime;
+        sh.vertexShader = sh.vertexShader
+          .replace('#include <common>', '#include <common>\nuniform float uTime;')
+          .replace('#include <begin_vertex>', `#include <begin_vertex>
+          {
+            mat3 im = mat3(1.0); vec3 ip = vec3(0.0);
+            #ifdef USE_INSTANCING
+              im = mat3(instanceMatrix); ip = instanceMatrix[3].xyz;
+            #endif
+            float wh = max(position.y * length(im[1]) + ${w[1].toFixed(3)}, 0.0);
+            float ph = uTime * 1.7 + ip.x * 0.21 + ip.z * 0.13;
+            float gust = 0.55 + 0.45 * sin(uTime * 0.42 + ip.x * 0.025 - ip.z * 0.01);
+            vec3 off = vec3(sin(ph) + 0.6, 0.0, 0.45 * sin(ph * 0.71 + 1.3)) * ${w[0].toFixed(4)} * gust * wh * wh;
+            transformed += inverse(im) * off;
+          }`);
+      }
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec2 vFogUv;\nuniform vec4 uFogBox;')
         .replace('#include <project_vertex>', `#include <project_vertex>
@@ -1133,6 +1155,45 @@
     try { localStorage.setItem('wm-map', name); } catch (e) { /* ignore */ }
     if (R3.ready) buildTerrain();
   };
+  // the time of day follows the battle clock: a sunny afternoon, a golden sunset, a blue moonlit night,
+  // a pink dawn, and around again (a full day is ten minutes; the first minute is always daytime)
+  const DAY = [
+    { u: 0.00, c: [1, 1, 1], i: 1, el: 52, h: 1, ht: [1, 1, 1], bg: [1, 1, 1], night: 0 },
+    { u: 0.34, c: [1, 1, 1], i: 1, el: 46, h: 1, ht: [1, 1, 1], bg: [1, 1, 1], night: 0 },
+    { u: 0.46, c: [1.3, 0.66, 0.36], i: 0.95, el: 16, h: 0.8, ht: [1.08, 0.82, 0.78], bg: [1.12, 0.72, 0.62], night: 0 },
+    { u: 0.55, c: [1.1, 0.45, 0.42], i: 0.45, el: 12, h: 0.62, ht: [0.85, 0.7, 0.95], bg: [0.62, 0.46, 0.62], night: 0.4 },
+    { u: 0.63, c: [0.62, 0.74, 1.1], i: 0.5, el: 42, h: 0.58, ht: [0.7, 0.76, 0.98], bg: [0.38, 0.41, 0.58], night: 1 },
+    { u: 0.84, c: [0.62, 0.74, 1.1], i: 0.5, el: 42, h: 0.58, ht: [0.7, 0.76, 0.98], bg: [0.38, 0.41, 0.58], night: 1 },
+    { u: 0.93, c: [1.25, 0.78, 0.72], i: 0.7, el: 14, h: 0.75, ht: [1.0, 0.85, 0.9], bg: [1.0, 0.76, 0.76], night: 0.2 },
+    { u: 1.00, c: [1, 1, 1], i: 1, el: 52, h: 1, ht: [1, 1, 1], bg: [1, 1, 1], night: 0 },
+  ];
+  const DAYLEN = 600, cur = { c: [1, 1, 1], ht: [1, 1, 1], bg: [1, 1, 1], i: 1, el: 52, h: 1, night: 0 };
+  let sunEl = 52;
+  R3.dayAt = null; // for testing: a fixed point of the day 0..1
+  function dayLight(t) {
+    const th = THEMES[R3.theme] || THEMES.autumn;
+    const u = R3.dayAt != null ? R3.dayAt : (t / DAYLEN + 0.1) % 1;
+    let a = DAY[0], b = DAY[1];
+    for (let k = 0; k < DAY.length - 1; k++) if (u >= DAY[k].u && u <= DAY[k + 1].u) { a = DAY[k]; b = DAY[k + 1]; break; }
+    let f = (u - a.u) / Math.max(1e-6, b.u - a.u); f = f * f * (3 - 2 * f);
+    const L = (x, y) => x + (y - x) * f;
+    for (const k of ['c', 'ht', 'bg']) for (let j = 0; j < 3; j++) cur[k][j] = L(a[k][j], b[k][j]);
+    cur.i = L(a.i, b.i); cur.el = L(a.el, b.el); cur.h = L(a.h, b.h); cur.night = L(a.night, b.night);
+    // the haunted land is already dim and blue: its day changes only half as much
+    if (R3.theme === 'haunted') {
+      for (const k of ['c', 'ht', 'bg']) for (let j = 0; j < 3; j++) cur[k][j] = 1 + (cur[k][j] - 1) * 0.5;
+      cur.i = 1 + (cur.i - 1) * 0.5; cur.h = 1 + (cur.h - 1) * 0.5;
+    }
+    const bg = col(th.bg), sc = col(th.sunC), sky = col(th.sky), grd = col(th.grd);
+    scene.background.setRGB(bg.r * cur.bg[0], bg.g * cur.bg[1], bg.b * cur.bg[2]);
+    scene.fog.color.copy(scene.background);
+    sun.color.setRGB(sc.r * cur.c[0], sc.g * cur.c[1], sc.b * cur.c[2]); sun.intensity = th.sunI * cur.i;
+    hemi.color.setRGB(sky.r * cur.ht[0], sky.g * cur.ht[1], sky.b * cur.ht[2]);
+    hemi.groundColor.setRGB(grd.r * cur.ht[0], grd.g * cur.ht[1], grd.b * cur.ht[2]);
+    hemi.intensity = th.hemi * cur.h;
+    sunEl = cur.el;
+    R3.night = cur.night;
+  }
   function applyLights(th) {
     scene.background = col(th.bg).clone();
     scene.fog.color = col(th.bg).clone();
@@ -1237,6 +1298,7 @@
       m.castShadow = shadow; m.receiveShadow = true;
     };
     const lit = (c) => new T.MeshLambertMaterial(c ? { color: c, flatShading: true } : { flatShading: true });
+    const windy = (m, k, base) => { m.userData.wind = [k, base || 0]; return m; };
     const pick = (a) => a[Math.floor(rnd() * a.length)];
     // places off the road: far = forest, near = scattered things beside the road
     const scatter = (n, tries, minD, zoneM, thin) => {
@@ -1256,31 +1318,31 @@
       const bare = trees.map((t) => ({ ...t, c: null }));
       if (tr.kind === 'birch') {
         const trunk = new T.CylinderGeometry(0.14, 0.2, 4.2, 6); trunk.translate(0, 2.1, 0);
-        inst(trunk, lit('#f1ece2'), bare, true);
+        inst(trunk, windy(lit('#f1ece2'), 0.008), bare, true);
         const leaf = new T.IcosahedronGeometry(1, 0); leaf.scale(0.9, 2.7, 0.9); leaf.translate(0, 4, 0);
-        inst(leaf, lit(), trees, true);
+        inst(leaf, windy(lit(), 0.012), trees, true);
         const leaf2 = new T.IcosahedronGeometry(0.7, 0); leaf2.scale(1, 1.8, 1); leaf2.translate(0.5, 2.6, 0.3);
-        inst(leaf2, lit(), trees.filter(() => rnd() < 0.6), true);
+        inst(leaf2, windy(lit(), 0.012), trees.filter(() => rnd() < 0.6), true);
       } else if (tr.kind === 'oak') {
         const trunk = new T.CylinderGeometry(0.22, 0.34, 2.8, 6); trunk.translate(0, 1.4, 0);
-        inst(trunk, lit('#6b4a2a'), bare, true);
+        inst(trunk, windy(lit('#6b4a2a'), 0.006), bare, true);
         const crown = new T.IcosahedronGeometry(1.7, 0); crown.scale(1, 0.85, 1); crown.translate(0, 3.6, 0);
-        inst(crown, lit(), trees, true);
+        inst(crown, windy(lit(), 0.011), trees, true);
         const crown2 = new T.IcosahedronGeometry(1.1, 0); crown2.translate(0.9, 3.0, 0.5);
-        inst(crown2, lit(), trees.map((t) => ({ ...t, c: pick(tr.leaves) })), true);
+        inst(crown2, windy(lit(), 0.011), trees.map((t) => ({ ...t, c: pick(tr.leaves) })), true);
       } else if (tr.kind === 'pine') {
         const trunk = new T.CylinderGeometry(0.16, 0.24, 1.6, 6); trunk.translate(0, 0.8, 0);
-        inst(trunk, lit('#5a3c22'), bare, true);
+        inst(trunk, windy(lit('#5a3c22'), 0.006), bare, true);
         for (const [r, h, y] of [[1.6, 2.2, 2.2], [1.25, 1.9, 3.4], [0.85, 1.6, 4.5]]) {
           const c = new T.ConeGeometry(r, h, 7); c.translate(0, y, 0);
-          inst(c, lit(), trees, true);
+          inst(c, windy(lit(), 0.009), trees, true);
         }
       } else if (tr.kind === 'dead') {
         const trunk = new T.CylinderGeometry(0.1, 0.3, 4.4, 5); trunk.translate(0, 2.2, 0);
-        inst(trunk, lit(), trees.map((t) => ({ ...t, rz: rr(-0.12, 0.12) })), true);
+        inst(trunk, windy(lit(), 0.004), trees.map((t) => ({ ...t, rz: rr(-0.12, 0.12) })), true);
         for (const [a, y, l, tilt] of [[0, 2.6, 1.6, 0.9], [2.2, 3.2, 1.3, 0.8], [4.2, 2.0, 1.2, 1.0], [1.1, 3.8, 0.9, 0.6]]) {
           const b = new T.CylinderGeometry(0.03, 0.08, l, 4); b.translate(0, l / 2, 0); b.rotateZ(-tilt); b.rotateY(a); b.translate(0, y, 0);
-          inst(b, lit(), trees, true);
+          inst(b, windy(lit(), 0.006), trees, true);
         }
       }
     }
@@ -1293,18 +1355,18 @@
       tufts.push({ x, z, s: rr(0.35, 0.7), ry: rnd() * 6, rz: rr(-0.3, 0.3), c: pick(th.tufts) });
     }
     const tg = new T.ConeGeometry(0.18, 1.2, 4); tg.translate(0, 0.5, 0);
-    inst(tg, lit(), tufts, false);
+    inst(tg, windy(lit(), 0.22), tufts, false);
     inst(new T.DodecahedronGeometry(1, 0), lit(), scatter(70, 900, LANE_HALF + 1.5, 1).map((p) => ({ ...p, s: rr(0.5, 1.6), sy: rr(0.4, 0.9), ry: rnd() * 6, c: pick(th.rocks) })), true);
 
     // a green forest: meadow flowers and bushes
     if (th.flowers) {
       const fl = scatter(1600, 9000, LANE_HALF + 1.0, 0.6).map((p) => ({ ...p, y: 0.25, s: rr(0.16, 0.26), ry: rnd() * 6, c: pick(th.flowers) }));
-      inst(new T.IcosahedronGeometry(1, 0), new T.MeshLambertMaterial({ flatShading: true, emissive: '#222222' }), fl, false);
+      inst(new T.IcosahedronGeometry(1, 0), windy(new T.MeshLambertMaterial({ flatShading: true, emissive: '#222222' }), 0.5, 0.3), fl, false);
       const stems = fl.map((f) => ({ x: f.x, z: f.z, s: 1, ry: f.ry, c: null }));
       const sg = new T.CylinderGeometry(0.025, 0.025, 0.3, 3); sg.translate(0, 0.12, 0);
-      inst(sg, lit('#3f7a2e'), stems, false);
+      inst(sg, windy(lit('#3f7a2e'), 0.5, 0.0), stems, false);
       const bushes = scatter(220, 3000, LANE_HALF + 2.0, 1.5).map((p) => ({ ...p, y: 0.35, s: rr(0.6, 1.1), sy: rr(0.5, 0.8), ry: rnd() * 6, c: pick(th.bushes) }));
-      inst(new T.IcosahedronGeometry(1, 0), lit(), bushes, true);
+      inst(new T.IcosahedronGeometry(1, 0), windy(lit(), 0.05, 0.4), bushes, true);
     }
     // the haunted land: graves, bones, glowing wisps and mushrooms
     if (th.graves) {
@@ -1429,7 +1491,8 @@
     const S = Math.max(26, widthM * 0.75);
     Object.assign(sun.shadow.camera, { left: -S, right: S, top: S, bottom: -S, near: 1, far: 160 });
     sun.shadow.camera.updateProjectionMatrix();
-    sun.position.set(camT.x - 26, 52, camT.z + 30);
+    const hz = 39.7, hy = hz * Math.tan(sunEl * Math.PI / 180);
+    sun.position.set(camT.x - 26, hy, camT.z + 30);
     sun.target.position.set(camT.x, 0, camT.z);
   }
   const ray = { o: null, d: null };
@@ -1460,6 +1523,15 @@
   function ambience(rt) {
     const th = THEMES[R3.theme] || THEMES.autumn;
     const R = AMB_R, cx = camT.x, cz = camT.z; // fixed size: zooming must not move anything
+    // fireflies come out after sunset
+    if (R3.night > 0.05 && R3.theme !== 'haunted') {
+      const nf = Math.round(220 * AMBK * R3.night), c = col('#d8ff6a');
+      for (let i = 0; i < nf; i++) {
+        const X = cx + wrap(hsh(i, 31) * 2 * R + Math.sin(rt * 0.3 + i) * 1.5 - cx, R), Z = cz + wrap(hsh(i, 32) * 2 * R + Math.cos(rt * 0.27 + i * 1.7) * 1.5 - cz, R);
+        const blink = Math.max(0, Math.sin(rt * (1.2 + hsh(i, 33)) + i * 2.3)), s = 0.09 * blink * R3.night;
+        if (s > 0.01) prim('gem', 'glow', X, 0.5 + hsh(i, 34) * 1.8 + Math.sin(rt + i) * 0.3, Z, s, s, s, 0, c);
+      }
+    }
     if (R3.theme === 'autumn') {
       const pal = th.trees[0].leaves.map(col);
       for (let i = 0, n = Math.round(520 * AMBK); i < n; i++) {
@@ -1533,6 +1605,8 @@
     if (sz.x !== W || sz.y !== H) renderer.setSize(W, H, false);
     ovW = cv.width; ovH = cv.height;
     teamColors();
+    dayLight(game.time || 0);
+    WIND.uTime.value = performance.now() / 1000;
     placeCamera(view, W, H);
     // a short shake when something big is destroyed
     const fdt0 = Math.min(0.1, Math.max(0.001, (performance.now() - (R3._lf || performance.now())) / 1000));
