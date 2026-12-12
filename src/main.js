@@ -455,12 +455,21 @@
     // map themes are part of the 3D view
     $('mapBtn2').style.display = on ? '' : 'none';
     if (WM.R3) { $('mapBtn2').textContent = '🌲 ' + WM.t('map_' + WM.R3.theme); $('mapBtn2').title = WM.t('map'); }
+    $('gfxBtn2').style.display = on ? '' : 'none';
+    if (WM.R3) { $('gfxBtn2').textContent = '✨ ' + WM.t('gfx_' + WM.R3.gfx); $('gfxBtn2').title = WM.t('gfx'); }
   }
   $('mapBtn2').addEventListener('click', () => {
     if (!WM.R3) return;
     WM.Sound.play('click');
     const list = WM.R3.THEMES, i = list.indexOf(WM.R3.theme);
     WM.R3.setTheme(list[(i + 1) % list.length]);
+    syncView();
+  });
+  $('gfxBtn2').addEventListener('click', () => {
+    if (!WM.R3) return;
+    WM.Sound.play('click');
+    const list = WM.R3.GFX, i = list.indexOf(WM.R3.gfx);
+    WM.R3.setGfx(list[(i + 1) % list.length]);
     syncView();
   });
   $('viewBtn').addEventListener('click', () => { WM.Sound.play('click'); if (WM.R3) WM.R3.setOn(!WM.R3.on); syncView(); });

@@ -137,17 +137,20 @@ html, body { overscroll-behavior: none; }
 
 /* phones held sideways: slim bars, the map gets the screen */
 .corner.start-corner2 { top: auto; bottom: 12px; max-width: 30%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.corner.start-corner3 { top: 12px; bottom: auto; inset-inline-end: auto; inset-inline-start: 12px; max-width: 30%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .corner.start-corner { top: auto; bottom: 12px; inset-inline-end: auto; inset-inline-start: 12px; max-width: 30%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* the music and map buttons: a row at the foot of the start card; tucked in its corners on short screens */
 @media (min-height: 501px) {
   .start-foot { display: flex; justify-content: space-between; gap: 8px; margin-top: 10px; }
-  .start-foot .corner { position: static; max-width: 48%; }
+  .start-foot .corner { position: static; max-width: 33%; }
 }
 @media (max-height: 500px) {
   .start-foot { display: contents; }
   /* low landscape phones: a wider card leaves room for the corner buttons beside the two main buttons */
   #startScreen .card-pop { width: min(780px, 100%); }
   #startScreen .corner.start-corner, #startScreen .corner.start-corner2 { max-width: calc(50% - 200px); }
+  /* low screens: beside the language button, clear of the title and the instructions */
+  #startScreen .corner.start-corner3 { inset-inline-start: auto; inset-inline-end: 100px; max-width: calc(50% - 190px); }
 }
 .picks { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 12px 0 4px; }
 .picks .diff { margin: 0; }

@@ -15,6 +15,11 @@
   const LEN = WM.W / U;         // 192 m of path
   const DS = 0.25, NS = Math.round(LEN / DS);
   let T = null;                 // THREE
+  // graphics quality: 'low' (sharpness 1, no shadows, sparse ambience), 'med', 'high' (glow, colour grading)
+  R3.GFX = ['low', 'med', 'high'];
+  R3.gfx = TOUCH ? 'med' : 'high';
+  try { const q = localStorage.getItem('wm-gfx'); if (R3.GFX.includes(q)) R3.gfx = q; } catch (e) { /* storage unavailable */ }
+  let AMBK = 1, FXK = 1;           // how much ambience and how many effect particles, by quality
   let renderer, scene, camera, sun, cv3;
   let PX, PZ, TX, TZ;           // centreline points and unit tangents, every DS metres
   let BOX;                      // world bounds of the map
@@ -194,6 +199,7 @@
     MAT.amb = fogify(new T.MeshLambertMaterial({ flatShading: true })); // like lit, without shadows
     MAT.glow = fogify(new T.MeshBasicMaterial({ toneMapped: false }));
     MAT.add = fogify(new T.MeshBasicMaterial({ transparent: true, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false }), true);
+    MAT.glow.userData.bloom = true; MAT.add.userData.bloom = true;
   }
   function pool(geo, kind) {
     const key = geo + '|' + kind;
@@ -832,6 +838,12 @@
       if (b.sold || b.state === 'planned') continue;
       const fac = b.fac || (game.sides[b.side] && game.sides[b.side].faction) || 'kingdom';
       ruins.push({ x: b.x, y: b.y, fac, type: b.type, side: b.side, big: b.type === 'keep', t0: rt, id, lv: b.type === 'keep' ? 1 : b.level || 1 });
+      const q = map(b.x, b.y, {}), big = b.type === 'keep';
+      if (!(R3.fogOn && b.side !== (game.me || 0) && !game.isVisible(b.x, b.y))) {
+        shake = Math.max(shake, big ? 1 : 0.45);
+        chips(q.x, 1.2, q.z, big ? 40 : 18, col(fac === 'orcs' ? '#6a4628' : fac === 'undead' ? '#5e587a' : '#d8d0c2'), big ? 6 : 4);
+        sparks(q.x, 1, q.z, big ? 24 : 10, col('#ffb04a'), 4);
+      }
     }
     for (let i = ruins.length - 1; i >= 0; i--) { const r = ruins[i]; if (game.buildings.some((b) => Math.abs(b.x - r.x) < 22 && Math.abs(b.y - r.y) < 22)) ruins.splice(i, 1); }
   }
@@ -861,10 +873,11 @@
 
   // ---- drawing models -----------------------------------------------------------------
   const M_ROOT = [], M_A = [], M_B = [];
-  let mRoot, mA, mOut, vQ, vS, vP, qY, eTmp;
+  let mRoot, mA, mOut, vQ, qF, vS, vP, qY, eTmp;
   function drawModel(model, X, Y, Z, yaw, sc, side, st) {
     // st: { walk, atk, t, ph, flash, tint, sy, fly }
     qY.setFromAxisAngle(vP.set(0, 1, 0), yaw);
+    if (st.fall) qY.multiply(qF.setFromAxisAngle(vP.set(0, 0, 1), st.fall));
     mRoot.compose(vP.set(X, Y, Z), qY, vS.set(sc, sc * (st.sy || 1), sc));
     const team = TEAM[side] || TEAM[0];
     const walk = st.walk || 0, ph = st.ph || 0, atk = st.atk || 0, t = st.t || 0;
@@ -968,6 +981,152 @@
   R3.theme = 'autumn';
   try { const t = localStorage.getItem('wm-map'); if (t && THEMES[t]) R3.theme = t; } catch (e) { /* storage unavailable */ }
   let terrain = null, hemi = null;
+  // ---- graphics quality and post-processing -------------------------------------------------
+  // The high setting renders twice: once with everything black except glowing parts (so walls
+  // still hide the glow behind them), blurred into a bloom; then the normal picture with the bloom
+  // added, tone mapped, and graded with a per-map colour look and a vignette.
+  const GRADE = {
+    autumn: { sat: 1.1, con: 1.06, tint: [1.04, 1.0, 0.94], vig: 0.32 },
+    forest: { sat: 1.14, con: 1.05, tint: [0.98, 1.03, 0.98], vig: 0.3 },
+    haunted: { sat: 0.9, con: 1.1, tint: [0.92, 0.95, 1.08], vig: 0.5 },
+  };
+  let post = null, postBusy = false, DARK = null;
+  function applyGfx() {
+    if (!renderer) return;
+    const q = R3.gfx, dpr = window.devicePixelRatio || 1;
+    renderer.setPixelRatio(q === 'low' ? 1 : Math.min(dpr, TOUCH && q === 'med' ? 1.75 : 2));
+    sun.castShadow = q !== 'low';
+    const ms = q === 'high' ? 2048 : TOUCH ? 1024 : 2048;
+    if (sun.shadow.mapSize.x !== ms) { sun.shadow.mapSize.set(ms, ms); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
+    AMBK = q === 'low' ? 0.35 : 1; FXK = q === 'low' ? 0.5 : 1;
+    if (q === 'high' && !post && !postBusy) loadPost();
+    if (post) post.size(-1, -1);
+  }
+  R3.setGfx = function (q) {
+    if (!R3.GFX.includes(q)) return;
+    R3.gfx = q;
+    try { localStorage.setItem('wm-gfx', q); } catch (e) { /* ignore */ }
+    applyGfx();
+  };
+  async function loadPost() {
+    postBusy = true;
+    try {
+      const base = new URL('lib/jsm/postprocessing/', document.baseURI).href;
+      const [{ EffectComposer }, { RenderPass }, { UnrealBloomPass }, { OutputPass }, { ShaderPass }] = await Promise.all(
+        ['EffectComposer', 'RenderPass', 'UnrealBloomPass', 'OutputPass', 'ShaderPass'].map((f) => import(base + f + '.js')));
+      DARK = new T.MeshBasicMaterial({ color: 0x000000 });
+      const glowRT = new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType });
+      const glowC = new EffectComposer(renderer, glowRT);
+      glowC.renderToScreen = false;
+      glowC.addPass(new RenderPass(scene, camera));
+      const bloom = new UnrealBloomPass(new T.Vector2(256, 256), 1.1, 0.55, 0.02);
+      glowC.addPass(bloom);
+      const mainRT = new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType, samples: 4 });
+      const mainC = new EffectComposer(renderer, mainRT);
+      mainC.addPass(new RenderPass(scene, camera));
+      const mix = new ShaderPass({
+        uniforms: { tDiffuse: { value: null }, tGlow: { value: glowC.renderTarget2.texture } },
+        vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: 'uniform sampler2D tDiffuse; uniform sampler2D tGlow; varying vec2 vUv; void main(){ gl_FragColor = texture2D(tDiffuse, vUv) + vec4(texture2D(tGlow, vUv).rgb, 0.0); }',
+      });
+      mainC.addPass(mix);
+      mainC.addPass(new OutputPass());
+      const grade = new ShaderPass({
+        uniforms: { tDiffuse: { value: null }, sat: { value: 1 }, con: { value: 1 }, tint: { value: new T.Vector3(1, 1, 1) }, vig: { value: 0.3 }, asp: { value: 1 } },
+        vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: `uniform sampler2D tDiffuse; uniform float sat, con, vig, asp; uniform vec3 tint; varying vec2 vUv;
+          void main(){
+            vec3 c = texture2D(tDiffuse, vUv).rgb;
+            float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+            c = mix(vec3(l), c, sat);
+            c = (c - 0.5) * con + 0.5;
+            c *= tint;
+            vec2 d = (vUv - 0.5) * vec2(asp, 1.0) / max(asp, 1.0);
+            c *= 1.0 - vig * smoothstep(0.25, 0.75, length(d) * 1.25);
+            gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
+          }`,
+      });
+      mainC.addPass(grade);
+      let lw = 0, lh = 0, lp = 0;
+      post = {
+        glowC, mainC, bloom, grade, mix,
+        size(W, H) {
+          if (W < 0) { W = lw; H = lh; lw = 0; }
+          const pr = renderer.getPixelRatio();
+          if (W === lw && H === lh && pr === lp) return;
+          lw = W; lh = H; lp = pr;
+          for (const c of [glowC, mainC]) { c.setPixelRatio(pr); c.setSize(W, H); }
+          bloom.resolution.set(W * pr / 2, H * pr / 2);
+          mix.uniforms.tGlow.value = glowC.readBuffer.texture;
+          grade.uniforms.asp.value = W / Math.max(1, H);
+        },
+      };
+    } catch (e) { post = null; R3.postFailed = String(e); }
+    postBusy = false;
+  }
+  // the glow pass: every mesh that is not marked to glow is drawn black, on a black background
+  const swapped = [];
+  function renderPost(W, H) {
+    post.size(W, H);
+    const g = GRADE[R3.theme] || GRADE.autumn, u = post.grade.uniforms;
+    u.sat.value = g.sat; u.con.value = g.con; u.tint.value.set(g.tint[0], g.tint[1], g.tint[2]); u.vig.value = g.vig;
+    const bg = scene.background, fogC = scene.fog.color.clone();
+    scene.traverse((o) => { if (o.isMesh && !(o.material && o.material.userData && o.material.userData.bloom)) { swapped.push(o, o.material); o.material = DARK; } });
+    scene.background = col('#000000'); scene.fog.color.set(0, 0, 0);
+    const sh = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false;
+    post.glowC.render();
+    renderer.shadowMap.autoUpdate = sh;
+    for (let i = 0; i < swapped.length; i += 2) swapped[i].material = swapped[i + 1];
+    swapped.length = 0;
+    scene.background = bg; scene.fog.color.copy(fogC);
+    post.mix.uniforms.tGlow.value = post.glowC.readBuffer.texture;
+    post.mainC.render();
+  }
+
+  // ---- display-only battle effects: sparks, chips, debris, shock rings, falling soldiers, shake ----
+  const fx = [];
+  let shake = 0;
+  function spawn(geo, kind, x, y, z, vx, vy, vz, life, size, c, grav, grow, spin) {
+    if (fx.length > 900) return;
+    fx.push({ geo, kind, x, y, z, vx, vy, vz, life, age: 0, size, c, grav: grav == null ? 9 : grav, grow: grow || 0, spin: spin || 0, r: Math.random() * 6 });
+  }
+  function sparks(x, y, z, n, c, speed) {
+    for (let i = 0; i < Math.round(n * FXK); i++) {
+      const a = Math.random() * TAU, v = speed * (0.5 + Math.random());
+      spawn('gem', 'glow', x, y, z, Math.cos(a) * v, 1 + Math.random() * 2.5, Math.sin(a) * v, 0.25 + Math.random() * 0.25, 0.07 + Math.random() * 0.05, c, 12);
+    }
+  }
+  function chips(x, y, z, n, c, speed) {
+    for (let i = 0; i < Math.round(n * FXK); i++) {
+      const a = Math.random() * TAU, v = speed * (0.4 + Math.random());
+      spawn('box', 'amb', x, y, z, Math.cos(a) * v, 2 + Math.random() * 3, Math.sin(a) * v, 0.7 + Math.random() * 0.5, 0.1 + Math.random() * 0.14, c, 14, 0, 8);
+    }
+  }
+  function explode(x, z, r, kind) {
+    const c = kind === 'plague' ? col('#8dff6a') : kind === 'fire' ? col('#ff7a2a') : col('#ffd9a0');
+    spawn('sph', 'add', x, 0.5, z, 0, 0, 0, 0.35, r * 0.9, c, 0, r * 5);
+    spawn('disc', 'add', x, 0.15, z, 0, 0, 0, 0.45, r * 0.6, c, 0, r * 9);
+    sparks(x, 0.6, z, 10, c, 5);
+    chips(x, 0.3, z, 8, col('#6a5a48'), 4);
+    for (let i = 0; i < Math.round(4 * FXK); i++) spawn('sph', 'amb', x + (Math.random() - 0.5) * r, 0.5, z + (Math.random() - 0.5) * r, (Math.random() - 0.5), 1.2 + Math.random(), (Math.random() - 0.5), 1.1, 0.4, col('#8a8278'), -0.5, 0.9);
+  }
+  function stepFx(dt) {
+    for (let i = fx.length - 1; i >= 0; i--) {
+      const f = fx[i];
+      f.age += dt;
+      if (f.age >= f.life) { fx[i] = fx[fx.length - 1]; fx.pop(); continue; }
+      f.vy -= f.grav * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.z += f.vz * dt;
+      if (f.y < 0.08 && f.grav > 0) { f.y = 0.08; f.vy *= -0.3; f.vx *= 0.5; f.vz *= 0.5; f.spin *= 0.5; }
+      f.r += f.spin * dt;
+      const k = f.age / f.life, s = f.size + f.grow * k * f.size;
+      if (f.kind === 'add') { const a = 1 - k; prim(f.geo, 'add', f.x, f.y, f.z, s, f.geo === 'disc' ? 0.04 : s, s, 0, null, f.c.r * a * 0.8, f.c.g * a * 0.8, f.c.b * a * 0.8); }
+      else { const sz = f.kind === 'glow' ? s * (1 - k * 0.6) : f.kind === 'amb' && f.grow ? s * Math.sin(Math.min(1, k * 1.2) * Math.PI) : s; prim(f.geo, f.kind, f.x, f.y, f.z, sz, sz, sz, f.r, f.c, 0, 0, 0, f.r * 0.7); }
+    }
+  }
+  // soldiers who die topple over and sink into the ground instead of vanishing
+  const corpses = [];
+  R3._fx = fx; R3._corpses = corpses;
+
   R3.setTheme = function (name) {
     if (!THEMES[name]) return;
     R3.theme = name;
@@ -1164,7 +1323,7 @@
       const skulls = scatter(60, 2000, LANE_HALF + 0.5, 0.8).map((p) => ({ ...p, y: 0.18, s: rr(0.2, 0.3), ry: rnd() * 6, c: '#e6dfc8' }));
       inst(new T.IcosahedronGeometry(1, 1), lit(), skulls, false);
       // glowing things: unlit, so they shine in the gloom
-      const glow = new T.MeshBasicMaterial({ toneMapped: false });
+      const glow = new T.MeshBasicMaterial({ toneMapped: false }); glow.userData.bloom = true;
       const shrooms = scatter(240, 4000, LANE_HALF + 1.2, 1).map((p) => ({ ...p, y: 0.18, s: rr(0.2, 0.34), sy: rr(0.12, 0.2), ry: rnd() * 6, c: pick(th.wisps) }));
       inst(new T.SphereGeometry(1, 8, 4, 0, TAU, 0, Math.PI / 2), glow, shrooms, false);
       const wisps = scatter(90, 3000, LANE_HALF + 3, 2).map((p) => ({ ...p, y: rr(1.2, 3.5), s: rr(0.16, 0.26), c: pick(th.wisps) }));
@@ -1215,12 +1374,13 @@
     sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.04;
     scene.add(sun, sun.target);
     mRoot = new T.Matrix4(); mA = new T.Matrix4(); mOut = new T.Matrix4();
-    vQ = new T.Quaternion(); vS = new T.Vector3(); vP = new T.Vector3(); qY = new T.Quaternion(); eTmp = new T.Euler();
+    vQ = new T.Quaternion(); qF = new T.Quaternion(); vS = new T.Vector3(); vP = new T.Vector3(); qY = new T.Quaternion(); eTmp = new T.Euler();
     buildPath(); buildGrid();
     buildFog(game);
     makeGeos(); makeMats();
     buildTerrain();
     R3.ready = true;
+    applyGfx();
   }
 
   // ---- camera ---------------------------------------------------------------------------
@@ -1302,7 +1462,7 @@
     const R = AMB_R, cx = camT.x, cz = camT.z; // fixed size: zooming must not move anything
     if (R3.theme === 'autumn') {
       const pal = th.trees[0].leaves.map(col);
-      for (let i = 0; i < 520; i++) {
+      for (let i = 0, n = Math.round(520 * AMBK); i < n; i++) {
         const H = 13, vs = 0.55 + hsh(i, 4) * 0.6;
         const y = H - ((rt * vs + hsh(i, 3) * H) % H);
         const X = cx + wrap(hsh(i, 1) * 2 * R + rt * 1.3 + Math.sin(rt * 1.1 + i) * 0.7 - cx, R);
@@ -1312,7 +1472,7 @@
     } else if (R3.theme === 'forest') {
       // birds flying across in small flocks
       const dark = col('#5a4c46');
-      for (let f = 0; f < 9; f++) {
+      for (let f = 0, n = Math.max(2, Math.round(9 * AMBK)); f < n; f++) {
         // each flock flies its own line across the world (it does not follow the camera)
         const dir = f % 2 ? -1 : 1, sp = 5 + hsh(f, 3) * 2;
         const bx = cx + wrap(hsh(f, 4) * 2 * R + dir * sp * rt - cx, R), bz = cz + wrap(hsh(f, 1) * 2 * R - cz, R), by = 9 + hsh(f, 2) * 3;
@@ -1325,7 +1485,7 @@
       }
       // butterflies over the meadows
       const pal = ['#ffd84a', '#ff8ac0', '#ffffff', '#8ac8ff', '#ffa040'].map(col);
-      for (let i = 0; i < 160; i++) {
+      for (let i = 0, n = Math.round(160 * AMBK); i < n; i++) {
         const X = cx + wrap(hsh(i, 1) * 2 * R + Math.sin(rt * 0.45 + i) * 3 + rt * 0.3 - cx, R);
         const Z = cz + wrap(hsh(i, 2) * 2 * R + Math.cos(rt * 0.37 + i * 1.3) * 3 - cz, R);
         const Y = 0.7 + Math.sin(rt * 1.9 + i) * 0.35, a = Math.abs(Math.sin(rt * 14 + i)) * 1.2, yaw = rt * 0.6 + i;
@@ -1333,7 +1493,7 @@
       }
     } else if (R3.theme === 'haunted') {
       // mist creeping along the ground
-      for (let i = 0; i < 150; i++) {
+      for (let i = 0, n = Math.round(150 * AMBK); i < n; i++) {
         const X = cx + wrap(hsh(i, 1) * 2 * R + rt * 0.7 - cx, R);
         const Z = cz + wrap(hsh(i, 2) * 2 * R + Math.sin(rt * 0.2 + i) * 2 - cz, R);
         const pulse = 0.7 + 0.3 * Math.sin(rt * 0.6 + i * 1.7), sx = 6 + hsh(i, 3) * 6, sz = 4 + hsh(i, 4) * 4, q = 0.0028 * pulse; // tiny: additive blending works on the screen (sRGB) values
@@ -1342,7 +1502,7 @@
       }
       // bats flitting overhead
       const bat = col('#141018');
-      for (let i = 0; i < 40; i++) {
+      for (let i = 0, n = Math.round(40 * AMBK); i < n; i++) {
         const dir = i % 2 ? 1 : -1;
         const X = cx + wrap(hsh(i, 1) * 2 * R + dir * rt * 3.2 + Math.sin(rt * 2.1 + i) * 1.5 - cx, R);
         const Z = cz + wrap(hsh(i, 2) * 2 * R + Math.sin(rt * 1.6 + i * 2) * 3 - cz, R);
@@ -1354,6 +1514,7 @@
   }
   // ---- per-frame drawing ------------------------------------------------------------------
   const disp = new Map(); // unit id -> smoothed position, heading, stride
+  const fxSeen = new WeakSet(), hitSeen = new WeakSet();
   let lastFrame = performance.now();
   R3.disp = disp;
   const floBase = new WeakMap();
@@ -1373,7 +1534,16 @@
     ovW = cv.width; ovH = cv.height;
     teamColors();
     placeCamera(view, W, H);
+    // a short shake when something big is destroyed
+    const fdt0 = Math.min(0.1, Math.max(0.001, (performance.now() - (R3._lf || performance.now())) / 1000));
+    R3._lf = performance.now();
+    if (shake > 0.002) {
+      const q = performance.now() / 1000, a = shake * camD * 0.012;
+      camera.position.x += Math.sin(q * 61) * a; camera.position.y += Math.sin(q * 53 + 1) * a * 0.6; camera.position.z += Math.sin(q * 47 + 2) * a;
+      shake *= Math.exp(-fdt0 * 7);
+    } else shake = 0;
     const fogOn = !ui.noFog;
+    R3.fogOn = fogOn;
     updateFog(game, fogOn);
     const me = game.me || 0;
     const t = game.time, rt = performance.now() / 1000;
@@ -1426,6 +1596,12 @@
       drawModel(model, p.x, 0, p.z, 0, 1, b.side, { t: rt, sy: (building ? Math.max(0.08, b.progress) : 1) * tall, roll: rt * 1.5 });
       if (!building && lv > 1) drawModel(levelModel(b.type, fac, lv), p.x, 0, p.z, 0, 1, b.side, { t: rt, sy: tall });
       if (!building) damageFx(b, p.x, p.z, model.top * tall, rt);
+      if (b.hitFlash > 0.1 && !hitSeen.has(b)) {
+        hitSeen.add(b);
+        const yy = 0.6 + Math.random() * model.top * 0.6, a = Math.random() * TAU, r = b.type === 'keep' ? 1.8 : 0.9;
+        chips(p.x + Math.cos(a) * r, yy, p.z + Math.sin(a) * r, 3, col(fac === 'orcs' ? '#6a4628' : fac === 'undead' ? '#5e587a' : '#d8d0c2'), 2.2);
+        sparks(p.x + Math.cos(a) * r, yy, p.z + Math.sin(a) * r, 3, col('#ffd27a'), 2.5);
+      } else if (b.hitFlash <= 0.1) hitSeen.delete(b);
       if (building) {
         const h = 0.3 + 2.3 * b.progress, c = col('#7a5532');
         for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) prim('box', 'lit', p.x + dx, h / 2 + 0.2, p.z + dz, 0.08, h, 0.08, 0, c);
@@ -1465,9 +1641,10 @@
       const model = unitModel(u.type, u.level || 1);
       let d = disp.get(u.id);
       if (!d) {
-        d = { x: p.x, z: p.z, vx: 0, vz: 0, yaw: yawAt(u.x) + (u.face < 0 ? Math.PI : 0), walk: u.moving ? 1 : 0, ph: u.anim };
+        d = { x: p.x, z: p.z, vx: 0, vz: 0, yaw: yawAt(u.x) + (u.face < 0 ? Math.PI : 0), walk: u.moving ? 1 : 0, ph: u.anim, hf: 0 };
         disp.set(u.id, d);
       }
+      d.u = u;
       // jumps (a raised skeleton, a big shove) are not smoothed
       if ((p.x - d.x) ** 2 + (p.z - d.z) ** 2 > 9) { d.x = p.x; d.z = p.z; }
       const nx = d.x + (p.x - d.x) * kPos, nz = d.z + (p.z - d.z) * kPos;
@@ -1483,10 +1660,26 @@
       d.ph += Math.min(8, Math.sqrt(d.vx * d.vx + d.vz * d.vz)) * fdt * 0.3;
       const sc = 1.25 * (1 + 0.07 * ((u.level || 1) - 1)) * (WM.UNITS[u.type].radius >= 16 ? 1.08 : 1);
       const lift = model.fly ? 2.6 + Math.sin(u.anim * 2.6) * 0.3 : 0;
+      d.sc = sc; d.lift = lift;
+      if (u.hitFlash > d.hf + 0.03) sparks(d.x, lift + model.top * sc * 0.55, d.z, 4, col(u.side === me ? '#ffe08a' : '#ffb870'), 2.4);
+      d.hf = u.hitFlash;
       drawModel(model, d.x, lift, d.z, d.yaw, sc, u.side, { walk: d.walk, ph: d.ph, atk: u.attackAnim ? u.attackAnim / 0.18 : 0, t: u.anim, flash: u.hitFlash > 0, roll: d.ph * 6 });
       if (u.plague > 0) for (let i = 0; i < 3; i++) { const k = (u.anim * 0.8 + i / 3) % 1; prim('sph', 'add', d.x + (i - 1) * 0.3, lift + model.top * sc + k * 0.8, d.z, 0.16 + k * 0.1, 0.16 + k * 0.1, 0.16 + k * 0.1, 0, null, 0.3 * (1 - k), 0.8 * (1 - k), 0.2 * (1 - k)); }
     }
-    for (const id of disp.keys()) if (!alive.has(id)) disp.delete(id);
+    for (const [id, d] of disp) {
+      if (alive.has(id)) continue;
+      disp.delete(id);
+      if (d.u && d.u.hp <= 0 && corpses.length < 80) corpses.push({ type: d.u.type, level: d.u.level || 1, side: d.u.side, x: d.x, z: d.z, yaw: d.yaw, sc: d.sc || 1.25, y: d.lift || 0, vy: 0, age: 0, dir: Math.random() < 0.5 ? 1 : -1 });
+    }
+    for (let i = corpses.length - 1; i >= 0; i--) {
+      const c = corpses[i];
+      c.age += fdt;
+      if (c.age > 1.6) { corpses.splice(i, 1); continue; }
+      if (c.y > 0) { c.vy -= 14 * fdt; c.y = Math.max(0, c.y + c.vy * fdt); }
+      const k = Math.min(1, c.age / 0.45), fall = c.dir * (Math.PI / 2) * (1 - (1 - k) * (1 - k)) * (c.dir > 0 ? 1 : 0.92);
+      const sink = c.age > 0.9 ? (c.age - 0.9) * 0.9 : 0;
+      drawModel(unitModel(c.type, c.level), c.x, c.y - sink, c.z, c.yaw, c.sc, c.side, { fall, t: 0 });
+    }
     // builders
     for (const s of [0, 1]) {
       const bd = game.sides[s].builder;
@@ -1537,6 +1730,7 @@
       const k = e.t / e.life;
       map(e.x, e.y, p);
       if (e.type === 'boom') {
+        if (!fxSeen.has(e)) { fxSeen.add(e); explode(p.x, p.z, Math.max(0.6, e.r / U), e.plague ? 'plague' : e.fire ? 'fire' : 'rock'); if (e.r / U > 1.5) shake = Math.max(shake, 0.25); }
         const r = (e.r / U) * (0.5 + 0.7 * k) * 1.2, f = 1 - k;
         if (e.plague) prim('sph', 'add', p.x, 0.4, p.z, r * 2, r * 1.2, r * 2, 0, null, 0.3 * f, 0.8 * f, 0.2 * f);
         else if (e.fire) prim('sph', 'add', p.x, 0.4, p.z, r * 2, r * 1.2, r * 2, 0, null, 1.0 * f, 0.45 * f, 0.1 * f);
@@ -1559,9 +1753,11 @@
         prim('box', 'lit', p.x, 0.4 + Math.sin(k * Math.PI) * 1.4, p.z, 0.22, 0.16, 0.22, e.t * 8, col('#8a7a62'), 0, 0, 0, e.t * 6);
       }
     }
+    stepFx(fdt0);
     if (!R3.noAmbience) ambience(rt);
     endPools();
-    renderer.render(scene, camera);
+    if (R3.gfx === 'high' && post) renderPost(W, H);
+    else renderer.render(scene, camera);
 
     // ---- overlay on the 2D canvas: bars, rings, numbers --------------------------------
     ctx.setTransform(1, 0, 0, 1, 0, 0);
