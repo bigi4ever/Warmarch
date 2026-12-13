@@ -88,3 +88,7 @@ The keep pays base income every 20 s. Each building upgrades twice (stronger uni
 - `src/render3d.js` — the 3D view (Three.js): winding road, forest, models built from simple shapes, fog of war
 - `lib/three.min.js` — Three.js r187 (MIT licence, see `lib/THREE-LICENSE.txt`)
 - `src/main.js` — input, camera, HUD, minimap and game loop
+
+## Balance
+
+`node test/balance.js` lets the AI play itself in every pairing of peoples, from both sides of the map, and prints win rates with 95% ranges plus per-soldier figures. Both sides earn the same, as in a match between two players. Options: `--games=100` per pairing and side, `--difficulty=hard`, `--minutes=15`, `--jobs=4`, `--out=report.md`, and `--set=bonearcher.plague=0,knight.hp=300` to try a change without editing the game.
