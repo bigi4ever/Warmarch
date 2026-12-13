@@ -61,7 +61,7 @@ Object.assign(WM.UNITS, {
 // ---- The undead: swarms, plague that eats a share of health, raised dead ----
 Object.assign(WM.UNITS, {
   skeleton:   { names: ['Skeleton', 'Skeleton Warrior', 'Bone Knight'], hp: 80, armor: 1, dmg: 9, range: 22, cd: 1.0, speed: 82, radius: 11, bounty: 3, undead: true, sfx: 'sword' },
-  bonearcher: { names: ['Bone Archer', 'Grave Archer', 'Death Archer'], hp: 65, armor: 0, dmg: 10, range: 155, cd: 1.1, speed: 80, radius: 11, bounty: 5, proj: 'arrow', undead: true, sfx: 'bow', plague: 0},
+  bonearcher: { names: ['Bone Archer', 'Grave Archer', 'Death Archer'], hp: 65, armor: 0, dmg: 10, range: 155, cd: 1.1, speed: 80, radius: 11, bounty: 5, proj: 'arrow', undead: true, sfx: 'bow', plague: 0.02 },
   bonepike:   { names: ['Bone Pikeman', 'Grave Guard', 'Crypt Lord'], hp: 105, armor: 2, dmg: 10, range: 34, cd: 1.0, speed: 82, radius: 12, bounty: 6, vsMounted: 2.5, undead: true, sfx: 'stab', plague: 0},
   ghoul:      { names: ['Ghoul', 'Ghast', 'Flesh Fiend'],             hp: 140, armor: 0, dmg: 14, range: 22,  cd: 0.7, speed: 110, radius: 12, bounty: 7,  lifesteal: 0.5, plague: 0.03, undead: true, sfx: 'stab' },
   deathrider: { names: ['Death Rider', 'Dread Knight', 'Doom Rider'], hp: 300, armor: 3, dmg: 19, range: 26,  cd: 1.2, speed: 120, radius: 16, bounty: 14, mounted: true, plague: 0.03, undead: true, sfx: 'sword' },
@@ -105,7 +105,7 @@ WM.FACTIONS = {
     counts: { barracks: 3, warlodge: 2 },
     b: {
       barracks: ['Crypt', 'Three skeletons. Weak alone, deadly in a swarm.'],
-      range: ['Ossuary', 'Two bone archers.'],
+      range: ['Ossuary', 'Two bone archers whose arrows spread plague.'],
       pikeyard: ['Barrow', 'Two bone pikemen. Deal 2.5× damage to riders.'],
       warlodge: ['Ghoul Pit', 'Two fast ghouls that heal by biting and spread plague.'],
       stable: ['Dread Stable', 'A death rider whose strikes spread plague.'],

@@ -87,7 +87,7 @@ function netBattle(seed, factions, opts) {
 console.log('3. two clients through a laggy relay');
 for (const [seed, lat, jit] of [[11, 0.03, 0.02], [12, 0.08, 0.06], [13, 0.15, 0.1], [14, 0.25, 0.2]]) {
   const f = [FACS[seed % 3], FACS[(seed + 2) % 3]];
-  const r = netBattle(seed, f, { latency: lat, jitter: jit, seconds: 480 });
+  const r = netBattle(seed, f, { latency: lat, jitter: jit, seconds: 900 });
   const [a, b] = r.clients;
   const same = a.ls.turn === b.ls.turn && WM.checksum(a.g) === WM.checksum(b.g);
   ok(same && a.desync == null && b.desync == null,
