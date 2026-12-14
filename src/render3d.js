@@ -1045,7 +1045,7 @@
   const THEMES = {
     autumn: {
       bg: '#f0c27a', sky: '#fff1d6', grd: '#8a5a7a', hemi: 1.15, sunC: '#fff0d4', sunI: 2.4, exposure: 1.05,
-      ground: ['#e48a3c', '#d9733a', '#eaa24a'], road: ['#e2a656', '#f2c776', '#f8d68e'], tiles: ['#c9bfa8', '#bcb29a'], slab: '#8f887a',
+      ground: ['#e48a3c', '#d9733a', '#eaa24a'], road: ['#e2a656', '#f2c776', '#f8d68e'], yard: ['#a8774e', '#9a6c46', '#b48658'], yardLine: '#5a3a22',
       water: '#4a8aa0', reeds: ['#a8a050', '#8a8a3a', '#c4a44a'],
       trees: [{ kind: 'birch', n: 950, leaves: ['#f6c23e', '#f29a2e', '#e8622c', '#fbd45a', '#f4b02f'] }],
       tufts: ['#b9c25a', '#d9b24a'], rocks: ['#8a8592', '#6f6a78'], pillar: '#7d7a8c',
@@ -1053,7 +1053,7 @@
     forest: {
       water: '#3a86a8', reeds: ['#6a8a3a', '#7a9a44', '#5a7a30'],
       bg: '#bfe0ee', sky: '#f4fbff', grd: '#4f6a3a', hemi: 1.2, sunC: '#fff6e0', sunI: 2.5, exposure: 1.05,
-      ground: ['#5c9a3c', '#4c8a32', '#74ad48'], road: ['#b8925a', '#cfaa70', '#dcbd86'], tiles: ['#c4c0b0', '#b6b2a2'], slab: '#7f7a6c',
+      ground: ['#5c9a3c', '#4c8a32', '#74ad48'], road: ['#b8925a', '#cfaa70', '#dcbd86'], yard: ['#9a8a5c', '#8a7a4e', '#a8986a'], yardLine: '#3e3420',
       trees: [{ kind: 'oak', n: 520, leaves: ['#3f8a34', '#4f9a3a', '#5aa844', '#367a2e'] }, { kind: 'pine', n: 420, leaves: ['#2e6a3a', '#245a32', '#3a7a42'] }],
       tufts: ['#6aa842', '#8ac24e'], rocks: ['#9a9a92', '#80807a'], pillar: '#8a9080',
       flowers: ['#ff7ab0', '#ffffff', '#ffd84a', '#b48aff', '#ff5a4a', '#7ac8ff'], bushes: ['#3f8a34', '#4c9a3a', '#2f7a30'],
@@ -1061,7 +1061,7 @@
     haunted: {
       water: '#2f4a44', reeds: ['#4a4a3a', '#5a5444', '#3e4038'],
       bg: '#3d3554', sky: '#b8b0e8', grd: '#3a3040', hemi: 1.3, sunC: '#c4d2ff', sunI: 1.9, exposure: 1.2,
-      ground: ['#4f4a5a', '#433e50', '#5e576a'], road: ['#6e655a', '#857a6a', '#958876'], tiles: ['#8a8496', '#7c7688'], slab: '#4c4658',
+      ground: ['#4f4a5a', '#433e50', '#5e576a'], road: ['#6e655a', '#857a6a', '#958876'], yard: ['#5e5666', '#544c5c', '#6a6272'], yardLine: '#25202c',
       trees: [{ kind: 'dead', n: 700, leaves: ['#2a2228', '#342a30', '#1e1a1e'] }],
       tufts: ['#6a6450', '#5a5444'], rocks: ['#5a5664', '#4a4654'], pillar: '#4e4a5c',
       graves: true, wisps: ['#8dff6a', '#6affc8', '#b48aff'],
@@ -1218,6 +1218,8 @@
   const DUST = { autumn: '#d8a86a', forest: '#b8a88a', haunted: '#7a7488' };
   R3._fx = fx; R3._corpses = corpses;
 
+  const yardGrids = [];
+  let yardFade = 0;
   R3.setTheme = function (name) {
     if (!THEMES[name]) return;
     R3.theme = name;
@@ -1348,23 +1350,63 @@
     ribbon(LANE_HALF + 0.6, 0.05, th.road[1], 0.04);
     ribbon(LANE_HALF * 0.45, 0.06, th.road[2], 0.18);
 
-    // the two territories: a paved courtyard of build tiles
-    const tiles = [], o = {};
+    // the two territories: a patch of trodden earth with a ragged, natural edge that fades
+    // into the land, and a faint grid scratched into it to show where each building goes
+    // The grid only shows while you are placing a building (see yardGrids in render).
+    const o = {}, yardCols = th.yard;
+    yardGrids.length = 0;
     for (const s of [0, 1]) {
-      for (let c = 0; c < WM.COLS; c++) for (let r = 0; r < WM.ROWS; r++) {
-        const p = WM.cellCenter(s, c, r); map(p.x, p.y, o);
-        tiles.push({ x: o.x, z: o.z, c: (c + r) % 2 ? th.tiles[0] : th.tiles[1] });
+      const zx = WM.ZONE_X[s], zw = WM.COLS * WM.CELL, zh = WM.ROWS * WM.CELL, zy = WM.ZONE_TOP;
+      const M = 70, STEP = 10, nx = Math.ceil((zw + 2 * M) / STEP), ny = Math.ceil((zh + 2 * M) / STEP);
+      const yA = col(yardCols[0]), yB = col(yardCols[1]), yC = col(yardCols[2]), tmp = new T.Color();
+      const v = [], c = [], idx = [];
+      for (let iy = 0; iy <= ny; iy++) for (let ix = 0; ix <= nx; ix++) {
+        const lx = zx - M + ix * STEP, ly = zy - M + iy * STEP;
+        // how far outside the build rectangle, against a wobbly edge
+        const dx = Math.max(zx - lx, 0, lx - zx - zw), dy = Math.max(zy - ly, 0, ly - zy - zh), d = Math.hypot(dx, dy);
+        const wob = 26 + 16 * Math.sin(lx * 0.031 + ly * 0.017 + s * 3) + 12 * Math.sin(ly * 0.053 - lx * 0.021) + 8 * Math.sin((lx + ly) * 0.11);
+        let a = 1 - Math.min(1, Math.max(0, (d - wob + 14) / 28));
+        a = a * a * (3 - 2 * a);
+        map(lx, ly, o);
+        v.push(o.x, Math.max(0, height(o.x, o.z)) + 0.045, o.z);
+        const n = (Math.sin(lx * 0.045 + ly * 0.02) + Math.sin(ly * 0.07 - lx * 0.03) + 2) / 4, j = 1 + (rnd() - 0.5) * 0.08;
+        tmp.copy(yB).lerp(n < 0.5 ? yA : yC, Math.abs(n - 0.5) * 2);
+        c.push(tmp.r * j, tmp.g * j, tmp.b * j, a * 0.92);
       }
-    }
-    const tm = add(new T.InstancedMesh(new T.BoxGeometry(WM.CELL / U - 0.12, 0.16, WM.CELL / U - 0.12), fogify(new T.MeshLambertMaterial()), tiles.length));
-    const mm = new T.Matrix4();
-    tiles.forEach((t, i) => { mm.makeTranslation(t.x, 0.08, t.z); tm.setMatrixAt(i, mm); tm.setColorAt(i, col(t.c)); });
-    tm.receiveShadow = true;
-    for (const s of [0, 1]) {
-      const zx = WM.ZONE_X[s], zw = WM.COLS * WM.CELL, zh = WM.ROWS * WM.CELL;
-      map(zx + zw / 2, WM.ZONE_TOP + zh / 2, o);
-      const slab = add(new T.Mesh(new T.BoxGeometry(zw / U + 0.7, 0.12, zh / U + 0.7), fogify(new T.MeshLambertMaterial({ color: th.slab }))));
-      slab.position.set(o.x, 0.04, o.z); slab.receiveShadow = true;
+      for (let iy = 0; iy < ny; iy++) for (let ix = 0; ix < nx; ix++) {
+        const k = iy * (nx + 1) + ix;
+        idx.push(k, k + nx + 1, k + 1, k + 1, k + nx + 1, k + nx + 2);
+      }
+      const g = new T.BufferGeometry();
+      g.setAttribute('position', new T.Float32BufferAttribute(v, 3));
+      g.setAttribute('color', new T.Float32BufferAttribute(c, 4));
+      g.setIndex(idx); g.computeVertexNormals();
+      const ym = new T.MeshLambertMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+      ym.userData.grain = 'world';
+      const yard = add(new T.Mesh(g, fogify(ym)));
+      yard.receiveShadow = true; yard.renderOrder = 1;
+      // the grid: thin dark lines along the cell edges, a little fainter at the outer edge
+      const gv = [], gc = [], lw = 2.2, gcol = col(th.yardLine);
+      const seg = (x0, y0, x1, y1, al) => {
+        const n = Math.max(1, Math.round(Math.hypot(x1 - x0, y1 - y0) / 15));
+        for (let k = 0; k < n; k++) {
+          if (k % 2) continue; // dashed, like chalk marks
+          const ax = x0 + (x1 - x0) * k / n, ay = y0 + (y1 - y0) * k / n, bx = x0 + (x1 - x0) * (k + 1) / n, by = y0 + (y1 - y0) * (k + 1) / n;
+          const px = (y1 - y0) ? lw : 0, py = (x1 - x0) ? lw : 0;
+          const q = [[ax - px, ay - py], [bx - px, by - py], [bx + px, by + py], [ax + px, ay + py]].map(([qx, qy]) => { map(qx, qy, o); return [o.x, Math.max(0, height(o.x, o.z)) + 0.07, o.z]; });
+          for (const t of [0, 1, 2, 0, 2, 3]) { gv.push(...q[t]); gc.push(gcol.r, gcol.g, gcol.b, al); }
+        }
+      };
+      for (let cc = 0; cc <= WM.COLS; cc++) seg(zx + cc * WM.CELL, zy, zx + cc * WM.CELL, zy + zh, cc === 0 || cc === WM.COLS ? 0.22 : 0.3);
+      for (let r = 0; r <= WM.ROWS; r++) seg(zx, zy + r * WM.CELL, zx + zw, zy + r * WM.CELL, r === 0 || r === WM.ROWS ? 0.22 : 0.3);
+      const gg = new T.BufferGeometry();
+      gg.setAttribute('position', new T.Float32BufferAttribute(gv, 3));
+      gg.setAttribute('color', new T.Float32BufferAttribute(gc, 4));
+      const gm = new T.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+      gm.opacity = 0;
+      const grid = add(new T.Mesh(gg, fogify(gm)));
+      grid.renderOrder = 2; grid.visible = false;
+      yardGrids[s] = grid;
     }
 
     // instanced scenery: each kind of thing is one batch
@@ -1760,13 +1802,23 @@
     const p = {};
     beginPools();
 
-    // territory borders in the side colours
+    // territory markers: stakes with ribbons in the side colours along the edge of each territory
     for (const s of [0, 1]) {
-      const zx = WM.ZONE_X[s], zw = WM.COLS * WM.CELL, zh = WM.ROWS * WM.CELL, c = TEAM[s].D;
-      map(zx + zw / 2, WM.ZONE_TOP - 8, p); prim('box', 'lit', p.x, 0.16, p.z, zw / U + 0.8, 0.2, 0.22, 0, c);
-      map(zx + zw / 2, WM.ZONE_TOP + zh + 8, p); prim('box', 'lit', p.x, 0.16, p.z, zw / U + 0.8, 0.2, 0.22, 0, c);
-      map(zx - 8, WM.ZONE_TOP + zh / 2, p); prim('box', 'lit', p.x, 0.16, p.z, 0.22, 0.2, zh / U + 0.8, 0, c);
-      map(zx + zw + 8, WM.ZONE_TOP + zh / 2, p); prim('box', 'lit', p.x, 0.16, p.z, 0.22, 0.2, zh / U + 0.8, 0, c);
+      const zx = WM.ZONE_X[s], zw = WM.COLS * WM.CELL, zh = WM.ROWS * WM.CELL, zy = WM.ZONE_TOP, c = TEAM[s].T;
+      const pts = [];
+      for (let cc = 0; cc <= WM.COLS; cc++) pts.push([zx + cc * WM.CELL, zy - 6], [zx + cc * WM.CELL, zy + zh + 6]);
+      for (let r = 2; r < WM.ROWS; r += 2) pts.push([zx - 6, zy + r * WM.CELL], [zx + zw + 6, zy + r * WM.CELL]);
+      for (const [px, py] of pts) {
+        map(px, py, p);
+        prim('box', 'lit', p.x, 0.45, p.z, 0.09, 0.9, 0.09, 0, col('#6a4a2a'));
+        prim('box', 'lit', p.x + 0.22, 0.76, p.z, 0.3, 0.22, 0.02, Math.sin(rt * 3 + px * 0.01) * 0.15, c);
+      }
+    }
+    // the build grid fades in while you place a building, and away once it is placed
+    {
+      const want = ui.placing && (ui.placing !== 'keep' || game.phase === 'setup') ? 1 : 0;
+      yardFade += (want - yardFade) * Math.min(1, fdt0 * 10);
+      yardGrids.forEach((gr, s) => { if (!gr) return; gr.material.opacity = s === me ? yardFade : 0; gr.visible = gr.material.opacity > 0.01; });
     }
 
     const seeEnemy = (e) => !fogOn || e.side === me || game.isVisible(e.x, e.y);
