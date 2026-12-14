@@ -69,27 +69,22 @@
       return p;
     }
 
-    // what the enemy fields, to pick a counter
-    enemyMix() {
-      const m = { mounted: 0, ranged: 0, infantry: 0, total: 0 };
-      for (const u of this.g.units) {
-        if (u.side === this.side) continue;
-        const d = WM.UNITS[u.type];
-        m.total++;
-        if (d.mounted) m.mounted++;
-        else if (d.range > 60) m.ranged++;
-        else m.infantry++;
-      }
-      return m;
+    // what the enemy fields, by kind of soldier: its army, and the buildings that will make more
+    enemyKinds() {
+      const k = {};
+      for (const u of this.g.units) if (u.side !== this.side) { const r = WM.UNITS[u.type].role; k[r] = (k[r] || 0) + 1; }
+      for (const b of this.g.buildings) if (b.side !== this.side && WM.ROLES[b.type]) k[WM.ROLES[b.type]] = (k[WM.ROLES[b.type]] || 0) + 2;
+      return k;
     }
 
     counterPick(cheap) {
-      const g = this.g, mix = this.enemyMix();
-      const riders = g.buildings.filter((b) => b.side !== this.side && (b.type === 'stable' || b.type === 'aerie')).length;
+      const g = this.g, kinds = this.enemyKinds();
       const w = Object.assign({}, this.level.smart ? ARMY_SMART : ARMY);
-      w.pikeyard += riders * 1.5 + mix.mounted * 0.6;
-      w.stable += mix.ranged * 0.35; w.warlodge += mix.ranged * 0.3;
-      w.magetower += mix.infantry * 0.25; w.range += mix.infantry * 0.2;
+      // favour the soldiers that hit hardest what the enemy fields (WM.COUNTERS, the same for every people)
+      for (const t of Object.keys(w)) {
+        const vs = WM.COUNTERS[WM.ROLES[t]] || {};
+        for (const r in vs) w[t] += (kinds[r] || 0) * (vs[r] - 1) * 0.3;
+      }
       const enemyTowers = g.buildings.filter((b) => b.side !== this.side && b.type === 'tower').length;
       w.workshop += enemyTowers * 0.8;
       const army = this.mine().filter((b) => WM.BUILDINGS[b.type].unit).length;

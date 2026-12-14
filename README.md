@@ -29,13 +29,26 @@ The map is three screens long. The enemy base starts hidden in fog; your soldier
 
 ## Peoples
 
-Pick your people on the start screen. The enemy's people is random. Every people uses the same building slots and costs, but trains different soldiers, and each one counters another:
+Pick your people on the start screen. The enemy's people is random. Every people uses the same building slots and costs and fields the same nine kinds of soldier, so no people is built to beat another. Counters go by kind of soldier and are the same for everyone:
 
-**Kingdom beats Undead, Undead beats Orcs, Orcs beat Kingdom.**
+| Soldier | Strong against |
+|---|---|
+| Infantry (Barracks) | pikes ×1.5 |
+| Archers (Archery Range) | flyers ×1.75 |
+| Pikes (Pike Yard) | riders ×2.5 |
+| Brutes (War Lodge) | infantry ×1.5, and their blows ignore armour |
+| Riders (Stable) | archers, casters and healers ×1.75 |
+| Casters (Mage Tower) | brutes ×1.5; blasts hit groups and burn a share of health |
+| Flyers (Aerie) | siege ×2 |
+| Siege (Workshop) | buildings ×3 |
 
-- **Kingdom**: armoured soldiers, knights and healing clerics. Holy damage (knights, mages, clerics) hits the undead hard, and clerics cure plague.
-- **Orcs**: no armour, but their axes pierce armour. Blood Pit warriors cleave several foes at once, War Drums make nearby orcs hit 25% harder and heal, grunts and wolf riders smash buildings. Wolf riders, axe throwers, shamans with fireballs, vultures and boulder throwers.
-- **Undead**: cheap skeletons that come in numbers, and plague that drains a share of max HP (so it hurts big orcs most). Ghouls and wraiths steal life, necromancers raise fallen soldiers as skeletons. Undead are immune to plague.
+Each people has its own style:
+
+- **Kingdom**: armour. Small blows barely hurt; clerics heal and cure burns.
+- **Orcs**: big health pools and heavy blows, little armour. Bloodragers cleave several foes at once, War Drums make nearby orcs hit 25% harder and heal.
+- **Undead**: numbers and stolen life. Skeletons come three at a time, bone archers, ghouls and wraiths drain life, necromancers raise fallen soldiers as skeletons.
+
+`node test/balance.js` measures how fair the peoples are (see Balance below).
 
 The table below shows the Kingdom names. Orcs and Undead have their own name for each slot (for example, the Barracks is a War Camp or a Crypt).
 

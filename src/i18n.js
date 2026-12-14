@@ -19,7 +19,8 @@
       placeKeepHelp: 'Tap anywhere in your blue territory. At the front it guards the buildings behind it; at the back your buildings shield it.',
       yourKeep: 'Your keep', enemyKeep: 'Enemy keep', health: 'Health',
       keepHelp: 'Shoots arrows at attackers. If every building falls, the battle is lost.',
-      sends: 'Sends', unitHpDmg: 'Unit hp / dmg', unitHpDmgRange: 'Unit hp / dmg / range', perWave: '+{n} per wave', damage: 'Damage',
+      sends: 'Sends', unitHpDmg: 'Unit hp / dmg', unitHpDmgRange: 'Unit hp / dmg / range', strongVs: 'Strong against',
+      role_infantry: 'infantry', role_ranged: 'archers', role_pike: 'pikes', role_heavy: 'brutes', role_mounted: 'riders', role_caster: 'casters', role_support: 'healers', role_flyer: 'flyers', role_siege: 'siege', perWave: '+{n} per wave', damage: 'Damage',
       waitBuilder: 'Waiting for builder', building: 'Under construction', level: 'Level {n}', enemyDot: 'Enemy · ',
       upgrade: 'Upgrade · {n}', maxLevel: 'Max level', cancel: 'Cancel · +{n}', sell: 'Sell · +{n}',
       cancelHint: 'Right-click or Esc to cancel.',
@@ -57,7 +58,8 @@
       placeKeepHelp: 'הקישו בכל מקום בשטח הכחול. בחזית הוא שומר על המבנים שמאחוריו; מאחור המבנים שלכם מגינים עליו.',
       yourKeep: 'המבצר שלכם', enemyKeep: 'מבצר האויב', health: 'חיים',
       keepHelp: 'יורה חיצים בתוקפים. אם כל המבנים נופלים, הקרב אבוד.',
-      sends: 'שולח', unitHpDmg: 'חיים / נזק ליחידה', unitHpDmgRange: 'חיים / נזק / טווח', perWave: '⁦+{n}⁩ לכל גל', damage: 'נזק',
+      sends: 'שולח', unitHpDmg: 'חיים / נזק ליחידה', unitHpDmgRange: 'חיים / נזק / טווח', strongVs: 'חזק נגד',
+      role_infantry: 'חי״ר', role_ranged: 'קלעים', role_pike: 'רמחים', role_heavy: 'לוחמים כבדים', role_mounted: 'רוכבים', role_caster: 'מטילי לחשים', role_support: 'תומכים', role_flyer: 'מעופפים', role_siege: 'מכונות מצור', perWave: '⁦+{n}⁩ לכל גל', damage: 'נזק',
       waitBuilder: 'ממתין לבנאי', building: 'בבנייה', level: 'רמה {n}', enemyDot: 'אויב · ',
       upgrade: 'שדרוג · {n}', maxLevel: 'רמה מרבית', cancel: 'ביטול · ⁦+{n}⁩', sell: 'מכירה · ⁦+{n}⁩',
       cancelHint: 'קליק ימני או Esc לביטול.',
@@ -83,11 +85,11 @@
     buildings: {
       barracks: ['קסרקטין', 'שני לוחמי חרב חסונים.'],
       range: ['מטווח קשתים', 'שני קשתים. שבירים, אבל פוגעים חזק.'],
-      pikeyard: ['חצר הרמחים', 'שני נושאי רומח. נזק פי 2.5 לרוכבים.'],
-      warlodge: ['בקתת הלוחמים', 'ברסרקר מהיר שמכה חזק מאוד, אבל בלי שריון.'],
-      stable: ['אורווה', 'אביר מהיר ומשוריין. מכות קדושות פוגעות בעל-מתים.'],
-      magetower: ['מגדל הקוסמים', 'קוסם שכדורי האש שלו פוגעים בקבוצות ושורפים על-מתים.'],
-      temple: ['מקדש', 'כוהן שמרפא חיילים, מרפא מגפה ומכה בעל-מתים.'],
+      pikeyard: ['חצר הרמחים', 'שני נושאי רומח.'],
+      warlodge: ['בקתת הלוחמים', 'ברסרקר מהיר שהגרזן שלו מתעלם משריון. בלי שריון בעצמו.'],
+      stable: ['אורווה', 'אביר מהיר ומשוריין.'],
+      magetower: ['מגדל הקוסמים', 'קוסם שכדורי האש שלו פוגעים בקבוצות ושורפים.'],
+      temple: ['מקדש', 'כוהן שמרפא חיילים ומרפא כוויות ומגפה.'],
       aerie: ['קן הגריפונים', 'רוכב גריפון מעופף. מהיר, עף מעל מבנים.'],
       workshop: ['סדנת מצור', 'טווח ארוך, נזק משולש למבנים.'],
       tower: ['מגדל שמירה', 'יורה באויבים שמגיעים לבסיס שלכם.'],
@@ -124,12 +126,12 @@
     },
     fbuildings: {
       orcs: {
-        barracks: ['מחנה מלחמה', 'שני גראנטים קשוחים. הגרזנים שלהם מתעלמים משריון.'],
-        range: ['מטווח גרזנים', 'שני זורקי גרזנים. טווח קצר; הגרזנים מתעלמים משריון.'],
-        pikeyard: ['בקתת הציידים', 'שני לוכדים. נזק פי 2.5 לרוכבים.'],
-        warlodge: ['בור הדם', 'משתולל דם שכל מכה שלו פוגעת בכל מי שסביבו.'],
-        stable: ['מאורת הזאבים', 'רוכב זאב מהיר שהלהב שלו מתעלם משריון.'],
-        magetower: ['בקתת השמאן', 'שמאן אש שהפיצוצים שלו פוגעים בקבוצות.'],
+        barracks: ['מחנה מלחמה', 'שני גראנטים קשוחים.'],
+        range: ['מטווח גרזנים', 'שני זורקי גרזנים. טווח קצר יותר, יותר חיים.'],
+        pikeyard: ['בקתת הציידים', 'שני לוכדים.'],
+        warlodge: ['בור הדם', 'משתולל דם שמכותיו מתעלמות משריון ופוגעות בכל מי שסביבו.'],
+        stable: ['מאורת הזאבים', 'רוכב זאב מהיר.'],
+        magetower: ['בקתת השמאן', 'שמאן אש שהפיצוצים שלו פוגעים בקבוצות ושורפים.'],
         temple: ['תופי המלחמה', 'מתופף. בני ברית סביבו מכים חזק יותר ב־25% ומתרפאים לאט.'],
         aerie: ['קן העיטים', 'רוכב עיט מעופף. עף מעל מבנים.'],
         workshop: ['סדנת הסלעים', 'משליך סלעים: טווח ארוך, נזק משולש למבנים.'],
@@ -138,14 +140,14 @@
       },
       undead: {
         barracks: ['קריפטה', 'שלושה שלדים. חלשים לבד, קטלניים בנחיל.'],
-        range: ['בית העצמות', 'שני קשתי עצמות שהחצים שלהם מפיצים מגפה.'],
-        pikeyard: ['תל הקבורה', 'שני רמחי עצמות. נזק פי 2.5 לרוכבים.'],
-        warlodge: ['בור הגולים', 'שני גולים מהירים שמתרפאים מנשיכות ומפיצים מגפה.'],
-        stable: ['אורוות האימה', 'רוכב מוות שמכותיו מפיצות מגפה.'],
-        magetower: ['צריח הקללות', 'מקלל שקליעי המגפה שלו פוגעים בקבוצות.'],
+        range: ['בית העצמות', 'שני קשתי עצמות שהחצים שלהם שואבים חיים בחזרה אליהם.'],
+        pikeyard: ['תל הקבורה', 'שני רמחי עצמות.'],
+        warlodge: ['בור הגולים', 'שני גולים מהירים שנשיכותיהם מתעלמות משריון ומרפאות אותם.'],
+        stable: ['אורוות האימה', 'רוכב מוות משוריין היטב.'],
+        magetower: ['צריח הקללות', 'מקלל שקליעי המגפה שלו פוגעים בקבוצות ואוכלים חיים.'],
         temple: ['מזבח העצמות', 'נקרומנסר שמקים את הנופלים כשלדים.'],
         aerie: ['המגדל הרדוף', 'רוח רפאים מעופפת שמוצצת חיים.'],
-        workshop: ['סדנת הגוויות', 'משליך גוויות נגועות: טווח ארוך, נזק משולש למבנים.'],
+        workshop: ['סדנת הגוויות', 'משליך גוויות: טווח ארוך, נזק משולש למבנים.'],
         tower: ['מגדל העצמות', 'יורה באויבים שמגיעים לבסיס שלכם.'],
         market: ['שוק הקברים', 'מכניס זהב בכל פעם שהטיימר שלו מתמלא.'],
       },
@@ -186,6 +188,8 @@
     return i ? WM.BUILDINGS[type].desc : WM.BUILDINGS[type].name;
   }
   WM.bName = (type, fac) => bText(type, fac, 0);
+  // what a building's soldiers are strong against, e.g. "riders ×2.5" (empty if nothing)
+  WM.counterText = (type) => Object.entries(WM.COUNTERS[WM.ROLES[type]] || {}).map(([r, x]) => '\u2068' + WM.t('role_' + r) + ' ×' + x + '\u2069').join(', ');
   WM.bDesc = (type, fac) => bText(type, fac, 1);
   WM.fName = (fac) => WM.t('fac_' + fac);
   WM.uName = (type, level) => (lang === 'he' ? NAMES_HE.units[type] : WM.UNITS[type].names)[level - 1];

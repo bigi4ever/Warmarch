@@ -195,6 +195,8 @@
         const ut = WM.unitFor(fac, sel.type), u = WM.UNITS[ut], m = WM.TIER_MULT[sel.level - 1];
         lines.push(`<div class="kv"><span>${WM.t('sends')}</span>${WM.countFor(fac, sel.type)} × ${WM.uName(ut, sel.level)}</div>`);
         lines.push(`<div class="kv"><span>${WM.t('unitHpDmg')}</span>${Math.round(u.hp * m)} / ${Math.round(u.dmg * m)}</div>`);
+        const cv = WM.counterText(sel.type);
+        if (cv) lines.push(`<div class="kv"><span>${WM.t('strongVs')}</span>${cv}</div>`);
       } else if (def.income) lines.push(`<div class="kv"><span>${WM.t('income')}</span>${WM.t('perCycle', { n: def.income[sel.level - 1], s: def.every })}</div>`);
       if (def.every) lines.push(`<div class="kv"><span>${WM.t('nextIn')}</span>${sel.state === 'active' ? WM.t('secOf', { n: Math.ceil(sel.prod), s: def.every }) : WM.t('secOf', { n: '–', s: def.every })}</div>`);
       else if (def.defense) lines.push(`<div class="kv"><span>${WM.t('damage')}</span>${Math.round(def.defense.dmg * WM.TIER_MULT[sel.level - 1])}</div>`);
@@ -210,6 +212,8 @@
       const def = WM.BUILDINGS[ui.placing];
       let extra = '';
       if (def.unit) { const u = WM.UNITS[WM.unitFor(s.faction, ui.placing)]; extra = `<div class="kv"><span>${WM.t('unitHpDmgRange')}</span>${u.hp} / ${u.dmg} / ${u.range}</div>`; }
+      const cv = WM.counterText(ui.placing);
+      if (cv) extra += `<div class="kv"><span>${WM.t('strongVs')}</span>${cv}</div>`;
       if (def.every) extra += `<div class="kv"><span>${WM.t('timer')}</span>${WM.t('everySec', { s: def.every })}</div>`;
       html = `<h3>${WM.bName(ui.placing)} · ${def.cost}</h3><p>${WM.bDesc(ui.placing)}</p>${extra}<p>${WM.t('cancelHint')}</p>`;
     } else {

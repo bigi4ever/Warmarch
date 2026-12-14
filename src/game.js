@@ -484,8 +484,10 @@
           u.cd = d.cd;
           u.attackAnim = 0.18;
           let dmg = this.unitDamage(u);
-          if (d.vsMounted && t.kind === 'unit' && WM.UNITS[t.type].mounted) dmg *= d.vsMounted;
-          const fx = (d.pierce || d.plague || d.vsUndead || d.lifesteal) ? { pierce: d.pierce, plague: d.plague, vsUndead: d.vsUndead, lifesteal: d.lifesteal, by: u } : null;
+          // counters go by kind of soldier, the same for every people (WM.COUNTERS)
+          const vs = d.vs && t.kind === 'unit' && d.vs[WM.UNITS[t.type].role];
+          if (vs) dmg *= vs;
+          const fx = (d.pierce || d.plague || d.lifesteal) ? { pierce: d.pierce, plague: d.plague, lifesteal: d.lifesteal, by: u } : null;
           if (d.sfx) this.sfx(d.sfx, u.x);
           if (d.proj) {
             this.projectiles.push({
@@ -494,7 +496,7 @@
               dmg, side: u.side, splash: d.splash || 0, vsBuilding: d.vsBuilding || 1, fx,
             });
           } else {
-            this.damage(t, dmg, u.side, d.raze || 1, fx);
+            this.damage(t, dmg, u.side, 1, fx);
             this.effects.push({ type: 'spark', x: (u.x + t.x) / 2, y: (u.y + t.y) / 2, t: 0, life: 0.2 });
             if (d.cleave) {
               // the swing carries on into everyone standing next to the target
@@ -587,12 +589,10 @@
       if (t.hp <= 0) return;
       let armor;
       if (t.kind === 'unit') {
-        const td = WM.UNITS[t.type];
         armor = this.unitArmor(t);
         if (fx) {
-          if (fx.vsUndead && td.undead) amount *= fx.vsUndead;
           if (fx.pierce) armor = 0;
-          if (fx.plague && !td.undead) {
+          if (fx.plague) {
             // a running plague keeps the stronger rate; an expired one is replaced
             t.plagueRate = Math.max(t.plague > 0 ? t.plagueRate || 0 : 0, fx.plague);
             t.plague = WM.PLAGUE_TIME;
