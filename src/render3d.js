@@ -1538,7 +1538,7 @@
       g.setAttribute('position', new T.Float32BufferAttribute(v, 3));
       g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
       g.computeVertexNormals();
-      const wm = new T.MeshStandardMaterial({ color: th.water || '#3a86a8', roughness: 0.26, metalness: 0.05, side: T.DoubleSide });
+      const wm = new T.MeshStandardMaterial({ color: th.water || '#3a86a8', roughness: 0.48, metalness: 0.05, side: T.DoubleSide });
       wm.userData.grain = ''; wm.userData.water = true;
       if (envRT) wm.envMap = envRT.texture;
       fogify(wm);
@@ -1550,13 +1550,15 @@
         sh.fragmentShader = sh.fragmentShader
           .replace('#include <common>', '#include <common>\nvarying vec2 vSUv;\nuniform float uTime;')
           .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-            float fl = vSUv.x * 2.2 - uTime * 1.3;
-            vec3 rip = vec3(sin(fl + sin(vSUv.y * 9.0 + uTime) * 1.2), 0.0, cos(fl * 1.7 + vSUv.y * 5.0)) * 0.09;
+            float fl = vSUv.x * 0.7 - uTime * 0.8;
+            vec3 rip = vec3(sin(fl + vSUv.y * 2.0), 0.0, cos(fl * 0.8 + vSUv.y * 3.0)) * 0.03;
             normal = normalize(normal + (viewMatrix * vec4(rip, 0.0)).xyz);`)
           .replace('#include <color_fragment>', `#include <color_fragment>
             float edge = smoothstep(0.0, 0.18, vSUv.y) * smoothstep(1.0, 0.82, vSUv.y);
-            float foam = smoothstep(0.9, 1.0, sin(vSUv.x * 3.1 - uTime * 2.0 + sin(vSUv.y * 12.0) * 1.5) * 0.5 + 0.5) * 0.14;
-            diffuseColor.rgb = mix(diffuseColor.rgb * 1.25, diffuseColor.rgb * 0.85, edge) + foam;`);
+            // a few soft flecks of foam drifting downstream, and slow broad bands of light and shade
+            float foam = smoothstep(0.82, 1.0, sin(vSUv.x * 1.1 - uTime * 1.1) * sin(vSUv.y * 5.0 + vSUv.x * 0.37)) * 0.09;
+            float tone = sin(vSUv.x * 0.45 - uTime * 0.7 + vSUv.y * 1.5) * 0.05;
+            diffuseColor.rgb = mix(diffuseColor.rgb * 1.2, diffuseColor.rgb * 0.85, edge) * (1.0 + tone) + foam;`);
       };
       waterMat = wm;
       const water = add(new T.Mesh(g, wm));

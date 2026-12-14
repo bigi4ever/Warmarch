@@ -1,8 +1,8 @@
 // Warmarch — computer opponent. Uses exactly the same commands as the player.
 (function () {
   const OPENING = ['barracks', 'range', 'market', 'barracks'];
-  // cheaper buildings give more soldiers per gold, so smart AIs lean on them
-  const ARMY_SMART = { barracks: 4, range: 3.5, pikeyard: 2.5, warlodge: 1.5, stable: 1.6, magetower: 1.5, temple: 0.6, aerie: 0.6, workshop: 0.8 };
+  // base liking for each building; cheap ones a little more, but every kind gets a fair share
+  const ARMY_SMART = { barracks: 3, range: 2.8, pikeyard: 2.2, warlodge: 1.8, stable: 2, magetower: 1.8, temple: 1.2, aerie: 1.2, workshop: 1.2 };
   // defending under the keep's guns is strong, so smart AIs grow their economy early
   const SMART_OPENING = ['barracks', 'market', 'range', 'market', 'barracks', 'market'];
   const ARMY = { barracks: 3, range: 3, pikeyard: 2, warlodge: 2, stable: 2, magetower: 2, temple: 1, aerie: 1.2, workshop: 1.4 };
@@ -18,6 +18,12 @@
       this.think = this.level.think;
       // [net] its own seeded stream, so AI matches replay exactly from the game seed
       this.rng = WM.RNG ? new WM.RNG(((game.seed || 1) ^ Math.imul(side + 1, 0x9e3779b1)) >>> 0) : { next: Math.random };
+      // a personality for this battle: two favourite kinds of soldier it leans on, so no two armies look alike
+      const kinds = Object.keys(ARMY);
+      const a = kinds[Math.floor(this.rng.next() * kinds.length)];
+      let b = kinds[Math.floor(this.rng.next() * kinds.length)];
+      if (b === a) b = kinds[(kinds.indexOf(a) + 1) % kinds.length];
+      this.fav = [a, b];
     }
 
     // [net] every action is a command; online the lockstep replaces this to send it instead
@@ -85,12 +91,21 @@
         const vs = WM.COUNTERS[WM.ROLES[t]] || {};
         for (const r in vs) w[t] += (kinds[r] || 0) * (vs[r] - 1) * 0.3;
       }
+      // variety: each building of a kind it already has makes another of that kind less likely,
+      // a kind it has none of yet is more likely, and its two favourites are liked twice as much
+      for (const t of Object.keys(w)) {
+        const have = this.count(t);
+        w[t] *= (have ? 1 / (1 + 0.55 * have) : 1.6) * (this.fav.includes(t) ? 2 : 1);
+      }
+      // later on there is more gold: the big, costly soldiers become worth it
+      const late = Math.min(1, Math.max(0, (g.wave - 8) / 8));
+      for (const t of Object.keys(w)) w[t] *= 1 + late * Math.max(0, WM.BUILDINGS[t].cost - 150) / 120;
       const enemyTowers = g.buildings.filter((b) => b.side !== this.side && b.type === 'tower').length;
       w.workshop += enemyTowers * 0.8;
       const army = this.mine().filter((b) => WM.BUILDINGS[b.type].unit).length;
       const opts = Object.entries(w).filter(([t]) =>
         !(t === 'workshop' && g.wave < 4) && !(t === 'aerie' && g.wave < 6) && !(t === 'temple' && army < 3) &&
-        !(cheap && WM.BUILDINGS[t].cost > 180));
+        !(cheap && WM.BUILDINGS[t].cost > 260));
       const total = opts.reduce((s, [, x]) => s + x, 0);
       let r = this.rng.next() * total;
       for (const [t, x] of opts) { r -= x; if (r <= 0) return t; }

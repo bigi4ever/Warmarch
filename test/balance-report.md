@@ -1,14 +1,14 @@
 # Warmarch balance report
 
-900 AI-vs-AI battles · difficulty hard · limit 15 min · 856 s to run · changes: skeleton.dmg=7.5,bonearcher.lifesteal=0.2,grunt.dmg=12.5,axethrower.dmg=12,trapper.dmg=12,footman.dmg=12,footman.armor=1,footman.hp=145,spearman.armor=1,spearman.hp=130,grunt.armor=1,grunt.hp=150
+900 AI-vs-AI battles · difficulty hard · limit 15 min · 865 s to run
 
 ## Win rate of the row against the column
 
 | | kingdom | orcs | undead |
 |---|---|---|---|
-| kingdom | left side 53% | **45%** (38%–52%) | **54%** (47%–61%) |
-| orcs | **55%** (48%–62%) | left side 53% | **43%** (36%–49%) |
-| undead | **46%** (39%–53%) | **57%** (51%–64%) | left side 43% |
+| kingdom | left side 47% | **47%** (40%–54%) | **53%** (46%–59%) |
+| orcs | **53%** (46%–60%) | left side 45% | **48%** (41%–55%) |
+| undead | **48%** (41%–54%) | **52%** (45%–59%) | left side 52% |
 
 The range in brackets is the 95% confidence interval. Fair is about 50%; a range that stays above 55% or below 45% is a real imbalance, not luck.
 
@@ -16,42 +16,42 @@ The range in brackets is the 95% confidence interval. Fair is about 50%; a range
 
 | people | win rate vs the others | games |
 |---|---|---|
-| kingdom | **50%** (45%–54%) | 400 |
-| orcs | **49%** (44%–54%) | 400 |
-| undead | **52%** (47%–57%) | 400 |
+| kingdom | **50%** (45%–55%) | 400 |
+| orcs | **51%** (46%–55%) | 400 |
+| undead | **50%** (45%–55%) | 400 |
 
-Left side won 450, right side 450. Battles that hit the time limit: 0. Average length: 7.3 min.
+Left side won 449, right side 451. Battles that hit the time limit: 9. Average length: 8.5 min.
 
 ## Soldiers
 
-Per type across all battles. *Life* is the average seconds a soldier survives; *soaked* is the damage it takes before dying (its real toughness after armour, healing and lifesteal); *built* is how often the AI chose its building.
+Per type across all battles. *Won when built* is the win rate of a side that built at least two of that building (how many such games in brackets): well above 50% means that soldier is probably too strong. *Life* is the average seconds a soldier survives; *soaked* is the damage it takes before dying (its real toughness after armour, healing and lifesteal); *built* is how often the AI chose its building.
 
-| people | soldier | building | cost | made | built | life (s) | soaked | dies % |
-|---|---|---|---|---|---|---|---|---|
-| kingdom | Footman | barracks | 100 | 60486 | 2553 | 38 | 117 | 77% |
-| kingdom | Archer | range | 120 | 38142 | 1697 | 47 | 53 | 72% |
-| kingdom | Spearman | pikeyard | 130 | 14100 | 1083 | 39 | 81 | 58% |
-| kingdom | Cleric | temple | 160 | 963 | 173 | 48 | 81 | 51% |
-| kingdom | Knight | stable | 180 | 6351 | 1027 | 38 | 220 | 63% |
-| kingdom | Berserker | warlodge | 200 | 540 | 142 | 34 | 110 | 51% |
-| kingdom | Mage | magetower | 220 | 229 | 74 | 49 | 30 | 33% |
-| kingdom | Catapult | workshop | 260 | 276 | 81 | 66 | 69 | 35% |
-| kingdom | Gryphon Rider | aerie | 320 | 91 | 30 | 36 | 129 | 47% |
-| orcs | Grunt | barracks | 100 | 62864 | 2676 | 38 | 121 | 78% |
-| orcs | Axe Thrower | range | 120 | 38896 | 1740 | 46 | 64 | 72% |
-| orcs | Trapper | pikeyard | 130 | 17092 | 1233 | 38 | 105 | 62% |
-| orcs | War Drummer | temple | 160 | 1096 | 167 | 38 | 105 | 65% |
-| orcs | Wolf Rider | stable | 180 | 7183 | 1161 | 30 | 240 | 70% |
-| orcs | Bloodrager | warlodge | 200 | 361 | 114 | 38 | 115 | 38% |
-| orcs | Fire Shaman | magetower | 220 | 162 | 60 | 41 | 34 | 29% |
-| orcs | Boulder Thrower | workshop | 260 | 156 | 59 | 62 | 61 | 26% |
-| orcs | Vulture Rider | aerie | 320 | 57 | 20 | 32 | 122 | 39% |
-| undead | Skeleton | barracks | 100 | 98014 | 2520 | 33 | 65 | 78% |
-| undead | Bone Archer | range | 120 | 38094 | 1660 | 51 | 53 | 69% |
-| undead | Bone Pikeman | pikeyard | 130 | 15746 | 1125 | 39 | 67 | 60% |
-| undead | Necromancer | temple | 160 | 989 | 170 | 54 | 47 | 42% |
-| undead | Death Rider | stable | 180 | 6428 | 1004 | 36 | 208 | 65% |
-| undead | Ghoul | warlodge | 200 | 936 | 139 | 43 | 93 | 29% |
-| undead | Hexer | magetower | 220 | 285 | 84 | 48 | 31 | 35% |
-| undead | Corpse Cart | workshop | 260 | 191 | 64 | 55 | 69 | 36% |
-| undead | Wraith | aerie | 320 | 147 | 37 | 37 | 207 | 56% |
+| people | soldier | building | cost | made | built | life (s) | soaked | dies % | won when built |
+|---|---|---|---|---|---|---|---|---|---|
+| kingdom | Footman | barracks | 100 | 55024 | 1602 | 34 | 129 | 85% | 50% (600) |
+| kingdom | Archer | range | 120 | 32030 | 1002 | 45 | 59 | 80% | 57% (262) |
+| kingdom | Spearman | pikeyard | 130 | 13504 | 787 | 36 | 97 | 70% | 60% (203) |
+| kingdom | Cleric | temple | 160 | 2675 | 377 | 49 | 95 | 57% | 63% (57) |
+| kingdom | Knight | stable | 180 | 8024 | 1036 | 34 | 253 | 70% | 63% (280) |
+| kingdom | Berserker | warlodge | 200 | 7210 | 893 | 32 | 157 | 74% | 60% (235) |
+| kingdom | Mage | magetower | 220 | 5178 | 707 | 49 | 57 | 64% | 69% (173) |
+| kingdom | Catapult | workshop | 260 | 3431 | 588 | 84 | 89 | 44% | 74% (141) |
+| kingdom | Gryphon Rider | aerie | 320 | 455 | 183 | 31 | 114 | 40% | 93% (29) |
+| orcs | Grunt | barracks | 100 | 58880 | 1684 | 36 | 130 | 86% | 50% (600) |
+| orcs | Axe Thrower | range | 120 | 35320 | 1112 | 42 | 71 | 82% | 58% (335) |
+| orcs | Trapper | pikeyard | 130 | 16810 | 959 | 35 | 117 | 72% | 60% (255) |
+| orcs | War Drummer | temple | 160 | 3531 | 464 | 32 | 114 | 76% | 58% (97) |
+| orcs | Wolf Rider | stable | 180 | 9056 | 1131 | 26 | 255 | 79% | 56% (296) |
+| orcs | Bloodrager | warlodge | 200 | 9242 | 1070 | 32 | 200 | 76% | 62% (280) |
+| orcs | Fire Shaman | magetower | 220 | 7039 | 942 | 44 | 80 | 70% | 56% (243) |
+| orcs | Boulder Thrower | workshop | 260 | 4709 | 778 | 74 | 119 | 55% | 63% (196) |
+| orcs | Vulture Rider | aerie | 320 | 519 | 187 | 28 | 143 | 50% | 96% (26) |
+| undead | Skeleton | barracks | 100 | 89416 | 1546 | 29 | 70 | 87% | 50% (600) |
+| undead | Bone Archer | range | 120 | 32270 | 989 | 47 | 61 | 81% | 58% (273) |
+| undead | Bone Pikeman | pikeyard | 130 | 12532 | 720 | 33 | 78 | 74% | 58% (179) |
+| undead | Necromancer | temple | 160 | 2562 | 348 | 44 | 69 | 66% | 66% (62) |
+| undead | Death Rider | stable | 180 | 7492 | 935 | 30 | 229 | 76% | 53% (249) |
+| undead | Ghoul | warlodge | 200 | 14276 | 868 | 30 | 134 | 76% | 62% (222) |
+| undead | Hexer | magetower | 220 | 5269 | 706 | 42 | 59 | 73% | 54% (173) |
+| undead | Corpse Cart | workshop | 260 | 3561 | 628 | 79 | 88 | 47% | 74% (153) |
+| undead | Wraith | aerie | 320 | 516 | 169 | 35 | 163 | 42% | 96% (25) |

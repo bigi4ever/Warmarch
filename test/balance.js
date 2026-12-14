@@ -144,22 +144,24 @@ function report() {
   L.push('', `Left side won ${sideWins[0]}, right side ${sideWins[1]}. Battles that hit the time limit: ${tos}. Average length: ${(avg / 60).toFixed(1)} min.`, '');
 
   // 2. per soldier: how long it lives and how much punishment it soaks, per gold of the building that makes it
-  L.push('## Soldiers', '', 'Per type across all battles. *Life* is the average seconds a soldier survives; *soaked* is the damage it takes before dying (its real toughness after armour, healing and lifesteal); *built* is how often the AI chose its building.', '');
-  L.push('| people | soldier | building | cost | made | built | life (s) | soaked | dies % |', '|---|---|---|---|---|---|---|---|---|');
+  L.push('## Soldiers', '', 'Per type across all battles. *Won when built* is the win rate of a side that built at least two of that building (how many such games in brackets): well above 50% means that soldier is probably too strong. *Life* is the average seconds a soldier survives; *soaked* is the damage it takes before dying (its real toughness after armour, healing and lifesteal); *built* is how often the AI chose its building.', '');
+  L.push('| people | soldier | building | cost | made | built | life (s) | soaked | dies % | won when built |', '|---|---|---|---|---|---|---|---|---|---|');
   for (const f of FACS) {
     for (const bk of WM.BUILD_ORDER) {
       const ut = WM.FACTIONS[f].units[bk];
       if (!ut) continue;
-      let n = 0, died = 0, life = 0, taken = 0, built = 0;
+      let n = 0, died = 0, life = 0, taken = 0, built = 0, games = 0, won = 0;
       for (const r of results) {
         for (const s of [0, 1]) {
           if (r.factions[s] !== f) continue;
-          built += r.builds[s + '|' + bk] || 0;
+          const nb = r.builds[s + '|' + bk] || 0;
+          built += nb;
+          if (nb >= 2) { games++; if (r.winner === s) won++; }
           const u = r.units.find((x) => x.side === s && x.type === ut);
           if (u) { n += u.n; died += u.died; life += u.life; taken += u.taken; }
         }
       }
-      L.push(`| ${f} | ${WM.UNITS[ut].names[0]} | ${bk} | ${WM.BUILDINGS[bk].cost} | ${n} | ${built} | ${n ? (life / n).toFixed(0) : '-'} | ${n ? (taken / n).toFixed(0) : '-'} | ${n ? pct(died / n) : '-'} |`);
+      L.push(`| ${f} | ${WM.UNITS[ut].names[0]} | ${bk} | ${WM.BUILDINGS[bk].cost} | ${n} | ${built} | ${n ? (life / n).toFixed(0) : '-'} | ${n ? (taken / n).toFixed(0) : '-'} | ${n ? pct(died / n) : '-'} | ${games >= 10 ? pct(won / games) + ' (' + games + ')' : '-'} |`);
     }
   }
   const out = L.join('\n');
