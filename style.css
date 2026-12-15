@@ -215,3 +215,24 @@ html, body { overscroll-behavior: none; }
 button, canvas { -webkit-tap-highlight-color: transparent; }
 
 /* people + difficulty pickers on the start screen */
+
+/* action buttons floating above the selected building */
+.bubbles { position: absolute; left: 0; top: 0; display: flex; gap: 8px; z-index: 4; pointer-events: none; opacity: 0; transition: opacity .12s; direction: ltr; }
+.bubbles.on { opacity: 1; }
+.bubbles.on .bub { pointer-events: auto; }
+.bub { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 0; border: 0; background: none; cursor: pointer; font: 700 12px "Alegreya Sans", "Frank Ruhl Libre", sans-serif; color: #fff; -webkit-tap-highlight-color: transparent; }
+.bub i { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 10px; background: linear-gradient(#3d4656, #262c38); border: 2px solid #11151c; box-shadow: 0 3px 0 #0b0e13, 0 4px 10px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.18); }
+.bub svg { width: 28px; height: 28px; }
+.bub span { padding: 1px 7px; border-radius: 8px; background: rgba(15,10,6,.82); white-space: nowrap; text-shadow: 0 1px 0 #000; line-height: 1.35; }
+.bub.upg svg path { fill: #4fd34a; stroke: #1a5c17; stroke-width: 1.4; stroke-linejoin: round; }
+.bub.sell svg .c1 { fill: #ffd34d; stroke: #8a5a10; stroke-width: 1.2; }
+.bub.sell svg .c2 { fill: #e0a52a; stroke: #8a5a10; stroke-width: 1.2; }
+.bub.sell svg text { font: 900 7.5px sans-serif; fill: #8a5a10; }
+.bub.sell svg path { fill: #e8544a; stroke: #6d1712; stroke-width: 1.2; stroke-linejoin: round; }
+.bub.smith svg path { fill: #d9dde4; stroke: #4a5160; stroke-width: 1.2; stroke-linejoin: round; }
+.bub:active:not(:disabled) i { transform: translateY(2px); box-shadow: 0 1px 0 #0b0e13, inset 0 1px 0 rgba(255,255,255,.18); }
+.bub:disabled { cursor: default; }
+.bub:disabled i { filter: grayscale(1) brightness(.75); }
+.bub:disabled span { color: #e88; }
+.bub.max:disabled span { color: #cfc6b6; }
+@media (hover: hover) { .bub:hover:not(:disabled) i { background: linear-gradient(#4b566a, #2e3544); } }

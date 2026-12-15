@@ -178,7 +178,6 @@
         : `<h3>${WM.t('placeKeep')}</h3><p>${WM.t('placeKeepHelp')}</p>`;
     } else if (sel && sel.type === 'keep') {
       html = `<h3>${sel.side === me() ? WM.t('yourKeep') : WM.t('enemyKeep')}</h3><div class="kv"><span>${WM.t('health')}</span>${Math.ceil(sel.hp)} / ${sel.maxHp}</div><p>${WM.t('keepHelp')}</p>`;
-      if (sel.side === me()) html += `<div class="keep-smith"><h3>${WM.t('blacksmith')}</h3><div class="row">${researchButtons()}</div></div>`;
     } else if (sel) {
       const def = WM.BUILDINGS[sel.type];
       const mine = sel.side === me(), fac = g.sides[sel.side].faction;
@@ -193,13 +192,7 @@
       if (def.every) lines.push(`<div class="kv"><span>${WM.t('nextIn')}</span>${sel.state === 'active' ? WM.t('secOf', { n: Math.ceil(sel.prod), s: def.every }) : WM.t('secOf', { n: '–', s: def.every })}</div>`);
       else if (def.defense) lines.push(`<div class="kv"><span>${WM.t('damage')}</span>${Math.round(def.defense.dmg * WM.TIER_MULT[sel.level - 1])}</div>`);
       const status = sel.state === 'planned' ? WM.t('waitBuilder') : sel.state === 'constructing' ? WM.t('building') : WM.t('level', { n: sel.level });
-      let row = '';
-      if (mine) {
-        const uc = g.upgradeCost(sel);
-        const refund = sel.state === 'planned' ? sel.invested : Math.floor(sel.invested * WM.SELL_RATE);
-        row = `<div class="row">${uc != null ? `<button class="btn" data-act="up" ${s.gold < uc ? 'disabled' : ''}>${WM.t('upgrade', { n: uc })}</button>` : sel.state === 'active' ? `<button class="btn" disabled>${WM.t('maxLevel')}</button>` : ''}<button class="btn" data-act="sell">${WM.t(sel.state === 'planned' ? 'cancel' : 'sell', { n: refund })}</button></div>`;
-      }
-      html = `<h3>${WM.bName(sel.type, fac)}</h3><p>${mine ? '' : WM.t('enemyDot')}${status}</p>${lines.join('')}${row}`;
+      html = `<h3>${WM.bName(sel.type, fac)}</h3><p>${mine ? '' : WM.t('enemyDot')}${status}</p>${lines.join('')}`;
     } else if (ui.placing && WM.BUILDINGS[ui.placing]) {
       const def = WM.BUILDINGS[ui.placing];
       let extra = '';
@@ -251,6 +244,61 @@
     if (!b || b.side !== me() || b.type === 'keep') return;
     act({ t: 'sell', id: b.id });
   }
+
+  // ---- action buttons floating above the selected building ---------------------------
+  // upgrade (green arrow) and sell (coin) over your buildings; weapons and armour over your keep
+  const ICON = {
+    up: '<svg viewBox="0 0 24 24"><path d="M12 3 3 12.5h5.5V21h7v-8.5H21z"/></svg>',
+    coin: '<svg viewBox="0 0 24 24"><ellipse cx="12" cy="15.5" rx="8" ry="4.2" class="c2"/><ellipse cx="12" cy="11.5" rx="8" ry="4.2" class="c2"/><ellipse cx="12" cy="10.5" rx="8" ry="4.2" class="c1"/><text x="12" y="13.6" text-anchor="middle">$</text></svg>',
+    x: '<svg viewBox="0 0 24 24"><path d="M5 7.5 7.5 5 12 9.5 16.5 5 19 7.5 14.5 12 19 16.5 16.5 19 12 14.5 7.5 19 5 16.5 9.5 12z"/></svg>',
+    weapons: '<svg viewBox="0 0 24 24"><path d="M19.5 3 21 4.5l-9.6 9.6 1.4 1.4-1.4 1.4-1.6-1.6-3 3 .9.9-1.4 1.4-3.3-3.3 1.4-1.4.9.9 3-3-1.6-1.6 1.4-1.4 1.4 1.4z"/></svg>',
+    armor: '<svg viewBox="0 0 24 24"><path d="M12 2.5 4 5.5v6c0 5 3.4 8.6 8 10 4.6-1.4 8-5 8-10v-6z"/></svg>',
+  };
+  const bub = $('bubbles');
+  let bubKey = '', bubFor = null;
+  function bubbleHtml(b) {
+    const g = game, s = g.sides[me()];
+    const btn = (act, icon, label, on, cls) => `<button class="bub ${cls || ''}" data-b="${act}" ${on ? '' : 'disabled'}><i>${ICON[icon]}</i><span>${label}</span></button>`;
+    if (b.type === 'keep') {
+      return Object.keys(WM.UPGRADES).map((k) => {
+        const c = g.upgradeCostGlobal(me(), k), lv = s.upgrades[k];
+        return btn('r:' + k, k, c == null ? `${WM.upName(k)} ✓` : `${WM.upName(k)} ${lv + 1}/3 · ${c}`, c != null && s.gold >= c, 'smith');
+      }).join('');
+    }
+    let h = '';
+    const uc = g.upgradeCost(b);
+    if (uc != null) h += btn('up', 'up', String(uc), s.gold >= uc, 'upg');
+    else if (b.state === 'active') h += btn('up', 'up', WM.t('maxShort'), false, 'upg max');
+    const refund = b.state === 'planned' ? b.invested : Math.floor(b.invested * WM.SELL_RATE);
+    h += b.state === 'planned' ? btn('sell', 'x', '+' + refund, true, 'sell') : btn('sell', 'coin', '+' + refund, true, 'sell');
+    return h;
+  }
+  function updateBubbles(drawn3d) {
+    const g = game, b = ui.selected;
+    const show = g && running && !paused && !g.over && g.phase !== 'setup' && b && b.side === me() && g.buildings.includes(b);
+    if (!show) { if (bubKey) { bub.innerHTML = ''; bubKey = ''; bubFor = null; } bub.classList.remove('on'); return; }
+    const html = bubbleHtml(b);
+    if (html !== bubKey || bubFor !== b) { bub.innerHTML = html; bubKey = html; bubFor = b; }
+    // the screen point just above the building's roof
+    let x, y;
+    const top = b.type === 'keep' ? 9.5 : 3.4;
+    if (drawn3d) { const p = WM.R3.project(b.x, b.y, top); if (!p) return; x = p.x / view.dpr; y = p.y / view.dpr; }
+    else { x = ((b.x - view.camX) * view.scale + view.ox) / view.dpr; y = ((b.y - b.size / 2 - 18 - view.camY) * view.scale + view.oy) / view.dpr; }
+    const W = cv.clientWidth, H = cv.clientHeight, bw = bub.offsetWidth, bh = bub.offsetHeight;
+    x = Math.max(bw / 2 + 4, Math.min(W - bw / 2 - 4, x));
+    y = Math.max(bh + 4, Math.min(H - 4, y - 6));
+    bub.style.transform = `translate(${Math.round(x - bw / 2)}px, ${Math.round(y - bh)}px)`;
+    bub.classList.add('on');
+  }
+  bub.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    const t = e.target.closest('[data-b]');
+    if (!t || t.disabled) return;
+    const a = t.dataset.b;
+    if (a.startsWith('r:')) act({ t: 'res', k: a.slice(2) });
+    else if (a === 'up') doUpgrade(); else doSell();
+    WM.Sound.play('click');
+  });
 
   // ---- canvas input: tap to act, drag to pan --------------------------------------
   function pick(p) {
@@ -689,6 +737,7 @@
       last3d = drawn3d; syncView();
       if (!drawn3d && view.zoom < 1) { const c = view.camX + Math.min(view.vw, WM.W) / 2; view.zoom = 1; applyScale(); centerOn(c); }
     }
+    updateBubbles(drawn3d);
     drawMinimap();
     requestAnimationFrame(frame);
   }
