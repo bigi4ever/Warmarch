@@ -1661,7 +1661,7 @@
     camera.aspect = asp;
     camera.fov = g.fov;
     camD = g.d;
-    const cy = view.vh >= WM.H ? WM.KEEP_Y : view.camY + view.vh / 2;
+    const cy = view.camY + Math.min(view.vh, WM.H) / 2;
     map(centreX(view, g), cy + 40, camT);
     camera.position.set(camT.x, camD * Math.sin(pitch), camT.z + camD * Math.cos(pitch));
     camera.lookAt(camT.x, 0, camT.z);

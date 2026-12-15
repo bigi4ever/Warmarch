@@ -98,7 +98,7 @@
         const p = WM.R3.toWorld(px, py, cv.width, cv.height, 0);
         if (!p) break;
         view.camX = WM.R3.camXFor(WM.R3.centreX(view) + (wx - p.x), view);
-        if (view.vh < WM.H) view.camY += wy - p.y;
+        view.camY += wy - p.y;
         clampCam();
       }
       clampCam();
@@ -114,9 +114,12 @@
     const r = cv.getBoundingClientRect();
     return { x: (e.clientX - r.left) * view.dpr, y: (e.clientY - r.top) * view.dpr };
   }
+  // in 3D the camera may also wander off the road to either side, over the open country
+  const SIDE_ROOM_3D = 450;
   function clampCam() {
     view.camX = Math.max(0, Math.min(WM.W - Math.min(view.vw, WM.W), view.camX));
-    view.camY = Math.max(0, Math.min(Math.max(0, WM.H - view.vh), view.camY));
+    const room = is3d() ? SIDE_ROOM_3D : 0;
+    view.camY = Math.max(-room, Math.min(Math.max(0, WM.H - view.vh) + room, view.camY));
   }
   function centerOn(x) { view.camX = x - view.vw / 2; clampCam(); }
   new ResizeObserver(resize).observe($('stage'));
