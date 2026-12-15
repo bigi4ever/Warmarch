@@ -63,7 +63,8 @@ body { background: #17100b; color: var(--ink); font: 16px/1.4 "Alegreya Sans", "
 .diff { display: flex; gap: 8px; justify-content: center; margin-bottom: 16px; }
 .diff .btn:not(.on) { background: linear-gradient(#e9d8b2, #d3bd8e); color: #2a1d14; border-color: #a58a5c; box-shadow: 0 2px 0 #8b7349; }
 .keys { font-size: 13px; color: #6d5839; margin: 14px 0 0; }
-.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin: 0 0 18px; }
+.stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin: 0 0 18px; }
+.ver { position: absolute; left: 10px; top: 6px; font-size: 10px; opacity: 0.45; direction: ltr; pointer-events: none; }
 .stats div { background: rgba(255,255,255,0.45); border-radius: 8px; padding: 8px; }
 .stats b { display: block; font-size: 22px; font-variant-numeric: tabular-nums; }
 .stats span { font-size: 13px; color: #6d5839; }
