@@ -86,22 +86,11 @@
   // set the zoom keeping world point (wx, wy) under canvas pixel (px, py)
   function zoomTo(z, wx, wy, px, py) {
     if (is3d()) {
-      // 3D: zoom towards (or away from) the point under the pointer, and further out than in 2D
-      const c0 = WM.R3.centreX(view), vw0 = view.vw;
+      // 3D: zoom towards (or away from) the ground under the pointer, and further out than in 2D
+      const a = WM.R3.zoomAnchor(px, py, cv.width, cv.height);
       view.zoom = Math.max(MIN_ZOOM_3D, Math.min(MAX_ZOOM, z));
       applyScale();
-      view.camX = WM.R3.camXFor(wx - (wx - c0) * (view.vw / vw0), view);
-      clampCam();
-      // then nudge the camera until the same ground point is back under the pointer
-      for (let n = 0; n < 3; n++) {
-        WM.R3.aim(view);
-        const p = WM.R3.toWorld(px, py, cv.width, cv.height, 0);
-        if (!p) break;
-        view.camX = WM.R3.camXFor(WM.R3.centreX(view) + (wx - p.x), view);
-        view.camY += wy - p.y;
-        clampCam();
-      }
-      clampCam();
+      WM.R3.zoomKeep(view, a, px, py, cv.width, cv.height);
       return;
     }
     view.zoom = Math.max(1, Math.min(MAX_ZOOM, z));
@@ -114,8 +103,8 @@
     const r = cv.getBoundingClientRect();
     return { x: (e.clientX - r.left) * view.dpr, y: (e.clientY - r.top) * view.dpr };
   }
-  // in 3D the camera may also wander off the road to either side, over the open country
-  const SIDE_ROOM_3D = 450;
+  // in 3D the camera roams freely over the country; the 3D view keeps it inside the world
+  const SIDE_ROOM_3D = 1e5;
   function clampCam() {
     view.camX = Math.max(0, Math.min(WM.W - Math.min(view.vw, WM.W), view.camX));
     const room = is3d() ? SIDE_ROOM_3D : 0;
@@ -326,6 +315,7 @@
     }
     if (touches.size > 2) return;
     drag.id = e.pointerId; drag.sx = e.clientX; drag.sy = e.clientY; drag.cam = view.camX; drag.camY = view.camY; drag.moved = false;
+    drag.free = is3d() ? WM.R3.grab(view) : null; drag.px = canvasPx(e);
     cv.setPointerCapture(e.pointerId);
   });
   cv.addEventListener('pointermove', (e) => {
@@ -341,9 +331,13 @@
       const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
       if (Math.abs(dx) > 8 || Math.abs(dy) > 8) drag.moved = true;
       if (drag.moved) {
-        view.camX = drag.cam - (dx * view.dpr) / view.scale;
-        view.camY = drag.camY - (dy * view.dpr) / view.scale;
-        clampCam(); cv.classList.add('grabbing');
+        if (drag.free && is3d()) { const m = canvasPx(e); WM.R3.dragTo(view, drag.free, drag.px.x, drag.px.y, m.x, m.y, cv.width, cv.height); }
+        else {
+          view.camX = drag.cam - (dx * view.dpr) / view.scale;
+          view.camY = drag.camY - (dy * view.dpr) / view.scale;
+          clampCam();
+        }
+        cv.classList.add('grabbing');
       }
     }
   });
@@ -364,7 +358,7 @@
     if (!game) return;
     e.preventDefault();
     // the mouse wheel zooms; a sideways trackpad swipe still moves along the road
-    if (!e.ctrlKey && Math.abs(e.deltaX) > Math.abs(e.deltaY)) { view.camX += e.deltaX * 1.5; clampCam(); return; }
+    if (!e.ctrlKey && Math.abs(e.deltaX) > Math.abs(e.deltaY)) { if (is3d()) WM.R3.nudge(view, e.deltaX * 1.5); else { view.camX += e.deltaX * 1.5; clampCam(); } return; }
     const w = toWorld(e), m = canvasPx(e);
     const dy = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
     zoomTo(view.zoom * Math.exp(-dy * (e.ctrlKey ? 0.01 : 0.0015)), w.x, w.y, m.x, m.y);
@@ -662,7 +656,7 @@
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     const pan = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
-    if (pan && game) { view.camX += pan * WM.PAN_SPEED * dt; clampCam(); }
+    if (pan && game) { if (is3d()) WM.R3.nudge(view, pan * WM.PAN_SPEED * dt); else { view.camX += pan * WM.PAN_SPEED * dt; clampCam(); } }
     if (game) {
       if (running && online) {
         // [net] online: the lockstep decides when the simulation may move on; pausing only opens the menu

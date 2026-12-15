@@ -1655,18 +1655,59 @@
     const k = Math.max(0, Math.min(1, (cx - g.hw) / Math.max(1, WM.W - 2 * g.hw)));
     return k * (WM.W - vw);
   };
+  // The camera moves freely over the ground (not along the bending road). Its ground
+  // target lives in world metres (free); whenever other code moves the logical view
+  // (view.camX / camY, e.g. a jump to an event), the target snaps back onto the road.
+  const free = { x: 0, z: 0, cx: NaN, cy: NaN, d: NaN };
+  const EDGE = 9;                   // metres of country always kept between the screen and the world's end
+  const fp = { v: null };
+  // ground point (y = 0) under canvas fraction (u, v), relative to the camera's target
+  function footprint(u, v, out) {
+    if (!fp.v) fp.v = new T.Vector3();
+    fp.v.set(u * 2 - 1, -v * 2 + 1, 0.5).unproject(camera).sub(camera.position).normalize();
+    const k = -camera.position.y / Math.min(-1e-3, fp.v.y);
+    out.x = camera.position.x + fp.v.x * k - camT.x; out.z = camera.position.z + fp.v.z * k - camT.z;
+    return out;
+  }
+  const fA = { x: 0, z: 0 }, fB = { x: 0, z: 0 }, fC = { x: 0, z: 0 };
+  function setCam() {
+    camera.position.set(camT.x, camD * Math.sin(pitch), camT.z + camD * Math.cos(pitch));
+    camera.lookAt(camT.x, 0, camT.z);
+    camera.updateMatrixWorld();
+  }
+  function clampFree() {
+    setCam();
+    footprint(0, 1, fA); footprint(0.5, 0, fB); footprint(0, 0, fC);
+    // left/right: the near corners and (more loosely, the fog hides them) the far ones
+    const hx = Math.max(-fA.x, -fC.x * 0.8);
+    const lo = BOX.x0 + EDGE + hx, hi = BOX.x1 - EDGE - hx;
+    free.x = lo > hi ? (BOX.x0 + BOX.x1) / 2 : Math.max(lo, Math.min(hi, free.x));
+    const zlo = BOX.z0 + EDGE - fB.z, zhi = BOX.z1 - EDGE - fA.z;
+    free.z = zlo > zhi ? (BOX.z0 + BOX.z1) / 2 : Math.max(zlo, Math.min(zhi, free.z));
+  }
+  const um2 = { x: 0, y: 0 };
   function placeCamera(view, W, H) {
     lastW = W; lastH = H;
     const g = geom(view), asp = g.asp, widthM = g.widthM;
     camera.aspect = asp;
     camera.fov = g.fov;
     camD = g.d;
-    const cy = view.camY + Math.min(view.vh, WM.H) / 2;
-    map(centreX(view, g), cy + 40, camT);
-    camera.position.set(camT.x, camD * Math.sin(pitch), camT.z + camD * Math.cos(pitch));
-    camera.lookAt(camT.x, 0, camT.z);
     camera.far = camD * 5; camera.near = Math.max(0.5, camD * 0.1);
     camera.updateProjectionMatrix();
+    if (view.camX !== free.cx || view.camY !== free.cy) {
+      const cy = view.camY + Math.min(view.vh, WM.H) / 2;
+      map(centreX(view, g), cy + 40, camT);
+      free.x = camT.x; free.z = camT.z;
+    }
+    camT.x = free.x; camT.z = free.z;
+    clampFree();
+    camT.x = free.x; camT.z = free.z;
+    setCam();
+    // keep the logical view (minimap, alerts) in step with where the camera looks
+    unmap(camT.x, camT.z, um2);
+    view.camX = R3.camXFor(um2.x, view);
+    view.camY = um2.y - 40 - Math.min(view.vh, WM.H) / 2;
+    free.cx = view.camX; free.cy = view.camY;
     scene.fog.near = camD * 1.25; scene.fog.far = camD * 3.4;
     const S = Math.max(26, widthM * 0.75);
     Object.assign(sun.shadow.camera, { left: -S, right: S, top: S, bottom: -S, near: 1, far: 160 });
@@ -1675,6 +1716,27 @@
     sun.position.set(camT.x - 26, hy, camT.z + 30);
     sun.target.position.set(camT.x, 0, camT.z);
   }
+  // drag: the ground point grabbed at (px0, py0) follows the finger to (px, py)
+  const gA = { x: 0, z: 0 }, gB = { x: 0, z: 0 };
+  R3.grab = (view) => (R3.ready ? { x: free.x, z: free.z } : null);
+  R3.dragTo = function (view, start, px0, py0, px, py, cw, ch) {
+    if (!R3.ready || !start) return;
+    footprint(px0 / cw, py0 / ch, gA); footprint(px / cw, py / ch, gB);
+    free.x = start.x + gA.x - gB.x; free.z = start.z + gA.z - gB.z;
+    free.cx = view.camX; free.cy = view.camY;
+    placeCamera(view, lastW, lastH);
+  };
+  // zoom keeping the ground under (px, py) where it is: call before and after the zoom changes
+  R3.zoomAnchor = (px, py, cw, ch) => { if (!R3.ready) return null; const o = footprint(px / cw, py / ch, { x: 0, z: 0 }); return { x: o.x + camT.x, z: o.z + camT.z }; };
+  R3.zoomKeep = function (view, a, px, py, cw, ch) {
+    if (!R3.ready || !a) return;
+    free.cx = view.camX; free.cy = view.camY;
+    placeCamera(view, lastW, lastH);
+    footprint(px / cw, py / ch, gB);
+    free.x = a.x - gB.x; free.z = a.z - gB.z;
+    placeCamera(view, lastW, lastH);
+  };
+  R3.nudge = function (view, dx) { if (!R3.ready) return; free.x += dx / U; free.cx = view.camX; free.cy = view.camY; placeCamera(view, lastW, lastH); };
   const ray = { o: null, d: null };
   // canvas pixel -> logical point on a plane h metres above the ground
   R3.toWorld = function (px, py, cw, ch, h) {
