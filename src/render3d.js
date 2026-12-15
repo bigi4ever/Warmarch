@@ -1549,7 +1549,11 @@
         fog(sh);
         sh.uniforms.uTime = WIND.uTime;
         sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vSUv;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvSUv = uv;');
+        // the water is lit as if seen from straight along the camera's axis, so its sheen and
+        // the sky it mirrors stay put on the water when the view is dragged or zoomed
+        const lfb = T.ShaderChunk.lights_fragment_begin.replace('normalize( vViewPosition )', 'vec3( 0.0, 0.0, 1.0 )');
         sh.fragmentShader = sh.fragmentShader
+          .replace('#include <lights_fragment_begin>', lfb)
           .replace('#include <common>', '#include <common>\nvarying vec2 vSUv;\nuniform float uTime;')
           .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
             float fl = vSUv.x * 0.7 - uTime * 0.8;
