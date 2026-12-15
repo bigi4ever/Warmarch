@@ -1544,7 +1544,7 @@
       wm.userData.grain = ''; wm.userData.water = true;
       // the ribbon's pieces overlap a little on bends and lie almost level with the bed: drawn
       // after everything solid and without writing depth, so they never flicker against each other
-      wm.depthWrite = false; wm.polygonOffset = true; wm.polygonOffsetFactor = -2; wm.polygonOffsetUnits = -4;
+      wm.depthWrite = false;
       if (envRT) wm.envMap = envRT.texture;
       fogify(wm);
       const fog = wm.onBeforeCompile;
