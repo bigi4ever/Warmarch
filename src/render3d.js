@@ -1542,6 +1542,9 @@
       g.computeVertexNormals();
       const wm = new T.MeshStandardMaterial({ color: th.water || '#3a86a8', roughness: 0.48, metalness: 0.05, side: T.DoubleSide });
       wm.userData.grain = ''; wm.userData.water = true;
+      // the ribbon's pieces overlap a little on bends and lie almost level with the bed: drawn
+      // after everything solid and without writing depth, so they never flicker against each other
+      wm.depthWrite = false; wm.polygonOffset = true; wm.polygonOffsetFactor = -2; wm.polygonOffsetUnits = -4;
       if (envRT) wm.envMap = envRT.texture;
       fogify(wm);
       const fog = wm.onBeforeCompile;
@@ -1568,7 +1571,7 @@
       };
       waterMat = wm;
       const water = add(new T.Mesh(g, wm));
-      water.receiveShadow = false;
+      water.receiveShadow = false; water.renderOrder = 1;
       // reeds and stones on the banks
       const reeds = [], stones = [];
       for (let k = 0; k < 1400 && reeds.length < 260; k++) {
