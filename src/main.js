@@ -338,6 +338,7 @@
       // second finger: switch from dragging to pinch zoom
       const { d, mid } = pinchInfo();
       pinch = { d0: d, z0: view.zoom, w: toWorld(mid) };
+      if (ui.selected) { ui.selected = null; refreshPanel(true); }
       drag.id = null; drag.moved = true;
       cv.setPointerCapture(e.pointerId);
       return;
@@ -358,7 +359,11 @@
     ui.hover = toWorld(e);
     if (drag.id === e.pointerId) {
       const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
-      if (Math.abs(dx) > 8 || Math.abs(dy) > 8) drag.moved = true;
+      if (!drag.moved && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) {
+        drag.moved = true;
+        // dragging the map lets go of the selected building (its floating buttons close)
+        if (ui.selected) { ui.selected = null; refreshPanel(true); }
+      }
       if (drag.moved) {
         if (drag.free && is3d()) { const m = canvasPx(e); WM.R3.dragTo(view, drag.free, drag.px.x, drag.px.y, m.x, m.y, cv.width, cv.height); }
         else {
