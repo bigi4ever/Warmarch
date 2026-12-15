@@ -1428,7 +1428,9 @@
       const out = [];
       for (let k = 0; k < tries && out.length < n; k++) {
         const x = rr(BOX.x0 + 4, BOX.x1 - 4), z = rr(BOX.z0 + 4, BOX.z1 - 4), l = laneOff(x, z), d = Math.abs(l.off);
-        if (d < minD || inZone(l.s, l.off, zoneM) || nearStream(l.s, l.off, 1.6)) continue;
+        // past the keeps (beyond either end of the road) the country is open to the forest too
+        const dEnd = l.s < 0 ? -l.s : l.s > LEN ? l.s - LEN : 0;
+        if ((d < minD && dEnd < 4) || inZone(l.s, l.off, zoneM) || nearStream(l.s, l.off, 1.6)) continue;
         if (thin && l.s > -2 && l.s < LEN + 2 && d < 20 && rnd() < thin) continue;
         out.push({ x, z });
       }
@@ -1436,7 +1438,7 @@
     };
 
     for (const tr of th.trees) {
-      const spots = scatter(tr.n, tr.n * 10, LANE_HALF + 3.2, 2.5, 0.5);
+      const spots = scatter(Math.round(tr.n * 1.15), tr.n * 12, LANE_HALF + 3.2, 2.5, 0.5);
       const trees = spots.map((p) => ({ x: p.x, z: p.z, s: rr(0.85, 1.4), ry: rnd() * 6, c: pick(tr.leaves) }));
       const bare = trees.map((t) => ({ ...t, c: null }));
       if (tr.kind === 'birch') {
@@ -1474,7 +1476,7 @@
     for (let k = 0; k < 4000 && tufts.length < 700; k++) {
       const x = rr(BOX.x0, BOX.x1), z = rr(BOX.z0, BOX.z1), l = laneOff(x, z), d = Math.abs(l.off);
       if (inZone(l.s, l.off, 0.5) || nearStream(l.s, l.off, 0.4)) continue;
-      if (d < LANE_HALF + 0.8 && rnd() < 0.85) continue;
+      if (d < LANE_HALF + 0.8 && l.s > -3 && l.s < LEN + 3 && rnd() < 0.85) continue;
       tufts.push({ x, z, s: rr(0.35, 0.7), ry: rnd() * 6, rz: rr(-0.3, 0.3), c: pick(th.tufts) });
     }
     const tg = new T.ConeGeometry(0.18, 1.2, 4); tg.translate(0, 0.5, 0);
