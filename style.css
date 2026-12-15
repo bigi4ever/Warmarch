@@ -73,7 +73,7 @@ body { background: #17100b; color: var(--ink); font: 16px/1.4 "Alegreya Sans", "
 .toast.show { opacity: 1; }
 .toast.warn { background: rgba(140,30,20,0.92); }
 
-.dock { display: grid; grid-template-columns: minmax(0, 1fr) 280px 220px; gap: 10px; padding: 10px 12px; background: linear-gradient(var(--wood2), var(--wood)); border-top: 3px solid #1a110b; }
+.dock { display: grid; grid-template-columns: minmax(0, 1fr) 460px; gap: 10px; padding: 10px 12px; background: linear-gradient(var(--wood2), var(--wood)); border-top: 3px solid #1a110b; }
 .cards { display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); gap: 5px; }
 .bcard { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 6px 4px; background: linear-gradient(#4d3524, #33231a); border: 1px solid #1a110b; border-radius: 8px; color: var(--ink); cursor: pointer; font: inherit; box-shadow: inset 0 1px 0 rgba(255,220,160,0.15); }
 @media (hover: hover) { .bcard:hover:not(:disabled) { background: linear-gradient(#5d4130, #3d2a1e); } }
@@ -89,12 +89,20 @@ body { background: #17100b; color: var(--ink); font: 16px/1.4 "Alegreya Sans", "
 .panel p { margin: 2px 0; color: var(--muted); }
 .panel .row, .research .row { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
 .panel .btn, .research .btn { padding: 6px 10px; min-height: 38px; font-size: 14px; flex: 1; }
-.kv { display: flex; justify-content: space-between; color: var(--ink); }
+.kv { display: flex; justify-content: space-between; gap: 8px; color: var(--ink); }
+/* the info panel never changes the dock's height (no jumping as the selection changes):
+   it takes the height the cards give the row, and lays its facts out in two columns */
+.panel { height: 0; min-height: 100%; overflow: auto; display: grid; grid-template-columns: 1fr 1fr; column-gap: 18px; align-content: start; scrollbar-width: thin; }
+.panel > h3, .panel > p { grid-column: 1 / -1; }
+.panel > h3:has(+ p.st) { grid-column: 1; grid-row: 1; }
+.panel > h3 + p.st { grid-column: 2; grid-row: 1; text-align: end; align-self: center; margin: 0 0 4px; }
+.panel .kv { font-size: 13.5px; line-height: 1.4; }
 .kv span { color: var(--muted); }
 
 @media (max-width: 1100px) {
-  .dock { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .dock { grid-template-columns: minmax(0, 1fr); }
   .cards { grid-column: 1 / -1; }
+  .panel { height: 112px; min-height: 0; }
 }
 @media (max-width: 640px) {
   .hud { gap: 8px 12px; padding: 6px 10px; }
@@ -179,7 +187,7 @@ html, body { overscroll-behavior: none; }
   .card-pop { max-height: calc(100dvh - 70px); overflow-y: auto; }
   .bcard .hk { display: none; }
   .research { display: none; }
-  .panel { position: fixed; top: 46px; right: 8px; width: 250px; max-height: calc(100dvh - 140px); overflow: auto; z-index: 6; background: rgba(24,16,10,0.93); box-shadow: 0 6px 20px rgba(0,0,0,0.5); font-size: 13px; }
+  .panel { display: block; height: auto; min-height: 0; position: fixed; top: 46px; right: 8px; width: 250px; max-height: calc(100dvh - 140px); overflow: auto; z-index: 6; background: rgba(24,16,10,0.93); box-shadow: 0 6px 20px rgba(0,0,0,0.5); font-size: 13px; }
   .panel.idle { display: none; }
   .panel .btn { min-height: 36px; font-size: 13px; }
   .keep-smith { display: block; }

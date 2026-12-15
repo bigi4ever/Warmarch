@@ -192,7 +192,7 @@
       if (def.every) lines.push(`<div class="kv"><span>${WM.t('nextIn')}</span>${sel.state === 'active' ? WM.t('secOf', { n: Math.ceil(sel.prod), s: def.every }) : WM.t('secOf', { n: '–', s: def.every })}</div>`);
       else if (def.defense) lines.push(`<div class="kv"><span>${WM.t('damage')}</span>${Math.round(def.defense.dmg * WM.TIER_MULT[sel.level - 1])}</div>`);
       const status = sel.state === 'planned' ? WM.t('waitBuilder') : sel.state === 'constructing' ? WM.t('building') : WM.t('level', { n: sel.level });
-      html = `<h3>${WM.bName(sel.type, fac)}</h3><p>${mine ? '' : WM.t('enemyDot')}${status}</p>${lines.join('')}`;
+      html = `<h3>${WM.bName(sel.type, fac)}</h3><p class="st">${mine ? '' : WM.t('enemyDot')}${status}</p>${lines.join('')}`;
     } else if (ui.placing && WM.BUILDINGS[ui.placing]) {
       const def = WM.BUILDINGS[ui.placing];
       let extra = '';
@@ -208,20 +208,6 @@
     $('panel').classList.toggle('idle', !sel && !ui.placing && g.phase !== 'setup');
   }
 
-  let researchKey = '';
-  function researchButtons() {
-    const s = game.sides[me()];
-    return Object.entries(WM.UPGRADES).map(([k]) => {
-      const c = game.upgradeCostGlobal(me(), k);
-      return `<button class="btn" data-r="${k}" title="${WM.upDesc(k)}" ${c == null || s.gold < c ? 'disabled' : ''}>${WM.upName(k)} ${s.upgrades[k]}/3${c != null ? ' · ' + c : ''}</button>`;
-    }).join('');
-  }
-  function refreshResearch() {
-    const rows = researchButtons();
-    const html = `<h3>${WM.t('blacksmith')}</h3><div class="row">${rows}</div>`;
-    if (html !== researchKey) { $('research').innerHTML = html; researchKey = html; }
-  }
-
   // pointerdown (not click): the panel re-renders as health changes, which would swallow a click
   $('panel').addEventListener('pointerdown', (e) => {
     const r = e.target.closest('[data-r]');
@@ -229,11 +215,6 @@
     const a = e.target.closest('[data-act]');
     if (!a || a.disabled || !ui.selected) return;
     if (a.dataset.act === 'up') doUpgrade(); else doSell();
-  });
-  $('research').addEventListener('pointerdown', (e) => {
-    const r = e.target.closest('[data-r]');
-    if (!r || r.disabled) return;
-    act({ t: 'res', k: r.dataset.r });
   });
   function doUpgrade() {
     const b = ui.selected;
@@ -610,7 +591,6 @@
       btn.classList.toggle('on', ui.placing === btn.dataset.k);
     }
     refreshPanel(false);
-    refreshResearch();
   }
 
   function drawMinimap() {
@@ -753,7 +733,7 @@
     buildCards(); syncFaction();
     syncMute(); syncMusic(); syncView();
     $('pauseBtn').textContent = paused ? WM.t('resume') : WM.t('pause');
-    if (game) { refreshPanel(true); researchKey = ''; refreshResearch(); hud(); }
+    if (game) { refreshPanel(true); hud(); }
   };
   for (const id of ['langBtn', 'langBtn2']) $(id).addEventListener('click', () => { WM.Sound.play('click'); WM.setLang(WM.lang() === 'he' ? 'en' : 'he'); });
 
