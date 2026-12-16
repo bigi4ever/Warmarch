@@ -239,10 +239,14 @@ button, canvas { -webkit-tap-highlight-color: transparent; }
 .bub.sell svg .c2 { fill: #e0a52a; stroke: #8a5a10; stroke-width: 1.2; }
 .bub.sell svg text { font: 900 7.5px sans-serif; fill: #8a5a10; }
 .bub.sell svg path { fill: #e8544a; stroke: #6d1712; stroke-width: 1.2; stroke-linejoin: round; }
-.bub.smith svg path { fill: #d9dde4; stroke: #4a5160; stroke-width: 1.2; stroke-linejoin: round; }
+.bub.smith svg path { fill: #ffd24a; stroke: #7a5410; stroke-width: 1.2; stroke-linejoin: round; }
+/* weapons / armour you can afford: gold frame and gold icon on the dark tile */
+.bub.smith:not(:disabled) i { border-color: #ffc83d; box-shadow: 0 3px 0 #0b0e13, 0 0 0 2px rgba(255,200,60,.35), 0 0 14px rgba(255,200,60,.55), inset 0 1px 0 rgba(255,255,255,.18); }
+.bub.smith:not(:disabled) span { color: #ffd96a; }
+.bub.smith:disabled svg path { fill: #9aa0aa; stroke: #4a5160; }
 .bub:active:not(:disabled) i { transform: translateY(2px); box-shadow: 0 1px 0 #0b0e13, inset 0 1px 0 rgba(255,255,255,.18); }
 .bub:disabled { cursor: default; }
-.bub:disabled i { filter: grayscale(1) brightness(.75); }
+.bub:disabled i { filter: grayscale(1) brightness(.6); }
 .bub:disabled span { color: #e88; }
 .bub.max:disabled span { color: #cfc6b6; }
 @media (hover: hover) { .bub:hover:not(:disabled) i { background: linear-gradient(#4b566a, #2e3544); } }
