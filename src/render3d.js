@@ -1215,6 +1215,20 @@
     chips(x, 0.3, z, 8, col('#6a5a48'), 4);
     for (let i = 0; i < Math.round(4 * FXK); i++) spawn('sph', 'amb', x + (Math.random() - 0.5) * r, 0.5, z + (Math.random() - 0.5) * r, (Math.random() - 0.5), 1.2 + Math.random(), (Math.random() - 0.5), 1.1, 0.4, col('#8a8278'), -0.5, 0.9);
   }
+  // a raised skeleton: green glow and a ring on the ground, earth and bone thrown up, green motes rising
+  const RAISE_C = '#9dff9a', RAISE_T = 0.85;
+  function raiseFx(x, z) {
+    const c = col(RAISE_C);
+    spawn('disc', 'add', x, 0.06, z, 0, 0, 0, 1.0, 0.6, c, 0, 1.6);
+    spawn('ring', 'add', x, 0.1, z, 0, 0, 0, 0.7, 0.5, c, 0, 3.4);
+    spawn('sph', 'add', x, 0.5, z, 0, 0, 0, 0.45, 0.5, c, 0, 1.2);
+    for (let i = 0; i < Math.round(14 * FXK); i++) {
+      const a = Math.random() * TAU, rr = Math.random() * 0.45;
+      spawn('gem', 'glow', x + Math.cos(a) * rr, 0.15, z + Math.sin(a) * rr, Math.cos(a) * 0.4, 1.6 + Math.random() * 1.8, Math.sin(a) * 0.4, 0.7 + Math.random() * 0.5, 0.07 + Math.random() * 0.05, c, -1.5);
+    }
+    chips(x, 0.15, z, 9, col('#5a4a3a'), 2.6);
+    chips(x, 0.15, z, 5, col('#e8e0cc'), 2.2);
+  }
   function stepFx(dt) {
     for (let i = fx.length - 1; i >= 0; i--) {
       const f = fx[i];
@@ -1993,6 +2007,8 @@
       if (!d) {
         d = { x: p.x, z: p.z, vx: 0, vz: 0, yaw: yawAt(u.x) + (u.face < 0 ? Math.PI : 0), walk: u.moving ? 1 : 0, ph: u.anim, hf: 0 };
         disp.set(u.id, d);
+        // a skeleton a necromancer just raised climbs out of the ground
+        if (u.type === 'skeleton' && game.effects.some((e) => e.type === 'ring' && e.color === RAISE_C && Math.abs(e.x - u.x) < 30 && Math.abs(e.y - u.y) < 30)) { d.rise = 0; raiseFx(p.x, p.z); }
       }
       d.u = u;
       // jumps (a raised skeleton, a big shove) are not smoothed
@@ -2019,7 +2035,14 @@
       // lean forward when running, and into the turn
       const spd = Math.sqrt(d.vx * d.vx + d.vz * d.vz), mnt = WM.UNITS[u.type].mounted;
       const lean = -Math.min(mnt ? 0.08 : 0.16, spd * 0.035) * d.walk, bank = Math.max(-0.2, Math.min(0.2, d.turn * 0.05)) * Math.min(1, spd / 2);
-      drawModel(model, d.x, lift, d.z, d.yaw, sc, u.side, { walk: d.walk, ph: d.ph, atk: u.attackAnim ? u.attackAnim / 0.18 : 0, t: u.anim, flash: u.hitFlash > 0, roll: d.ph * 6, fall: lean, bank: model.fly ? bank * 2.5 : bank });
+      let riseY = 0, riseT = 0;
+      if (d.rise != null) {
+        d.rise += fdt;
+        const q = Math.min(1, d.rise / RAISE_T), e = 1 - (1 - q) ** 3;
+        riseY = -(1 - e) * model.top * sc * 1.05; riseT = (1 - e) * 0.45 * Math.sin(d.rise * 18);
+        if (q >= 1) d.rise = null;
+      }
+      drawModel(model, d.x, lift + riseY, d.z, d.yaw + riseT, sc, u.side, { walk: d.walk, ph: d.ph, atk: u.attackAnim ? u.attackAnim / 0.18 : 0, t: u.anim, flash: u.hitFlash > 0, roll: d.ph * 6, fall: lean, bank: model.fly ? bank * 2.5 : bank });
       // dust kicked up by horses and wolves
       if (mnt && !model.fly && spd > 1.5 && Math.random() < fdt * 9 * FXK) {
         const bx = d.x - Math.cos(d.yaw) * 0.8, bz = d.z + Math.sin(d.yaw) * 0.8;
