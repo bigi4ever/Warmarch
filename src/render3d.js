@@ -239,6 +239,7 @@
     GEO.prism = pr;
     GEO.disc = new T.CylinderGeometry(0.5, 0.5, 1, 16);
     GEO.oct = new T.OctahedronGeometry(0.5, 0);
+    GEO.ring = new T.RingGeometry(0.34, 0.5, 32); GEO.ring.rotateX(-Math.PI / 2);
   }
   const MAT = {};
   function makeMats() {
@@ -1195,10 +1196,17 @@
   function explode(x, z, r, kind) {
     const c = kind === 'plague' ? col('#8dff6a') : kind === 'fire' ? col('#ff7a2a') : col('#ffd9a0');
     if (kind !== 'rock') {
-      // a spell: a short, tight flash and a few sparks; no dust cloud
-      spawn('sph', 'add', x, 0.5, z, 0, 0, 0, 0.28, r * 0.9, c, 0, 1.6);
-      spawn('disc', 'add', x, 0.15, z, 0, 0, 0, 0.35, r * 0.7, c, 0, 2.2);
-      sparks(x, 0.6, z, 6, c, 3.5);
+      // a spell (r = the splash radius): a bright hit in the middle, a thin ring sweeping out to
+      // the edge of the splash and embers thrown over it, so you can see who else is caught
+      spawn('sph', 'add', x, 0.5, z, 0, 0, 0, 0.26, 0.55, c, 0, 1.4);
+      const ring = 2 * r + 0.6, s0 = 0.5;
+      spawn('ring', 'add', x, 0.14, z, 0, 0, 0, 0.42, s0, c, 0, ring / s0 - 1);
+      spawn('disc', 'add', x, 0.1, z, 0, 0, 0, 0.3, 0.6, c, 0, (ring * 0.7) / 0.6 - 1);
+      const n = Math.round(10 * FXK);
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * TAU + Math.random() * 0.5, v = (r + 0.2) / 0.32 * (0.75 + Math.random() * 0.35);
+        spawn('gem', 'glow', x, 0.35, z, Math.cos(a) * v, 1.2 + Math.random(), Math.sin(a) * v, 0.34, 0.15, c, 6);
+      }
       return;
     }
     spawn('sph', 'add', x, 0.5, z, 0, 0, 0, 0.35, r * 0.9, c, 0, r * 5);
@@ -2090,7 +2098,7 @@
         // spells (fire, plague) burst small and soft, so several casters don't hide the fight;
         // only siege stones keep the big blast
         const spell = e.plague || e.fire, sz = spell ? 0.42 : 1;
-        if (!fxSeen.has(e)) { fxSeen.add(e); explode(p.x, p.z, Math.max(spell ? 0.35 : 0.6, e.r / U * sz), e.plague ? 'plague' : e.fire ? 'fire' : 'rock'); if (!spell && e.r / U > 1.5) shake = Math.max(shake, 0.25); }
+        if (!fxSeen.has(e)) { fxSeen.add(e); explode(p.x, p.z, spell ? e.r / U : Math.max(0.6, e.r / U), e.plague ? 'plague' : e.fire ? 'fire' : 'rock'); if (!spell && e.r / U > 1.5) shake = Math.max(shake, 0.25); }
         const r = (e.r / U) * sz * (0.5 + 0.7 * k) * 1.2, f = (1 - k) * (spell ? 0.75 : 1);
         if (e.plague) prim('sph', 'add', p.x, 0.4, p.z, r * 2, r * 1.2, r * 2, 0, null, 0.3 * f, 0.8 * f, 0.2 * f);
         else if (e.fire) prim('sph', 'add', p.x, 0.4, p.z, r * 2, r * 1.2, r * 2, 0, null, 1.0 * f, 0.45 * f, 0.1 * f);
