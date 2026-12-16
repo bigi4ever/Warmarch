@@ -1194,6 +1194,13 @@
   }
   function explode(x, z, r, kind) {
     const c = kind === 'plague' ? col('#8dff6a') : kind === 'fire' ? col('#ff7a2a') : col('#ffd9a0');
+    if (kind !== 'rock') {
+      // a spell: a short, tight flash and a few sparks; no dust cloud
+      spawn('sph', 'add', x, 0.5, z, 0, 0, 0, 0.28, r * 0.9, c, 0, 1.6);
+      spawn('disc', 'add', x, 0.15, z, 0, 0, 0, 0.35, r * 0.7, c, 0, 2.2);
+      sparks(x, 0.6, z, 6, c, 3.5);
+      return;
+    }
     spawn('sph', 'add', x, 0.5, z, 0, 0, 0, 0.35, r * 0.9, c, 0, r * 5);
     spawn('disc', 'add', x, 0.15, z, 0, 0, 0, 0.45, r * 0.6, c, 0, r * 9);
     sparks(x, 0.6, z, 10, c, 5);
@@ -2080,12 +2087,15 @@
       const k = e.t / e.life;
       map(e.x, e.y, p);
       if (e.type === 'boom') {
-        if (!fxSeen.has(e)) { fxSeen.add(e); explode(p.x, p.z, Math.max(0.6, e.r / U), e.plague ? 'plague' : e.fire ? 'fire' : 'rock'); if (e.r / U > 1.5) shake = Math.max(shake, 0.25); }
-        const r = (e.r / U) * (0.5 + 0.7 * k) * 1.2, f = 1 - k;
+        // spells (fire, plague) burst small and soft, so several casters don't hide the fight;
+        // only siege stones keep the big blast
+        const spell = e.plague || e.fire, sz = spell ? 0.42 : 1;
+        if (!fxSeen.has(e)) { fxSeen.add(e); explode(p.x, p.z, Math.max(spell ? 0.35 : 0.6, e.r / U * sz), e.plague ? 'plague' : e.fire ? 'fire' : 'rock'); if (!spell && e.r / U > 1.5) shake = Math.max(shake, 0.25); }
+        const r = (e.r / U) * sz * (0.5 + 0.7 * k) * 1.2, f = (1 - k) * (spell ? 0.75 : 1);
         if (e.plague) prim('sph', 'add', p.x, 0.4, p.z, r * 2, r * 1.2, r * 2, 0, null, 0.3 * f, 0.8 * f, 0.2 * f);
         else if (e.fire) prim('sph', 'add', p.x, 0.4, p.z, r * 2, r * 1.2, r * 2, 0, null, 1.0 * f, 0.45 * f, 0.1 * f);
         else prim('sph', 'add', p.x, 0.4, p.z, r * 2, r, r * 2, 0, null, 0.45 * f, 0.4 * f, 0.32 * f);
-        for (let i = 0; i < 5; i++) { const a = i * 1.3 + e.r; prim('gem', 'lit', p.x + Math.cos(a) * r * 0.8, 0.3 + k * 1.6, p.z + Math.sin(a) * r * 0.5, r * 0.4 * f, r * 0.4 * f, r * 0.4 * f, a, col('#6a645c')); }
+        if (!spell) for (let i = 0; i < 5; i++) { const a = i * 1.3 + e.r; prim('gem', 'lit', p.x + Math.cos(a) * r * 0.8, 0.3 + k * 1.6, p.z + Math.sin(a) * r * 0.5, r * 0.4 * f, r * 0.4 * f, r * 0.4 * f, a, col('#6a645c')); }
       } else if (e.type === 'spark') {
         const c = col(e.color || '#ffffff'), f = 1 - k, s = 0.25 + k * 0.5;
         prim('oct', 'add', p.x, 1.2, p.z, s, s, s, k * 4, null, c.r * f, c.g * f, c.b * f);
