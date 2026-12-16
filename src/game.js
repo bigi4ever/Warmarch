@@ -439,6 +439,8 @@
       u.cd -= dt;
       u.anim += dt;
       if (u.raiseCd > 0) u.raiseCd -= dt;
+      // a skeleton just raised is still climbing out of the ground: it can be hit, not act
+      if (u.rising > 0) { u.rising -= dt; u.moving = false; return; }
       // war drums also slowly mend nearby allies
       if (this.auras && this.auras.length && u.hp < u.maxHp) for (const a of this.auras) {
         const ad = WM.UNITS[a.type];
@@ -638,7 +640,7 @@
         if (Math.abs(n.x - t.x) > nd.raiseRange || dist(n, t) > nd.raiseRange) continue;
         n.raiseCd = nd.raise;
         const sk = this.spawnUnit(n.side, 'skeleton', n.level, t.y);
-        sk.x = t.x; sk.face = n.side === 0 ? 1 : -1;
+        sk.x = t.x; sk.face = n.side === 0 ? 1 : -1; sk.rising = WM.RAISE_TIME;
         this.effects.push({ type: 'ring', x: t.x, y: t.y, r: 4, max: 26, t: 0, life: 0.5, color: '#9dff9a' });
         return;
       }
