@@ -1,0 +1,61 @@
+# Warmarch: notes for Claude
+
+An original browser lane-battle base-builder. Plain JavaScript, no build step. The global namespace is `WM`. The 3D view uses Three.js (`lib/three.min.js`). The game is also an installable PWA (`sw.js`, `manifest.webmanifest`).
+
+## Working with the owner
+- **Always reply in Hebrew.** Use Hebrew script only, never characters from other scripts. Code, commit messages and comments stay in English.
+- The owner tests on:
+  - A Samsung S23, held in landscape (about 780×360), as an installed PWA.
+  - A desktop at about 1366 wide.
+- Every screen must fit at 780×360 without scrolling, in both English and Hebrew (RTL).
+- For a visual change, show screenshots of the result. For a big change of look, show samples first and let the owner choose.
+- Ignore the 2D renderer (`src/render.js`, the sprite files). The 3D view is what is played.
+- Online play (`src/online.js`, `src/net.js`, `src/lockstep.js`, `server/`) may be worked on by a separate session.
+  - Avoid editing those files.
+  - Style the online screen from `style.css` instead.
+  - Tell the owner when `src/game.js` changes, because online play depends on it.
+
+## Files
+| File | What it holds |
+|---|---|
+| `src/game.js` | The simulation. It must stay deterministic: no `Math.random`, no wall-clock time. |
+| `src/ai.js` | The computer opponent, which issues the same commands as a player. |
+| `src/main.js` | UI, the game loop, the start and end screens, the first-battle tutorial, and the live battle behind the start screen (`newPreview` / `tickPreview`). |
+| `src/render3d.js` | The Three.js renderer. |
+| `src/i18n.js` | All English and Hebrew text, as `data-t="key"` in HTML and `WM.t('key')` in JS. |
+| `style.css` | All styles. The start screen is under "start screen: a live battle…". |
+
+`src/render3d.js` in more detail:
+- Unit models are built from parts in `person()`, `horse()`, `wolf()` and `flyer()`.
+- A part is `P(geo, colour, x, y, z, sx, sy, sz, rx, ry, rz, anim, kind)`. The geometries are box, sph, head, cap, torso, cyl, cone, pyr, disc and others.
+- `PIVOT` gives each animation group's pivot. `drawModel` animates the groups.
+- `UNIT_SPEC` describes each unit's look.
+- Positive `rz` swings a hanging arm forward (+x).
+- `R3._model(type)` and `R3._GEO` are exposed for tests.
+
+## Every release
+1. Bump `VERSION` in `sw.js` (`'warmarch-vNN'`).
+2. Bump the start-screen label `<span class="ver">vNN</span>` in `index.html` to the same number.
+3. Run `node test/determinism.js`. It must print `all passed`.
+4. If unit models changed, run `node test/attach.js`. It must print `all parts attached`.
+5. Commit, then push the working branch and `HEAD:main`. Pushing `main` deploys GitHub Pages at https://bigi4ever.github.io/Warmarch/. The push prints "repository moved", but it works.
+6. If you have the artifact tools, update the Claude artifact copy as well.
+   - Its slug is `b8360835-8975-4c96-82f1-8c42adfffb4c`.
+   - Republish only the changed files, each with its served path (for example `src/main.js`).
+   - When talking to the owner, say "updated", never "published".
+
+## Tests
+- `node test/determinism.js`: the same seed must give the same game. This is required for online lockstep.
+- `node test/attach.js`: no part of any unit model floats. Every part must touch a part that moves with it, or the body.
+- `node test/balance.js`: AI-versus-AI balance runs, written to `test/balance-report.md`.
+- `test/online-browser.js` and `test/online-e2e.js`: online play through the live server.
+
+## Browser checks with Playwright
+- Serve the folder with `python3 -m http.server 8765`, then open `http://localhost:8765/?nosw=1`.
+- Launch Chromium with `--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader` so WebGL works headless.
+- The language is stored in `localStorage['wm-lang']` (`'he'` or `'en'`).
+- To inspect units:
+  1. Hide `#startScreen` by adding the `hidden` class, not with `display:none`.
+  2. Spawn units into `WM.preview` with `spawnUnit`.
+  3. Zoom in with `WM.R3.dz` (about 0.15–0.25), and aim with `WM.view.camX = WM.R3.camXFor(x, WM.view)` and `WM.view.camY`.
+- To start a real game, click `#startBtn`. Tests can also call `WM.startGame()`.
