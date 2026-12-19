@@ -574,6 +574,7 @@
     buildCards();
     refreshPanel(true);
     toast(WM.t('tStart'));
+    tutStart(game);
   }
   WM.startGame = start;
 
@@ -689,6 +690,51 @@
     lg.querySelector('.me').style.background = mc; lg.querySelector('.foe').style.background = fc;
   }
 
+  // ---- first-battle tutorial: five short steps, each moves on when the player has done it --------
+  const TUT_KEY = 'wm_tut_done';
+  let tut = null; // { step, t, game }
+  const TUT = [
+    (g) => !!g.keep(g.me),
+    (g) => g.buildings.some((b) => b.side === g.me && b.type !== 'keep'),
+    (g, t) => t > 9,
+    (g, t) => t > 16 || (ui.selected && ui.selected.type !== 'keep' && ui.selected.side === g.me),
+    (g, t) => t > 16 || (ui.selected && ui.selected.type === 'keep' && ui.selected.side === g.me),
+  ];
+  function tutStart(g) {
+    let done = false;
+    try { done = localStorage.getItem(TUT_KEY) === '1'; } catch (e) { /* private mode */ }
+    tut = done || online ? null : { step: 0, t: 0, game: g };
+    tutShow();
+  }
+  function tutEnd(skipped) {
+    try { localStorage.setItem(TUT_KEY, '1'); } catch (e) { /* private mode */ }
+    tut = null; tutShow();
+    if (!skipped) toast(WM.t('tutDone'));
+  }
+  function tutShow() {
+    const el = $('coach');
+    const first = $('cards').querySelector('.bcard');
+    const glow = !!(tut && tut.game === game && game && tut.step === 1 && !ui.placing);
+    for (const c of document.querySelectorAll('.bcard')) { const on = glow && c === first; if (c.classList.contains('tut-glow') !== on) c.classList.toggle('tut-glow', on); }
+    if (!tut || tut.game !== game || !game || game.over) { el.classList.add('hidden'); return; }
+    el.classList.remove('hidden');
+    $('coachN').textContent = (tut.step + 1) + '/' + TUT.length;
+    $('coachT').textContent = WM.t('tut' + (tut.step + 1));
+  }
+  function tutTick(dt) {
+    if (!tut) return;
+    if (tut.game !== game || !game || game.over) { tut = null; tutShow(); return; }
+    if (tut.step >= 2 && !paused) tut.t += dt;
+    if (TUT[tut.step](game, tut.t)) {
+      tut.step++; tut.t = 0;
+      if (tut.step >= TUT.length) { tutEnd(false); return; }
+      WM.Sound.play('click');
+    }
+    tutShow();
+  }
+  $('coachSkip').addEventListener('click', () => { WM.Sound.play('click'); tutEnd(true); });
+  WM.resetTutorial = () => { try { localStorage.removeItem(TUT_KEY); } catch (e) { /* private mode */ } };
+
   const seenUnits = new Set();
   let seenGame = null;
   function finish() {
@@ -747,7 +793,7 @@
         handleEvents();
       } else if (!running) game.updateFx(dt);
       hudT -= dt;
-      if (hudT <= 0) { hud(); hudT = 0.1; musicHeat(); }
+      if (hudT <= 0) { hud(); hudT = 0.1; musicHeat(); tutTick(0.1); }
     }
     const scene = game || preview, sui = game ? ui : { noFog: true };
     let drawn3d = false;

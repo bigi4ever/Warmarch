@@ -85,6 +85,21 @@ body { background: #17100b; color: var(--ink); font: 16px/1.4 "Alegreya Sans", "
 
 .toast { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); background: rgba(20,12,6,0.85); color: var(--ink); padding: 8px 16px; border-radius: 20px; font-weight: 700; opacity: 0; transition: opacity 0.2s; pointer-events: none; z-index: 4; white-space: nowrap; }
 .toast.show { opacity: 1; }
+.coach { position: absolute; left: 50%; top: 64px; transform: translateX(-50%); width: min(560px, calc(100% - 24px)); display: flex; align-items: center; gap: 10px; background: linear-gradient(#f3e6c8, #e2cfa4); color: #2a1d14; border: 3px solid #b8862f; border-radius: 12px; padding: 8px 10px 8px 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.45); z-index: 5; animation: coachIn 0.35s ease-out; }
+.coach.hidden { display: none; }
+.coach .n { flex: none; font: 900 14px Cinzel, serif; color: #fff; background: #8a5a1c; border-radius: 999px; padding: 3px 8px; }
+.coach p { margin: 0; flex: 1; font-size: 15px; line-height: 1.3; font-weight: 600; }
+.coach .skip { flex: none; background: none; border: 0; color: #7a5a30; font: 600 12px "Alegreya Sans", "Assistant", sans-serif; text-decoration: underline; cursor: pointer; padding: 4px; }
+@keyframes coachIn { from { opacity: 0; transform: translate(-50%, -8px); } }
+.bcard.tut-glow { box-shadow: 0 0 0 3px #ffd76a, 0 0 18px 4px rgba(255,215,106,0.8); animation: tutPulse 1.1s ease-in-out infinite alternate; }
+@keyframes tutPulse { to { box-shadow: 0 0 0 3px #ffd76a, 0 0 6px 1px rgba(255,215,106,0.4); } }
+@media (max-height: 500px) {
+  /* phones: beside the popup info panel (top right), not over it; the plain toast steps aside meanwhile */
+  .coach { top: 46px; left: 8px; transform: none; width: calc(100% - 276px); padding: 5px 8px; gap: 8px; animation: none; }
+  .coach p { font-size: 12.5px; } .coach .n { font-size: 12px; }
+  #app:has(.coach:not(.hidden)) .toast:not(.warn) { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .coach, .bcard.tut-glow { animation: none; } }
 .toast.warn { background: rgba(140,30,20,0.92); }
 
 .dock { display: grid; grid-template-columns: minmax(0, 1fr) 460px; gap: 10px; padding: 10px 12px; background: linear-gradient(var(--wood2), var(--wood)); border-top: 3px solid #1a110b; }
