@@ -399,6 +399,8 @@
     } else {
       out.push(P('torso', body, 0, 1.1, 0, 0.46 * k, 0.62, 0.6 * k, 0, 0, lean, 'body'));
       if (o.armor) out.push(P('torso', o.armor, 0.01, 1.2, 0, 0.5 * k, 0.4, 0.64 * k, 0, 0, lean, 'body'));
+      // a short tunic skirt over the hips breaks the stiff, boxy outline
+      if (!o.robe && !o.mounted) out.push(P('torso', o.armor && !o.pads ? o.armor : body, 0, 0.7, 0, 0.44 * k, 0.28, 0.56 * k, Math.PI, 0, 0, 'body'));
       if (o.belt !== false) out.push(P('cyl', pal.leather, 0, 0.84, 0, 0.36 * k, 0.09, 0.46 * k, 0, 0, 0, 'body'));
       if (o.pads) for (const z of [-0.32, 0.32]) out.push(P('sph', o.pads, 0, 1.38, z * k, 0.3, 0.18, 0.26, 0, 0, 0, 'body'));
       else for (const z of [-0.3, 0.3]) out.push(P('sph', o.sleeve || body, 0, 1.36, z * k, 0.2, 0.18, 0.2, 0, 0, 0, 'body')); // shoulders
@@ -413,7 +415,13 @@
       if (!o.eyes) for (const z of [-0.075, 0.075]) out.push(P('sph', '#1a1410', hx + 0.16, hy + 0.05, z, 0.05, 0.06, 0.05, 0, 0, 0, 'body'));
     }
     if (o.skeleton || o.eyes) for (const z of [-0.08, 0.08]) out.push(P('box', o.eyes || '#111', hx + 0.17, hy + 0.02, z, 0.06, 0.06, 0.06, 0, 0, 0, 'body', o.eyes ? 'glow' : 'lit'));
-    if (o.tusks) for (const z of [-0.08, 0.08]) out.push(P('cone', '#f0ead8', hx + 0.18, hy - 0.08, z, 0.05, 0.12, 0.05, 0, 0, 0, 'body'));
+    if (o.tusks) {
+      for (const z of [-0.08, 0.08]) out.push(P('cone', '#f0ead8', hx + 0.2, hy - 0.08, z, 0.05, 0.14, 0.05, 0, 0, 0, 'body'));
+      out.push(P('sph', skin, hx + 0.1, hy - 0.12, 0, 0.26, 0.18, 0.3, 0, 0, 0, 'body'));                  // heavy jaw
+      out.push(P('box', skin, hx + 0.15, hy + 0.1, 0, 0.1, 0.06, 0.3, 0, 0, -0.2, 'body'));               // brow
+      for (const z of [-1, 1]) out.push(P('cone', skin, hx - 0.02, hy + 0.04, z * 0.22, 0.1, 0.28, 0.07, z * 1.25, 0, 0.25, 'body')); // pointed ears
+    }
+    if (o.skeleton) out.push(P('box', skin, hx + 0.1, hy - 0.17, 0, 0.18, 0.07, 0.22, 0, 0, 0.15, 'body')); // the skull's jaw
     const h = o.head;
     if (h === 'helm') { out.push(P('sph', o.helmCol || pal.armor, hx, hy + 0.07, 0, 0.42, 0.34, 0.42, 0, 0, 0, 'body')); out.push(P('box', o.helmCol || pal.armor, hx + 0.16, hy - 0.02, 0, 0.06, 0.2, 0.06, 0, 0, 0, 'body')); }
     if (h === 'plume') { out.push(P('sph', pal.armor, hx, hy + 0.05, 0, 0.44, 0.42, 0.44, 0, 0, 0, 'body')); out.push(P('box', 'T', hx - 0.04, hy + 0.3, 0, 0.32, 0.16, 0.06, 0, 0, 0.3, 'plume')); }
@@ -485,6 +493,11 @@
     }
     if (w === 'drum') { out.push(P('cyl', 'T', 0.42, 0.98, 0, 0.5, 0.42, 0.5, 0, 0, Math.PI / 2, 'body')); out.push(P('disc', '#e8dcc0', 0.42, 1.2, 0, 0.46, 0.02, 0.46, 0, 0, 0, 'body')); for (const z of [-az, az]) out.push(P('box', pal.wood, 0.2, 0.78, z, 0.42, 0.04, 0.04, 0, 0, 0.5, z < 0 ? armL : armR)); }
     if (o.shield) out.push(P(o.shield === 'round' ? 'disc' : 'box', o.shieldCol || 'T', 0.14, 1.0, -az - 0.1, o.shield === 'round' ? 0.62 : 0.08, o.shield === 'round' ? 0.06 : 0.62, o.shield === 'round' ? 0.62 : 0.48, o.shield === 'round' ? Math.PI / 2 : 0, 0, 0, armL));
+    if (o.shield === 'round') out.push(P('sph', '#b9b2a2', 0.14, 1.0, -az - 0.14, 0.16, 0.16, 0.1, 0, 0, 0, armL)); // the boss
+    else if (o.shield) {
+      out.push(P('pyr', o.shieldCol || 'T', 0.14, 0.6, -az - 0.1, 0.34, 0.26, 0.06, Math.PI, 0, 0, armL));  // the kite's point
+      out.push(P('box', '#e8c45a', 0.14, 0.92, -az - 0.15, 0.06, 0.7, 0.02, 0, 0, 0, armL), P('box', '#e8c45a', 0.14, 1.06, -az - 0.15, 0.4, 0.06, 0.02, 0, 0, 0, armL));
+    }
     return out;
   }
   function shift(parts, dx, dy, dz, sc) {
@@ -527,12 +540,16 @@
       P('cap', c, 1.16 * L, 1.6, 0, 0.26, 0.46, 0.24, 0, 0, -1.2, 'body'),
       P('cone', c, 0.92 * L, 1.94, -0.08, 0.08, 0.18, 0.06, 0, 0, 0.2, 'body'),
       P('cone', c, 0.92 * L, 1.94, 0.08, 0.08, 0.18, 0.06, 0, 0, 0.2, 'body'),
-      P('box', mane, 0.66 * L, 1.66, 0, 0.5, 0.14, 0.1, 0, 0, -0.62, 'body'),
+      P('cap', mane, 0.6 * L, 1.56, 0, 0.14, 0.8, 0.1, 0, 0, -0.55, 'body'),        // mane along the back of the neck
+      P('sph', mane, 0.94 * L, 1.88, 0, 0.16, 0.1, 0.12, 0, 0, 0, 'body'),            // forelock
       P('cap', mane, -0.82 * L, 0.98, 0, 0.16, 0.7, 0.14, 0, 0, 0.35, 'tail'),
     ];
     for (const [x, z, a] of [[0.55, -0.18, 'hlegF'], [0.55, 0.18, 'hlegF2'], [-0.55, -0.18, 'hlegB'], [-0.55, 0.18, 'hlegB2']])
       out.push(P('cap', c, x * L, 0.46, z, 0.16, 0.86, 0.16, 0, 0, 0, a), P('cyl', mane, x * L, 0.07, z, 0.18, 0.12, 0.18, 0, 0, 0, a));
     if (eyes) for (const z of [-0.1, 0.1]) out.push(P('box', eyes, 1.2 * L, 1.7, z, 0.06, 0.06, 0.06, 0, 0, 0, 'body', 'glow'));
+    else for (const z of [-0.13, 0.13]) out.push(P('sph', '#140c08', 1.06 * L, 1.76, z, 0.07, 0.08, 0.05, 0, 0, 0, 'body'));
+    // a white blaze down the face
+    if (!eyes && !opts.ribs) out.push(P('box', '#f0e8dc', 1.2 * L, 1.66, 0, 0.26, 0.05, 0.08, 0, 0, -1.0, 'body'));
     if (opts.cloth) out.push(P('box', opts.cloth, 0, 1.0, 0, 1.0, 0.5, 0.6, 0, 0, 0, 'body'));
     if (opts.ribs) for (let i = 0; i < 4; i++) out.push(P('box', '#e6dfc8', -0.3 + i * 0.2, 1.08, 0, 0.06, 0.6, 0.6, 0, 0, 0, 'body'));
     return out;
@@ -575,7 +592,7 @@
     archer: { fac: 'kingdom', body: '#5f7a3a', head: 'hood', hoodCol: 'T', weapon: 'bow', aim: true },
     spearman: { fac: 'kingdom', armor: '#a8b0ba', head: 'helm', weapon: 'spear', shield: 'kite' },
     berserker: { fac: 'kingdom', body: '#eac39c', legs: 'T', head: 'hair', hairCol: '#c8642a', weapon: 'axe2', bulk: 1.2, belt: true, pads: '#7a5230' },
-    knight: { fac: 'kingdom', mount: ['#ece6dc', '#cfc6b8', null, 'T'], armor: '#c9d0d8', head: 'plume', weapon: 'sword', shield: 'kite' },
+    knight: { fac: 'kingdom', mount: ['#8a5a34', '#2e1c12', null, 'T'], armor: '#c9d0d8', head: 'plume', weapon: 'sword', shield: 'kite' },
     mage: { fac: 'kingdom', robe: 'T', body: 'T', head: 'hat', weapon: 'staff', hair: true },
     cleric: { fac: 'kingdom', robe: '#efe9da', body: '#efe9da', sleeve: '#efe9da', head: 'hood', hoodCol: '#efe9da', weapon: 'staff', glow: '#fff3a0', cape: 'T' },
     gryphon: { fac: 'kingdom', fly: 'gryphon', armor: '#c9d0d8', head: 'helm', weapon: 'spear' },
