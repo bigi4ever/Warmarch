@@ -223,6 +223,8 @@ html, body { overscroll-behavior: none; }
   .panel .btn { min-height: 36px; font-size: 13px; }
   .keep-smith { display: block; }
   .toast { left: 10px; transform: none; top: 8px; font-size: 13px; padding: 6px 12px; white-space: normal; max-width: calc(100% - 290px); }
+  /* online, playing from the right: the panel moves to the left, so the toasts move to the right */
+  body.wm-right .toast { left: auto; right: 10px; }
   #minimap { height: 30px; bottom: 4px; width: min(420px, calc(100% - 24px)); }
   .card-pop { padding: 14px 18px; }
   .card-pop h1 { font-size: 30px; }

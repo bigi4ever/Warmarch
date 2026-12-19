@@ -76,7 +76,7 @@
         <button id="mapBtn2" class="btn sm st-corner">🌲</button>
         <button id="gfxBtn2" class="btn sm st-corner">✨</button>
       </div>
-      <span class="ver">v66</span>
+      <span class="ver">v67</span>
     </div>
 
     <div class="overlay hidden" id="endScreen">
@@ -118,15 +118,16 @@
 </div>
 <script>
   // Watchdog: if the game did not start (for example files from two versions got mixed in
-  // the phone's cache), clear the cached files and reload once.
-  setTimeout(function () {
+  // the phone's cache), clear the cached files and reload once. It waits for the page to finish
+  // loading, so a slow connection alone never triggers it.
+  window.addEventListener('load', function () { setTimeout(function () {
     if (window.WM && WM.ready) return;
     var tried = false;
     try { tried = sessionStorage.getItem('wm-watchdog') === '1'; sessionStorage.setItem('wm-watchdog', '1'); } catch (e) {}
     if (tried) return;
     var clear = window.caches ? caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }) : Promise.resolve();
     clear.catch(function () {}).then(function () { location.reload(); });
-  }, 5000);
+  }, 2000); });
 </script>
 <script src="src/config.js"></script>
 <script src="src/i18n.js"></script>

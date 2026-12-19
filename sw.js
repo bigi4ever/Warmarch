@@ -1,7 +1,7 @@
 // Warmarch service worker: makes the game installable and playable offline.
 // Game files: always fetched fresh from the network when online (so updates show up
 // on the next launch), with the cached copy used when offline or the network is slow.
-const VERSION = 'warmarch-v66';
+const VERSION = 'warmarch-v67';
 const FILES = [
   './', 'index.html', 'style.css', 'manifest.webmanifest',
   'src/config.js', 'src/i18n.js', 'src/rng.js', 'src/game.js', 'src/ai.js', 'src/lockstep.js', 'src/net.js', 'src/audio.js', 'src/music.js',
@@ -48,10 +48,13 @@ self.addEventListener('fetch', (e) => {
 
   // game files: network first (revalidating past the HTTP cache), cache as fallback
   e.respondWith(caches.open(VERSION).then(async (cache) => {
+    // stored without the query, so ?room=1234 links do not pile up copies of index.html
+    const key = url.origin + url.pathname;
     const net = fetch(req, { cache: 'no-cache' }).then((res) => {
-      if (res && res.ok) cache.put(req, res.clone());
+      if (res && res.ok) cache.put(key, res.clone());
       return res;
     });
+    net.catch(() => {}); // when the cached copy wins the race, a later network failure is expected
     const timeout = new Promise((resolve) => setTimeout(resolve, NET_TIMEOUT));
     try {
       const res = await Promise.race([net, timeout]);

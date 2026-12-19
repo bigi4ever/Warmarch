@@ -507,7 +507,7 @@
             if (d.cleave) {
               // the swing carries on into everyone standing next to the target
               for (const e of this.units) {
-                if (e === t || e.side === u.side || e.hp <= 0 || WM.UNITS[e.type].flying) continue;
+                if (e === t || e.side === u.side || e.hp <= 0 || e.rising > 0 || WM.UNITS[e.type].flying) continue;
                 if (Math.abs(e.x - t.x) < 44 && dist(e, t) < 44) this.damage(e, dmg * d.cleave, u.side, 1, fx, u.type);
               }
             }
@@ -593,7 +593,8 @@
       if (main) this.damage(main, dmg, side, vsB, fx, by);
       const fxS = fx && fx.lifesteal ? Object.assign({}, fx, { lifesteal: 0 }) : fx;
       for (const u of this.units) {
-        if (u.side === side || u.hp <= 0 || u === main) continue;
+        // rising > 0: a skeleton this very blow just raised from a corpse; it is not hit again
+        if (u.side === side || u.hp <= 0 || u === main || u.rising > 0) continue;
         if (hyp(u.x - x, u.y - y) < r + u.radius) this.damage(u, dmg * 0.6, side, 1, fxS, by);
       }
       for (const b of this.buildings) {
@@ -680,6 +681,7 @@
         if (!alive) {
           this.over = { winner: 1 - s, time: this.time };
           this.events.push({ type: 'over', winner: 1 - s });
+          return;
         }
       }
     }

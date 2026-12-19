@@ -35,12 +35,21 @@
     if (WM.resetTerrain) WM.resetTerrain();
   }
   // every player action is a command: applied now offline, sent through the lockstep online
+  // online a command takes effect ~0.2 s later; until then the same upgrade, research or sale
+  // is not sent again (a double tap would otherwise upgrade twice)
+  const pending = new Map();
+  const pendKey = (cmd) => (cmd.t === 'up' || cmd.t === 'sell' || cmd.t === 'res' ? cmd.t + ':' + (cmd.id || cmd.k) : null);
   function act(cmd) {
-    if (online) { online.local(cmd); return; }
+    if (online) {
+      const k = pendKey(cmd), now = performance.now();
+      if (k) { if (now - (pending.get(k) || -1e9) < 1500) return; pending.set(k, now); }
+      online.local(cmd); return;
+    }
     afterCommand(cmd, game.command(game.me, cmd));
   }
   // feedback once a command of yours has been applied (online: ~0.2 s later, on both screens)
   function afterCommand(cmd, r) {
+    const pk = pendKey(cmd); if (pk) pending.delete(pk);
     if (!game) return;
     if (cmd.t === 'keep') { if (r) toast(game.keep(1 - me()) ? WM.t('tBoth') : WM.t('tKeepWait')); }
     else if (cmd.t === 'build') { if (!r) { WM.Sound.play('error'); toast(WM.t('tNoGold'), true); } }
@@ -208,14 +217,6 @@
     $('panel').classList.toggle('idle', !sel && !ui.placing && g.phase !== 'setup');
   }
 
-  // pointerdown (not click): the panel re-renders as health changes, which would swallow a click
-  $('panel').addEventListener('pointerdown', (e) => {
-    const r = e.target.closest('[data-r]');
-    if (r && !r.disabled) { act({ t: 'res', k: r.dataset.r }); return; }
-    const a = e.target.closest('[data-act]');
-    if (!a || a.disabled || !ui.selected) return;
-    if (a.dataset.act === 'up') doUpgrade(); else doSell();
-  });
   function doUpgrade() {
     const b = ui.selected;
     if (b && b.side === me() && game.upgradeCost(b) != null) act({ t: 'up', id: b.id });
@@ -403,7 +404,7 @@
   const mmJump = (e) => { const r = mm.getBoundingClientRect(); centerOn(((e.clientX - r.left) / r.width) * WM.W); };
   mm.addEventListener('pointerdown', (e) => { if (!game) return; mmDrag = true; mm.setPointerCapture(e.pointerId); mmJump(e); });
   mm.addEventListener('pointermove', (e) => { if (mmDrag) mmJump(e); });
-  mm.addEventListener('pointerup', () => { mmDrag = false; });
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) mm.addEventListener(ev, () => { mmDrag = false; });
 
   window.addEventListener('keydown', (e) => {
     keys[e.code] = true;
@@ -605,6 +606,7 @@
     refreshPanel(false);
   }
 
+  let fogCv = null, fogImg = null, fogAt = 0;
   function drawMinimap() {
     const W = mm.width, H = mm.height, sx = W / WM.W, sy = H / WM.H;
     mctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -624,14 +626,22 @@
         mctx.fillStyle = u.side === g.me ? '#9cc2ff' : '#ff8a7a';
         mctx.fillRect(u.x * sx - view.dpr, u.y * sy - view.dpr, 2 * view.dpr, 2 * view.dpr);
       }
-      // fog
-      const f = g.fog, cw = W / f.cols, ch = H / f.rows;
-      for (let r = 0; r < f.rows; r++) for (let c = 0; c < f.cols; c++) {
-        const i = r * f.cols + c;
-        if (f.visible[i]) continue;
-        mctx.fillStyle = f.explored[i] ? 'rgba(14,16,24,0.45)' : 'rgba(14,16,24,0.88)';
-        mctx.fillRect(c * cw, r * ch, cw + 0.5, ch + 0.5);
+      // fog: one pixel per fog cell in a small canvas, refreshed a few times a second, drawn stretched
+      const f = g.fog, now = performance.now();
+      if (!fogCv || fogCv.width !== f.cols || fogCv.height !== f.rows) { fogCv = document.createElement('canvas'); fogCv.width = f.cols; fogCv.height = f.rows; fogImg = null; fogAt = 0; }
+      if (now - fogAt > 150) {
+        fogAt = now;
+        const fx = fogCv.getContext('2d');
+        if (!fogImg) fogImg = fx.createImageData(f.cols, f.rows);
+        const d = fogImg.data;
+        for (let i = 0; i < f.cols * f.rows; i++) {
+          d[i * 4] = 14; d[i * 4 + 1] = 16; d[i * 4 + 2] = 24;
+          d[i * 4 + 3] = f.visible[i] ? 0 : f.explored[i] ? 115 : 224;
+        }
+        fx.putImageData(fogImg, 0, 0);
       }
+      mctx.imageSmoothingEnabled = false;
+      mctx.drawImage(fogCv, 0, 0, W, H);
     }
     mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.5 * view.dpr;
     mctx.strokeRect(view.camX * sx, 1, Math.min(view.vw, WM.W) * sx, H - 2);
@@ -649,13 +659,16 @@
     for (const s of game.sounds) WM.Sound.play(s.name, sfxVolume(s.x));
     game.sounds.length = 0;
     // a howl when wolf riders ride out, hooves when knights do
-    if (seenGame !== game) { seenGame = game; seenUnits.clear(); for (const u of game.units) seenUnits.add(u.id); }
+    // unit ids only grow, so the newest id heard so far is all there is to remember
+    if (seenGame !== game) { seenGame = game; seenId = 0; for (const u of game.units) seenId = Math.max(seenId, u.id); }
+    let top = seenId;
     for (const u of game.units) {
-      if (seenUnits.has(u.id)) continue;
-      seenUnits.add(u.id);
+      if (u.id <= seenId) continue;
+      top = Math.max(top, u.id);
       const n = u.type === 'wolfrider' ? 'wolf' : u.type === 'knight' || u.type === 'deathrider' ? 'horse' : null;
       if (n) WM.Sound.play(n, sfxVolume(u.x) * (u.side === game.me ? 1 : 0.7));
     }
+    seenId = top;
   }
 
   // end screen: the three soldier kinds that slew the most, and both sides' gold earned over time
@@ -735,7 +748,7 @@
   $('coachSkip').addEventListener('click', () => { WM.Sound.play('click'); tutEnd(true); });
   WM.resetTutorial = () => { try { localStorage.removeItem(TUT_KEY); } catch (e) { /* private mode */ } };
 
-  const seenUnits = new Set();
+  let seenId = 0;
   let seenGame = null;
   function finish() {
     const g = game, s = g.sides[g.me], won = g.over.winner === g.me;
@@ -771,7 +784,16 @@
   // ---- loop -------------------------------------------------------------------------------
   let last = performance.now(), acc = 0, hudT = 0;
   const STEP = 1 / 60;
+  // the next frame is booked first, so one error never stops the game for good
+  let frameErrs = 0;
   function frame(now) {
+    requestAnimationFrame(frame);
+    try { frameStep(now); frameErrs = 0; } catch (e) {
+      console.error(e);
+      if (++frameErrs === 3) toast(WM.t('glitch'), true);
+    }
+  }
+  function frameStep(now) {
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     const pan = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
@@ -814,7 +836,6 @@
     }
     updateBubbles(drawn3d);
     drawMinimap();
-    requestAnimationFrame(frame);
   }
 
   // a battle that never ends behind the start screen: two computer generals fight it out
@@ -822,26 +843,39 @@
   const startScr = $('startScreen');
   let onlineScr = null; // made by online.js, after this file
   let preview = null, pvAI = null, pvAcc = 0, pvCam = NaN, pvT = 0;
-  function newPreview() {
+  // the next battle warms up a few hundred steps a frame while the current one stays on screen
+  const WARM = 60 * 30, WARM_PER_FRAME = 200;
+  let pvNext = null;
+  function makePreview() {
     const foes = WM.FACTION_ORDER.filter((f) => f !== WM.playerFaction);
-    preview = new WM.Game({ difficulty: 'normal' });
-    preview.sides[0].faction = WM.playerFaction; preview.sides[1].faction = foes[Math.floor(Math.random() * foes.length)];
-    preview.placeKeep(0, 0, 5); preview.placeKeep(1, WM.COLS - 2, 5);
-    pvAI = [new WM.AI(preview, 0), new WM.AI(preview, 1)];
-    // rich generals, and the armies already on the field when the screen opens
-    for (const sd of preview.sides) sd.gold += 900;
-    for (let i = 0; i < 60 * 30; i++) pvStep(1 / 30);
-    pvCam = NaN;
-    WM.preview = preview;
+    const g = new WM.Game({ difficulty: 'normal' });
+    g.sides[0].faction = WM.playerFaction; g.sides[1].faction = foes[Math.floor(Math.random() * foes.length)];
+    g.placeKeep(0, 0, 5); g.placeKeep(1, WM.COLS - 2, 5);
+    // rich generals, so the armies are already on the field when it is shown
+    for (const sd of g.sides) sd.gold += 900;
+    return { g, ai: [new WM.AI(g, 0), new WM.AI(g, 1)], left: WARM };
   }
-  function pvStep(dt) {
-    preview.update(dt); pvAI[0].update(dt); pvAI[1].update(dt);
-    preview.sounds.length = 0; preview.events.length = 0;
+  function warm(n, steps) {
+    const k = Math.min(steps, n.left);
+    for (let i = 0; i < k; i++) pvStep(n, 1 / 30);
+    n.left -= k;
+    return n.left <= 0;
+  }
+  function showPreview(n) { preview = n.g; pvAI = n.ai; pvCam = NaN; WM.preview = preview; }
+  // now: warm it all at once (only when nothing is on screen yet)
+  function newPreview(now) {
+    pvNext = makePreview();
+    if (now || !preview) { warm(pvNext, WARM); showPreview(pvNext); pvNext = null; }
+  }
+  function pvStep(n, dt) {
+    n.g.update(dt); n.ai[0].update(dt); n.ai[1].update(dt);
+    n.g.sounds.length = 0; n.g.events.length = 0;
   }
   function tickPreview(dt) {
-    if (preview.over || preview.time > 300) { newPreview(); return; }
+    if (pvNext && warm(pvNext, WARM_PER_FRAME)) { showPreview(pvNext); pvNext = null; }
+    if (!pvNext && (preview.over || preview.time > 300)) newPreview();
     pvAcc += dt;
-    while (pvAcc >= 1 / 30) { pvStep(1 / 30); pvAcc -= 1 / 30; }
+    while (pvAcc >= 1 / 30) { pvStep({ g: preview, ai: pvAI }, 1 / 30); pvAcc -= 1 / 30; }
     // follow the middle of the fighting, swaying a little
     let sx = 0, n = 0, fx = 0, fn = 0;
     for (const u of preview.units) { sx += u.x; n++; if (u.target && !u.moving) { fx += u.x; fn++; } }

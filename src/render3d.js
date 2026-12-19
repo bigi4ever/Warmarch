@@ -1275,7 +1275,7 @@
     post.size(W, H);
     const g = GRADE[R3.theme] || GRADE.autumn, u = post.grade.uniforms;
     u.sat.value = g.sat; u.con.value = g.con; u.tint.value.set(g.tint[0], g.tint[1], g.tint[2]); u.vig.value = g.vig;
-    const bg = scene.background, fogC = scene.fog.color.clone();
+    const bg = scene.background, fogC = (fogKeep || (fogKeep = new T.Color())).copy(scene.fog.color);
     scene.traverse((o) => { if (o.isMesh && !(o.material && o.material.userData && o.material.userData.bloom)) { swapped.push(o, o.material); o.material = DARK; } });
     scene.background = col('#000000'); scene.fog.color.set(0, 0, 0);
     const sh = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false;
@@ -1751,12 +1751,23 @@
     try {
       renderer = new T.WebGLRenderer({ canvas: cv3, antialias: true, powerPreference: 'high-performance' });
     } catch (e) { cv3.remove(); R3.failed = true; return; }
+    // phones drop the GPU context (app switch, low memory): draw in 2D until it is back,
+    // then send every texture to the GPU again
+    cv3.addEventListener('webglcontextlost', (e) => { e.preventDefault(); R3.lost = true; }, false);
+    cv3.addEventListener('webglcontextrestored', () => {
+      R3.lost = false;
+      scene.traverse((o) => {
+        const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+        for (const m of ms) { for (const k in m) if (m[k] && m[k].isTexture) m[k].needsUpdate = true; m.needsUpdate = true; }
+      });
+      if (scene.background && scene.background.isTexture) scene.background.needsUpdate = true;
+    }, false);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, TOUCH ? 1.75 : 2));
     renderer.outputColorSpace = T.SRGBColorSpace;
     renderer.toneMapping = T.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.05;
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = T.PCFSoftShadowMap;
+    renderer.shadowMap.type = T.PCFShadowMap; // PCFSoft is gone from this Three.js and fell back to this anyway
     scene = new T.Scene();
     scene.background = new T.Color('#f0c27a');
     scene.fog = new T.Fog('#f0c27a', 80, 200);
@@ -1980,7 +1991,9 @@
     }
   }
   // ---- per-frame drawing ------------------------------------------------------------------
+  let fogKeep = null, sizeV = null; // reused every frame
   const disp = new Map(); // unit id -> smoothed position, heading, stride
+  let dispGame = null;
   const fxSeen = new WeakSet(), hitSeen = new WeakSet();
   let lastFrame = performance.now();
   R3.disp = disp;
@@ -1994,9 +2007,10 @@
       init(game);
       if (!R3.ready) return false;
     }
+    if (R3.lost) return false;
     if (!pvec) pvec = new T.Vector3();
     const cv = ctx.canvas, W = cv.clientWidth || 1, H = cv.clientHeight || 1;
-    const sz = renderer.getSize(new T.Vector2());
+    const sz = renderer.getSize(sizeV || (sizeV = new T.Vector2()));
     if (sz.x !== W || sz.y !== H) renderer.setSize(W, H, false);
     ovW = cv.width; ovH = cv.height;
     teamColors();
@@ -2113,6 +2127,8 @@
     const fdt = Math.min(0.1, Math.max(0.001, (performance.now() - lastFrame) / 1000));
     lastFrame = performance.now();
     const kPos = 1 - Math.exp(-fdt * 14), kVel = 1 - Math.exp(-fdt * 5), kWalk = 1 - Math.exp(-fdt * 7);
+    // unit ids start again at 1 in every game: forget the last game's units when the game changes
+    if (dispGame !== game) { disp.clear(); dispGame = game; }
     for (const u of game.units) {
       if (!seeEnemy(u)) continue;
       map(u.x, u.y, p);

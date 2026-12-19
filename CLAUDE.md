@@ -45,6 +45,13 @@ An original browser lane-battle base-builder. Plain JavaScript, no build step. T
    - Republish only the changed files, each with its served path (for example `src/main.js`).
    - When talking to the owner, say "updated", never "published".
 
+## Code review
+- A full review is in `REVIEW.md` on the branch `claude/code-review` (28 findings, in Hebrew).
+- Fixed in v67: findings 2, 7, 8, 9, 10, 11, 13 (cache key and rejection only), 15 (part), 16, 17, 18, 19, 21, 23 and 25.
+- Still open, all in the online code: 1, 3, 4, 5, 6, 12, 14, 20 and 22.
+- Finding 13's 9-second network timeout is kept on purpose. It stops a phone from mixing files from two versions.
+- The game loop books the next frame before it runs (`frame` → `frameStep`), so one error never freezes the game.
+
 ## Tests
 - `node test/determinism.js`: the same seed must give the same game. This is required for online lockstep.
 - `node test/attach.js`: no part of any unit model floats. Every part must touch a part that moves with it, or the body.
