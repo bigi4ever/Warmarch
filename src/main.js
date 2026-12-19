@@ -688,7 +688,7 @@
     x.clearRect(0, 0, W, H);
     const a = s.stats.hist.concat(s.stats.earned), b = g.sides[1 - g.me].stats.hist.concat(g.sides[1 - g.me].stats.earned);
     const n = Math.max(a.length, b.length), top2 = Math.max(10, ...a, ...b), pad = 8;
-    x.strokeStyle = 'rgba(90,60,30,0.18)'; x.lineWidth = 2;
+    x.strokeStyle = 'rgba(43,22,80,0.14)'; x.lineWidth = 2;
     for (let i = 1; i < 4; i++) { const y = pad + (H - 2 * pad) * i / 4; x.beginPath(); x.moveTo(0, y); x.lineTo(W, y); x.stroke(); }
     const line = (arr, c, fill) => {
       if (arr.length < 2) return;
@@ -756,6 +756,7 @@
     WM.Sound.play(won ? 'victory' : 'defeat');
     if (WM.Music.duck) WM.Music.duck(won ? 7 : 12);
     $('endTitle').textContent = won ? WM.t('victory') : WM.t('defeat');
+    $('endScreen').classList.toggle('won', won); $('endScreen').classList.toggle('lost', !won);
     const m = Math.floor(g.time / 60), sec = String(Math.floor(g.time % 60)).padStart(2, '0');
     $('endSub').textContent = WM.t(won ? 'won' : 'lost', { t: m + ':' + sec });
     if (g.over.forfeit === 1 - g.me) $('endSub').textContent = WM.t('oppLeft'); // [net] the other player left
