@@ -796,7 +796,8 @@
       if (hudT <= 0) { hud(); hudT = 0.1; musicHeat(); tutTick(0.1); }
     }
     // the start screen always shows the battle behind it, also on the way back from a game
-    const onStart = !startScr.classList.contains('hidden');
+    if (!onlineScr) onlineScr = document.getElementById('onlineScreen');
+    const onStart = !startScr.classList.contains('hidden') || !!(onlineScr && !onlineScr.classList.contains('hidden') && !(game && running));
     if (onStart) tickPreview(dt);
     const scene = onStart || !game ? preview : game, sui = scene === game ? ui : { noFog: true };
     let drawn3d = false;
@@ -819,6 +820,7 @@
   // a battle that never ends behind the start screen: two computer generals fight it out
   // while the camera drifts slowly along the front
   const startScr = $('startScreen');
+  let onlineScr = null; // made by online.js, after this file
   let preview = null, pvAI = null, pvAcc = 0, pvCam = NaN, pvT = 0;
   function newPreview() {
     const foes = WM.FACTION_ORDER.filter((f) => f !== WM.playerFaction);
