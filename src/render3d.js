@@ -238,6 +238,10 @@
     const pr = new T.BufferGeometry(); pr.setAttribute('position', new T.Float32BufferAttribute(v, 3)); pr.computeVertexNormals();
     GEO.prism = pr;
     GEO.disc = new T.CylinderGeometry(0.5, 0.5, 1, 16);
+    // rounder people: limbs with rounded ends, a torso wider at the shoulders, a smoother head
+    GEO.cap = new T.CapsuleGeometry(0.5, 1, 3, 10); GEO.cap.scale(1, 0.5, 1);
+    GEO.torso = new T.CylinderGeometry(0.5, 0.36, 1, 12);
+    GEO.head = new T.IcosahedronGeometry(0.5, 2);
     GEO.oct = new T.OctahedronGeometry(0.5, 0);
     GEO.ring = new T.RingGeometry(0.34, 0.5, 32); GEO.ring.rotateX(-Math.PI / 2);
   }
@@ -378,13 +382,14 @@
     if (o.robe) {
       out.push(P('cone', o.robe, 0, 0.52, 0, 0.78 * k, 1.05, 0.78 * k, 0, 0, 0, 'body'));
     } else if (!o.mounted) {
-      out.push(P('box', legs, 0, 0.42, -0.14, 0.22 * thin, 0.82, 0.22 * thin, 0, 0, 0, 'legL'));
-      out.push(P('box', legs, 0, 0.42, 0.14, 0.22 * thin, 0.82, 0.22 * thin, 0, 0, 0, 'legR'));
-      out.push(P('box', o.boots || pal.dark, 0.05, 0.06, -0.14, 0.3, 0.12, 0.24, 0, 0, 0, 'legL'));
-      out.push(P('box', o.boots || pal.dark, 0.05, 0.06, 0.14, 0.3, 0.12, 0.24, 0, 0, 0, 'legR'));
+      out.push(P('cap', legs, 0, 0.46, -0.14, 0.2 * thin, 0.86, 0.2 * thin, 0, 0, 0, 'legL'));
+      out.push(P('cap', legs, 0, 0.46, 0.14, 0.2 * thin, 0.86, 0.2 * thin, 0, 0, 0, 'legR'));
+      out.push(P('sph', o.boots || pal.dark, 0.06, 0.08, -0.14, 0.32, 0.16, 0.22, 0, 0, 0, 'legL'));
+      out.push(P('sph', o.boots || pal.dark, 0.06, 0.08, 0.14, 0.32, 0.16, 0.22, 0, 0, 0, 'legR'));
+      if (!o.skeleton) out.push(P('sph', legs, 0, 0.84, 0, 0.34 * k, 0.24, 0.46 * k, 0, 0, 0, 'body')); // hips
     } else {
-      out.push(P('box', legs, 0.1, 0.78, -0.3, 0.42, 0.2, 0.2, 0, 0, -0.6));
-      out.push(P('box', legs, 0.1, 0.78, 0.3, 0.42, 0.2, 0.2, 0, 0, -0.6));
+      out.push(P('cap', legs, 0.1, 0.78, -0.3, 0.2, 0.46, 0.2, 0, 0, -1.0));
+      out.push(P('cap', legs, 0.1, 0.78, 0.3, 0.2, 0.46, 0.2, 0, 0, -1.0));
     }
     // torso
     if (o.skeleton) {
@@ -392,15 +397,21 @@
       for (let i = 0; i < 3; i++) out.push(P('box', skin, 0.02, 1.08 + i * 0.1, 0, 0.18, 0.05, 0.44, 0, 0, lean, 'body'));
       if (o.body) out.push(P('box', o.body, 0, 1.12, 0, 0.36, 0.42, 0.5, 0, 0, lean, 'body'));
     } else {
-      out.push(P('box', body, 0, 1.08, 0, 0.42 * k, 0.62, 0.56 * k, 0, 0, lean, 'body'));
-      if (o.armor) out.push(P('box', o.armor, 0.01, 1.18, 0, 0.46 * k, 0.38, 0.6 * k, 0, 0, lean, 'body'));
-      if (o.belt !== false) out.push(P('box', pal.leather, 0, 0.82, 0, 0.44 * k, 0.08, 0.58 * k, 0, 0, 0, 'body'));
-      if (o.pads) for (const z of [-0.34, 0.34]) out.push(P('box', o.pads, 0, 1.38, z * k, 0.3, 0.14, 0.24, 0, 0, 0, 'body'));
+      out.push(P('torso', body, 0, 1.1, 0, 0.46 * k, 0.62, 0.6 * k, 0, 0, lean, 'body'));
+      if (o.armor) out.push(P('torso', o.armor, 0.01, 1.2, 0, 0.5 * k, 0.4, 0.64 * k, 0, 0, lean, 'body'));
+      if (o.belt !== false) out.push(P('cyl', pal.leather, 0, 0.84, 0, 0.36 * k, 0.09, 0.46 * k, 0, 0, 0, 'body'));
+      if (o.pads) for (const z of [-0.32, 0.32]) out.push(P('sph', o.pads, 0, 1.38, z * k, 0.3, 0.18, 0.26, 0, 0, 0, 'body'));
+      else for (const z of [-0.3, 0.3]) out.push(P('sph', o.sleeve || body, 0, 1.36, z * k, 0.2, 0.18, 0.2, 0, 0, 0, 'body')); // shoulders
     }
     if (o.cape) out.push(P('box', o.cape, -0.24 * k, 1.0, 0, 0.06, 0.8, 0.5 * k, 0, 0, -0.12, 'cape'));
     // head
     const hy = 1.62 + (k - 1) * 0.3, hx = lean ? -Math.sin(lean) * 0.5 : 0;
-    out.push(P('sph', skin, hx, hy, 0, 0.38, 0.4, 0.38, 0, 0, 0, 'body'));
+    if (!o.skeleton) out.push(P('cyl', skin, hx * 0.6, hy - 0.22, 0, 0.15, 0.16, 0.15, 0, 0, 0, 'body')); // neck
+    out.push(P('head', skin, hx, hy, 0, 0.37, 0.42, 0.36, 0, 0, 0, 'body'));
+    if (!o.skeleton) {
+      out.push(P('sph', skin, hx + 0.18, hy - 0.03, 0, 0.09, 0.1, 0.08, 0, 0, 0, 'body')); // nose
+      if (!o.eyes) for (const z of [-0.075, 0.075]) out.push(P('sph', '#1a1410', hx + 0.16, hy + 0.05, z, 0.05, 0.06, 0.05, 0, 0, 0, 'body'));
+    }
     if (o.skeleton || o.eyes) for (const z of [-0.08, 0.08]) out.push(P('box', o.eyes || '#111', hx + 0.17, hy + 0.02, z, 0.06, 0.06, 0.06, 0, 0, 0, 'body', o.eyes ? 'glow' : 'lit'));
     if (o.tusks) for (const z of [-0.08, 0.08]) out.push(P('cone', '#f0ead8', hx + 0.18, hy - 0.08, z, 0.05, 0.12, 0.05, 0, 0, 0, 'body'));
     const h = o.head;
@@ -416,8 +427,8 @@
     const aw = 0.15 * thin, ay = 1.1, az = 0.34 * k;
     const spearish = !o.aim && (o.weapon === 'spear' || o.weapon === 'pike');
     const armL = o.aim ? 'aimL' : 'armL', armR = o.aim ? 'aimR' : spearish ? 'spearArm' : 'armR';
-    out.push(P('box', o.sleeve || body, 0, ay, -az, aw, 0.58, aw, 0, 0, 0, armL));
-    out.push(P('box', o.sleeve || body, 0, ay, az, aw, 0.58, aw, 0, 0, 0, armR));
+    out.push(P('cap', o.sleeve || body, 0, ay, -az, aw, 0.62, aw, 0, 0, 0, armL));
+    out.push(P('cap', o.sleeve || body, 0, ay, az, aw, 0.62, aw, 0, 0, 0, armR));
     out.push(P('sph', skin, 0, 0.78, -az, 0.16, 0.16, 0.16, 0, 0, 0, armL));
     out.push(P('sph', skin, 0, 0.78, az, 0.16, 0.16, 0.16, 0, 0, 0, armR));
     // weapons
@@ -480,21 +491,47 @@
     sc = sc || 1;
     return parts.map((p) => { const q = p.slice(); q[2] = p[2] * sc + dx; q[3] = p[3] * sc + dy; q[4] = p[4] * sc + dz; q[5] *= sc; q[6] *= sc; q[7] *= sc; if (q[11] && q[11] !== 'bob' && q[11] !== 'body') { q[11] = q[11] + '@'; q[13] = [dx, dy, dz, sc]; } return q; });
   }
+  // a wolf: long and low-slung, deep chest, the head thrust forward on a short neck,
+  // a long snout, pointed ears and a bushy tail
+  function wolf(c, mane, eyes) {
+    const out = [
+      P('cap', c, -0.05, 1.0, 0, 0.5, 1.3, 0.48, 0, 0, Math.PI / 2 + 0.06, 'body'),       // body
+      P('sph', c, 0.42, 1.06, 0, 0.66, 0.66, 0.6, 0, 0, 0, 'body'),                         // chest
+      P('sph', mane, 0.6, 1.18, 0, 0.5, 0.62, 0.66, 0, 0, -0.3, 'body'),                    // ruff
+      P('sph', c, -0.5, 1.02, 0, 0.5, 0.48, 0.48, 0, 0, 0, 'body'),                         // haunch
+      P('head', c, 0.9, 1.32, 0, 0.48, 0.44, 0.42, 0, 0, 0, 'body'),                        // skull
+      P('cap', c, 1.22, 1.22, 0, 0.22, 0.5, 0.2, 0, 0, -Math.PI / 2 - 0.12, 'body'),        // snout
+      P('sph', '#1a1414', 1.47, 1.2, 0, 0.09, 0.08, 0.1, 0, 0, 0, 'body'),                  // nose
+      P('box', '#efe6d2', 1.24, 1.12, 0, 0.32, 0.03, 0.14, 0, 0, -0.1, 'body'),             // teeth
+      P('cap', mane, -0.98, 0.92, 0, 0.26, 0.74, 0.24, 0, 0, 2.2, 'tail'),                  // bushy tail
+      P('sph', '#d8d4cc', -1.22, 0.7, 0, 0.16, 0.18, 0.16, 0, 0, 0, 'tail'),                 // its pale tip
+    ];
+    for (const z of [-0.12, 0.12]) out.push(P('cone', c, 0.84, 1.6, z, 0.15, 0.3, 0.1, z * 1.6, 0, -0.15, 'body'));
+    const leg = (x, z, a) => { out.push(P('cap', c, x, 0.46, z, 0.15, 0.84, 0.15, 0, 0, 0, a), P('sph', mane, x + 0.05, 0.06, z, 0.18, 0.1, 0.14, 0, 0, 0, a)); };
+    leg(0.5, -0.16, 'hlegF'); leg(0.5, 0.16, 'hlegF2'); leg(-0.5, -0.16, 'hlegB'); leg(-0.5, 0.16, 'hlegB2');
+    if (eyes) for (const z of [-0.1, 0.1]) out.push(P('box', eyes, 1.08, 1.38, z, 0.06, 0.05, 0.05, 0, 0, 0, 'body', 'glow'));
+    else for (const z of [-0.1, 0.1]) out.push(P('sph', '#f2c440', 1.08, 1.38, z, 0.06, 0.05, 0.05, 0, 0, 0, 'body'));
+    return out;
+  }
   function horse(c, mane, eyes, opts) {
     opts = opts || {};
+    if (opts.wolf && !opts.ribs && !opts.cloth) return wolf(c, mane, eyes);
     const L = opts.wolf ? 0.8 : 1;
+    // rounded: a barrel body, a muscled neck, a long head with a muzzle, hooves
     const out = [
-      P('box', c, 0, 1.08, 0, 1.4 * L, 0.56, 0.56, 0, 0, 0, 'body'),
-      P('box', c, 0.72 * L, 1.42, 0, 0.36, 0.7, 0.3, 0, 0, -0.5, 'body'),
-      P('box', c, 1.0 * L, 1.66, 0, 0.5, 0.26, 0.26, 0, 0, opts.wolf ? 0 : -0.2, 'body'),
-      P('box', mane, 0.58 * L, 1.66, 0, 0.42, 0.12, 0.1, 0, 0, -0.6, 'body'),
-      P('box', mane, -0.75 * L, 1.06, 0, 0.12, 0.6, 0.1, 0, 0, opts.wolf ? -0.9 : 0.3, 'tail'),
-      P('box', c, 0.55 * L, 0.42, -0.18, 0.15, 0.82, 0.15, 0, 0, 0, 'hlegF'),
-      P('box', c, 0.55 * L, 0.42, 0.18, 0.15, 0.82, 0.15, 0, 0, 0, 'hlegF2'),
-      P('box', c, -0.55 * L, 0.42, -0.18, 0.15, 0.82, 0.15, 0, 0, 0, 'hlegB'),
-      P('box', c, -0.55 * L, 0.42, 0.18, 0.15, 0.82, 0.15, 0, 0, 0, 'hlegB2'),
+      P('cap', c, 0, 1.1, 0, 0.6, 1.5 * L, 0.58, 0, 0, Math.PI / 2, 'body'),
+      P('sph', c, 0.5 * L, 1.14, 0, 0.62, 0.64, 0.6, 0, 0, 0, 'body'),
+      P('sph', c, -0.5 * L, 1.12, 0, 0.6, 0.62, 0.58, 0, 0, 0, 'body'),
+      P('cap', c, 0.74 * L, 1.46, 0, 0.34, 0.78, 0.3, 0, 0, -0.55, 'body'),
+      P('head', c, 1.0 * L, 1.72, 0, 0.36, 0.34, 0.3, 0, 0, 0, 'body'),
+      P('cap', c, 1.16 * L, 1.6, 0, 0.26, 0.46, 0.24, 0, 0, -1.2, 'body'),
+      P('cone', c, 0.92 * L, 1.94, -0.08, 0.08, 0.18, 0.06, 0, 0, 0.2, 'body'),
+      P('cone', c, 0.92 * L, 1.94, 0.08, 0.08, 0.18, 0.06, 0, 0, 0.2, 'body'),
+      P('box', mane, 0.66 * L, 1.66, 0, 0.5, 0.14, 0.1, 0, 0, -0.62, 'body'),
+      P('cap', mane, -0.82 * L, 0.98, 0, 0.16, 0.7, 0.14, 0, 0, 0.35, 'tail'),
     ];
-    if (opts.wolf) for (const z of [-0.09, 0.09]) out.push(P('cone', c, 0.95 * L, 1.86, z, 0.1, 0.18, 0.1, 0, 0, 0, 'body'));
+    for (const [x, z, a] of [[0.55, -0.18, 'hlegF'], [0.55, 0.18, 'hlegF2'], [-0.55, -0.18, 'hlegB'], [-0.55, 0.18, 'hlegB2']])
+      out.push(P('cap', c, x * L, 0.46, z, 0.16, 0.86, 0.16, 0, 0, 0, a), P('cyl', mane, x * L, 0.07, z, 0.18, 0.12, 0.18, 0, 0, 0, a));
     if (eyes) for (const z of [-0.1, 0.1]) out.push(P('box', eyes, 1.2 * L, 1.7, z, 0.06, 0.06, 0.06, 0, 0, 0, 'body', 'glow'));
     if (opts.cloth) out.push(P('box', opts.cloth, 0, 1.0, 0, 1.0, 0.5, 0.6, 0, 0, 0, 'body'));
     if (opts.ribs) for (let i = 0; i < 4; i++) out.push(P('box', '#e6dfc8', -0.3 + i * 0.2, 1.08, 0, 0.06, 0.6, 0.6, 0, 0, 0, 'body'));
