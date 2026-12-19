@@ -376,7 +376,7 @@
   // a person standing at the origin, facing +X; right hand is +Z (towards the camera)
   function person(o) {
     const pal = PAL[o.fac], k = o.bulk || 1, thin = o.skeleton ? 0.6 : 1;
-    const skin = o.skin || pal.skin, body = o.body || pal.cloth, legs = o.legs || pal.leather;
+    const skin = o.skin || pal.skin, body = o.body || pal.cloth, legs = o.legs || (o.skeleton ? skin : pal.leather);
     const out = [];
     const lean = o.lean || 0;
     if (o.robe) {
@@ -394,6 +394,7 @@
     // torso
     if (o.skeleton) {
       out.push(P('box', skin, 0, 1.0, 0, 0.12, 0.42, 0.12, 0, 0, lean, 'body'));
+      out.push(P('sph', skin, 0, 0.82, 0, 0.26, 0.16, 0.42, 0, 0, 0, 'body')); // pelvis
       for (let i = 0; i < 3; i++) out.push(P('box', skin, 0.02, 1.08 + i * 0.1, 0, 0.18, 0.05, 0.44, 0, 0, lean, 'body'));
       if (o.body) out.push(P('box', o.body, 0, 1.12, 0, 0.36, 0.42, 0.5, 0, 0, lean, 'body'));
     } else {
@@ -401,6 +402,7 @@
       if (o.armor) out.push(P('torso', o.armor, 0.01, 1.2, 0, 0.5 * k, 0.4, 0.64 * k, 0, 0, lean, 'body'));
       // a short tunic skirt over the hips breaks the stiff, boxy outline
       if (!o.robe && !o.mounted) out.push(P('torso', o.armor && !o.pads ? o.armor : body, 0, 0.7, 0, 0.44 * k, 0.28, 0.56 * k, Math.PI, 0, 0, 'body'));
+      if (o.tabard) out.push(P('box', 'T', 0.24 * k, 0.98, 0, 0.03, 0.66, 0.26 * k, 0, 0, -0.06, 'body'), P('box', '#e8c45a', 0.255 * k, 1.12, 0, 0.02, 0.12, 0.12, 0, 0, 0, 'body')); // a tabard in the army's colour with a badge
       if (o.belt !== false) out.push(P('cyl', pal.leather, 0, 0.84, 0, 0.36 * k, 0.09, 0.46 * k, 0, 0, 0, 'body'));
       if (o.pads) for (const z of [-0.32, 0.32]) out.push(P('sph', o.pads, 0, 1.38, z * k, 0.3, 0.18, 0.26, 0, 0, 0, 'body'));
       else for (const z of [-0.3, 0.3]) out.push(P('sph', o.sleeve || body, 0, 1.36, z * k, 0.2, 0.18, 0.2, 0, 0, 0, 'body')); // shoulders
@@ -425,18 +427,25 @@
     const h = o.head;
     if (h === 'helm') { out.push(P('sph', o.helmCol || pal.armor, hx, hy + 0.07, 0, 0.42, 0.34, 0.42, 0, 0, 0, 'body')); out.push(P('box', o.helmCol || pal.armor, hx + 0.16, hy - 0.02, 0, 0.06, 0.2, 0.06, 0, 0, 0, 'body')); }
     if (h === 'plume') { out.push(P('sph', pal.armor, hx, hy + 0.05, 0, 0.44, 0.42, 0.44, 0, 0, 0, 'body')); out.push(P('box', 'T', hx - 0.04, hy + 0.3, 0, 0.32, 0.16, 0.06, 0, 0, 0.3, 'plume')); }
-    if (h === 'hood') out.push(P('cone', o.hoodCol || 'T', hx - 0.02, hy + 0.12, 0, 0.48, 0.5, 0.48, 0, 0, 0, 'body'));
+    if (h === 'hood') {
+      // a cloth hood: round over the head, open at the face, with a point falling back
+      out.push(P('head', o.hoodCol || 'T', hx - 0.1, hy + 0.05, 0, 0.4, 0.5, 0.46, 0, 0, 0, 'body'));
+      out.push(P('cone', o.hoodCol || 'T', hx - 0.3, hy + 0.12, 0, 0.18, 0.32, 0.16, 0, 0, 1.25, 'body'));
+      out.push(P('torso', o.hoodCol || 'T', hx * 0.6 - 0.02, hy - 0.26, 0, 0.42, 0.12, 0.5, 0, 0, 0, 'body')); // the hood's collar
+    }
     if (h === 'hat') { out.push(P('disc', o.hatCol || 'D', hx, hy + 0.16, 0, 0.6, 0.04, 0.6, 0, 0, 0, 'body')); out.push(P('cone', o.hatCol || 'D', hx - 0.04, hy + 0.42, 0, 0.36, 0.56, 0.36, 0, 0, -0.18, 'body')); }
     if (h === 'horns') { out.push(P('sph', o.helmCol || pal.armor, hx, hy + 0.08, 0, 0.42, 0.3, 0.42, 0, 0, 0, 'body')); for (const z of [-1, 1]) out.push(P('cone', '#efe6cf', hx, hy + 0.22, z * 0.24, 0.1, 0.32, 0.1, z * 0.7, 0, 0, 'body')); }
     if (h === 'hair') out.push(P('sph', o.hairCol || pal.hair, hx - 0.05, hy + 0.1, 0, 0.36, 0.26, 0.4, 0, 0, 0, 'body'));
-    if (h === 'mohawk') out.push(P('box', o.hairCol || '#2a1a12', hx - 0.02, hy + 0.2, 0, 0.36, 0.14, 0.08, 0, 0, 0, 'body'));
+    if (h === 'mohawk') out.push(P('cap', o.hairCol || '#2a1a12', hx - 0.04, hy + 0.19, 0, 0.16, 0.46, 0.09, 0, 0, Math.PI / 2 - 0.15, 'body'));
+    if (o.beard) out.push(P('cone', o.beard, hx + 0.13, hy - 0.24, 0, 0.26, 0.32, 0.3, Math.PI, 0, -0.25, 'body'));
     if (h === 'crown') for (let i = 0; i < 5; i++) out.push(P('cone', '#ffd76a', hx + Math.cos(i * 1.26) * 0.15, hy + 0.24, Math.sin(i * 1.26) * 0.15, 0.06, 0.14, 0.06, 0, 0, 0, 'body'));
     // arms
     const aw = 0.15 * thin, ay = 1.1, az = 0.34 * k;
     const spearish = !o.aim && (o.weapon === 'spear' || o.weapon === 'pike');
     const armL = o.aim ? 'aimL' : 'armL', armR = o.aim ? 'aimR' : spearish ? 'spearArm' : 'armR';
-    out.push(P('cap', o.sleeve || body, 0, ay, -az, aw, 0.62, aw, 0, 0, 0, armL));
-    out.push(P('cap', o.sleeve || body, 0, ay, az, aw, 0.62, aw, 0, 0, 0, armR));
+    const sleeve = o.sleeve || (o.skeleton && !o.body ? skin : body);
+    out.push(P('cap', sleeve, 0, ay, -az, aw, 0.62, aw, 0, 0, 0, armL));
+    out.push(P('cap', sleeve, 0, ay, az, aw, 0.62, aw, 0, 0, 0, armR));
     out.push(P('sph', skin, 0, 0.78, -az, 0.16, 0.16, 0.16, 0, 0, 0, armL));
     out.push(P('sph', skin, 0, 0.78, az, 0.16, 0.16, 0.16, 0, 0, 0, armR));
     // weapons
@@ -588,13 +597,13 @@
   }
 
   const UNIT_SPEC = {
-    footman: { fac: 'kingdom', armor: '#b9c1cb', head: 'helm', weapon: 'sword', shield: 'kite' },
+    footman: { fac: 'kingdom', armor: '#b9c1cb', tabard: true, head: 'helm', weapon: 'sword', shield: 'kite' },
     archer: { fac: 'kingdom', body: '#5f7a3a', head: 'hood', hoodCol: 'T', weapon: 'bow', aim: true },
-    spearman: { fac: 'kingdom', armor: '#a8b0ba', head: 'helm', weapon: 'spear', shield: 'kite' },
-    berserker: { fac: 'kingdom', body: '#eac39c', legs: 'T', head: 'hair', hairCol: '#c8642a', weapon: 'axe2', bulk: 1.2, belt: true, pads: '#7a5230' },
-    knight: { fac: 'kingdom', mount: ['#8a5a34', '#2e1c12', null, 'T'], armor: '#c9d0d8', head: 'plume', weapon: 'sword', shield: 'kite' },
-    mage: { fac: 'kingdom', robe: 'T', body: 'T', head: 'hat', weapon: 'staff', hair: true },
-    cleric: { fac: 'kingdom', robe: '#efe9da', body: '#efe9da', sleeve: '#efe9da', head: 'hood', hoodCol: '#efe9da', weapon: 'staff', glow: '#fff3a0', cape: 'T' },
+    spearman: { fac: 'kingdom', armor: '#a8b0ba', tabard: true, head: 'helm', weapon: 'spear', shield: 'kite' },
+    berserker: { fac: 'kingdom', body: '#eac39c', legs: 'T', head: 'hair', hairCol: '#c8642a', beard: '#c8642a', weapon: 'axe2', bulk: 1.2, belt: true, pads: '#7a5230' },
+    knight: { fac: 'kingdom', mount: ['#8a5a34', '#2e1c12', null, 'T'], armor: '#c9d0d8', tabard: true, head: 'plume', weapon: 'sword', shield: 'kite' },
+    mage: { fac: 'kingdom', robe: 'T', body: 'T', head: 'hat', weapon: 'staff', hair: true, beard: '#e8e4dc' },
+    cleric: { fac: 'kingdom', beard: '#8a6a4a', robe: '#efe9da', body: '#efe9da', sleeve: '#efe9da', head: 'hood', hoodCol: '#efe9da', weapon: 'staff', glow: '#fff3a0', cape: 'T' },
     gryphon: { fac: 'kingdom', fly: 'gryphon', armor: '#c9d0d8', head: 'helm', weapon: 'spear' },
     catapult: { fac: 'kingdom', siege: true },
     grunt: { fac: 'orcs', body: '#6f9a45', legs: '#5d3b24', pads: '#4a4038', head: 'mohawk', weapon: 'axe1', shield: 'round', shieldCol: '#6b4a2a', bulk: 1.18, tusks: true },
@@ -1065,7 +1074,7 @@
         switch (a) {
           case 'legL': rz = 0.6 * sw; break;
           case 'legR': rz = -0.6 * sw; break;
-          case 'armL': rz = -0.4 * sw; break;
+          case 'armL': rz = -0.4 * sw + Math.sin(t * 2.2 + X) * 0.05 * (1 - walk); break;
           case 'armR': rz = atk > 0 ? 2.0 * Math.sin(atk * Math.PI) + 0.2 : 0.4 * sw + (st.ready ? 0.5 : 0); break;
           case 'spearArm': rz = atk > 0 ? 0.35 * Math.sin(atk * Math.PI) : 0.4 * sw + (st.ready ? 0.3 : 0); break;
           case 'spear': {
@@ -1079,7 +1088,7 @@
           }
           case 'aimL': rz = 1.35; break;
           case 'aimR': rz = 1.2 - atk * 0.5; break;
-          case 'body': dy = Math.abs(Math.sin(ph * 9)) * 0.05 * walk; break;
+          case 'body': dy = Math.abs(Math.sin(ph * 9)) * 0.05 * walk + Math.sin(t * 2.2 + X) * 0.012 * (1 - walk); break;
           case 'bob': dy = Math.sin(t * 2.4 + X) * 0.08; break;
           case 'hlegF': case 'hlegB2': rz = 0.55 * Math.sin(ph * 9) * walk; break;
           case 'hlegB': case 'hlegF2': rz = -0.55 * Math.sin(ph * 9) * walk; break;
