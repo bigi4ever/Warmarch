@@ -489,16 +489,18 @@
           // counters go by kind of soldier, the same for every people (WM.COUNTERS)
           const vs = d.vs && t.kind === 'unit' && d.vs[WM.UNITS[t.type].role];
           if (vs) dmg *= vs;
+          const strong = vs > 1 ? vs : 0;
           const fx = (d.pierce || d.plague || d.lifesteal) ? { pierce: d.pierce, plague: d.plague, lifesteal: d.lifesteal, by: u } : null;
           if (d.sfx) this.sfx(d.sfx, u.x);
           if (d.proj) {
             this.projectiles.push({
               type: d.proj, x: u.x + u.face * 8, y: u.y - 6, sx: u.x, sy: u.y, target: t, tx: t.x, ty: t.y,
               speed: d.proj === 'rock' || d.proj === 'corpse' ? 260 : d.proj === 'fire' || d.proj === 'plague' ? 330 : d.proj === 'axe' ? 400 : 480,
-              dmg, side: u.side, splash: d.splash || 0, vsBuilding: d.vsBuilding || 1, fx,
+              dmg, side: u.side, splash: d.splash || 0, vsBuilding: d.vsBuilding || 1, fx, strong,
             });
           } else {
             this.damage(t, dmg, u.side, 1, fx);
+            if (strong) this.counterHit(t, strong);
             this.effects.push({ type: 'spark', x: (u.x + t.x) / 2, y: (u.y + t.y) / 2, t: 0, life: 0.2 });
             if (d.cleave) {
               // the swing carries on into everyone standing next to the target
@@ -560,6 +562,7 @@
       if (l <= step + 4) {
         p.done = true;
         const alive = p.target && this.isTargetable(p.target);
+        if (alive && p.strong) this.counterHit(p.target, p.strong);
         if (p.splash) {
           this.effects.push({ type: 'boom', x: p.tx, y: p.ty, t: 0, life: 0.45, r: p.splash, fire: p.type === 'fire', plague: p.type === 'plague' || p.type === 'corpse' });
           this.sfx(p.type === 'rock' || p.type === 'corpse' ? 'boom' : 'fireboom', p.tx);
@@ -571,6 +574,16 @@
       } else {
         p.x += (dx / l) * step;
         p.y += (dy / l) * step;
+      }
+    }
+
+    // a hit that lands on what the attacker is strong against: a gold flash, and now and then a
+    // "Strong ×1.5" over the target so players see the counter system at work (presentation only)
+    counterHit(t, x) {
+      this.effects.push({ type: 'counter', x: t.x, y: t.y, t: 0, life: 0.55 });
+      if (!(this.time < (t.ctrShown || 0))) {
+        t.ctrShown = this.time + 2.5;
+        this.floaters.push({ x: t.x, y: t.y - 34, text: WM.t ? WM.t('counterFloat', { x }) : '×' + x, t: 0, color: '#ffc34d', big: true });
       }
     }
 

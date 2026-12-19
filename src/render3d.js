@@ -337,7 +337,7 @@
   // colour: '#hex', or 'T' / 'D' / 'L' for the side's main / dark / light colour
   function P(geo, c, x, y, z, sx, sy, sz, rx, ry, rz, anim, kind) { return [geo, c, x, y, z, sx, sy, sz, rx || 0, ry || 0, rz || 0, anim || null, kind || 'lit']; }
   const PIVOT = {
-    legL: [0, 0.82, -0.14], legR: [0, 0.82, 0.14], armL: [0, 1.38, -0.34], armR: [0, 1.38, 0.34], aimL: [0, 1.38, -0.34], aimR: [0, 1.38, 0.34],
+    legL: [0, 0.82, -0.14], legR: [0, 0.82, 0.14], armL: [0, 1.38, -0.34], armR: [0, 1.38, 0.34], aimL: [0, 1.38, -0.34], aimR: [0, 1.38, 0.34], spearArm: [0, 1.38, 0.34], spear: [0, 1.38, 0.34],
     wingL: [0, 0, -0.3], wingR: [0, 0, 0.3],
     hlegF: [0.5, 0.82, 0], hlegB: [-0.5, 0.82, 0], hlegF2: [0.5, 0.82, 0], hlegB2: [-0.5, 0.82, 0],
     throw: [0.1, 1.0, 0], cape: [-0.24, 1.4, 0], plume: [0, 1.82, 0], bob: [0, 0, 0], spin: [0, 0, 0], body: [0, 0, 0], tail: [-0.75, 1.1, 0],
@@ -348,15 +348,15 @@
       const m = new T.Matrix4();
       m.compose(v.set(p[2], p[3], p[4]), q.setFromEuler(e.set(p[8], p[9], p[10])), s.set(p[5], p[6], p[7]));
       const c = p[1];
-      let anim = p[11], piv = null;
+      let anim = p[11], piv = null, sh = null;
       if (anim) {
-        const sh = anim.endsWith('@') ? p[13] : null;
+        sh = anim.endsWith('@') ? p[13] : null;
         if (sh) anim = anim.slice(0, -1);
         const b = PIVOT[anim] || PIVOT.bob;
         piv = sh ? [b[0] * sh[3] + sh[0], b[1] * sh[3] + sh[1], b[2] * sh[3] + sh[2]] : b;
       }
       const kind = p[12] === 'lit' && METALS.has(c) ? 'metal' : p[12];
-      return { geo: p[0], c: c.length === 1 ? c : col(c), m, anim, kind, piv, wingY: p[3] };
+      return { geo: p[0], c: c.length === 1 ? c : col(c), m, anim, kind, piv, wingY: p[3], hs: sh ? sh[3] : 1 };
     });
   }
 
@@ -414,7 +414,8 @@
     if (h === 'crown') for (let i = 0; i < 5; i++) out.push(P('cone', '#ffd76a', hx + Math.cos(i * 1.26) * 0.15, hy + 0.24, Math.sin(i * 1.26) * 0.15, 0.06, 0.14, 0.06, 0, 0, 0, 'body'));
     // arms
     const aw = 0.15 * thin, ay = 1.1, az = 0.34 * k;
-    const armL = o.aim ? 'aimL' : 'armL', armR = o.aim ? 'aimR' : 'armR';
+    const spearish = !o.aim && (o.weapon === 'spear' || o.weapon === 'pike');
+    const armL = o.aim ? 'aimL' : 'armL', armR = o.aim ? 'aimR' : spearish ? 'spearArm' : 'armR';
     out.push(P('box', o.sleeve || body, 0, ay, -az, aw, 0.58, aw, 0, 0, 0, armL));
     out.push(P('box', o.sleeve || body, 0, ay, az, aw, 0.58, aw, 0, 0, 0, armR));
     out.push(P('sph', skin, 0, 0.78, -az, 0.16, 0.16, 0.16, 0, 0, 0, armL));
@@ -429,8 +430,8 @@
       // shaft through the fist, tilted a little forward; the head sits on the shaft's top end
       const L = w === 'pike' ? 2.3 : 1.9, a = 0.15, sa = Math.sin(a), ca = Math.cos(a), hx0 = 0.02, hy0 = 0.8;
       const cy = 0.26 + L / 2, cx = hx0 + (cy - hy0) * sa / ca, tl = L / 2 + 0.14;
-      out.push(P('box', pal.wood, cx, cy, wz, 0.05, L, 0.05, 0, 0, -a, armR));
-      out.push(P('cone', w === 'pike' ? '#e6dfc8' : steel, cx + tl * sa, cy + tl * ca, wz, 0.11, 0.3, 0.11, 0, 0, -a, armR));
+      out.push(P('box', pal.wood, cx, cy, wz, 0.05, L, 0.05, 0, 0, -a, 'spear'));
+      out.push(P('cone', w === 'pike' ? '#e6dfc8' : steel, cx + tl * sa, cy + tl * ca, wz, 0.11, 0.3, 0.11, 0, 0, -a, 'spear'));
     }
     if (w === 'hammer') { out.push(P('box', pal.wood, 0.25, 0.78, wz, 0.5, 0.05, 0.05, 0, 0, 0, armR)); out.push(P('box', '#7a7470', 0.5, 0.78, wz, 0.14, 0.24, 0.14, 0, 0, 0, armR)); }
     if (w === 'throwaxe') { out.push(P('box', pal.wood, 0.18, 0.78, wz, 0.36, 0.05, 0.05, 0, 0, 0, armR)); out.push(P('box', '#a8b0b8', 0.34, 0.84, wz, 0.12, 0.2, 0.04, 0, 0, 0, armR)); out.push(P('box', '#a8b0b8', 0.06, 1.0, -0.42, 0.12, 0.2, 0.04, 0, 0, 0.4, 'body')); }
@@ -1006,12 +1007,22 @@
       let m = p.m;
       if (p.anim) {
         const a = p.anim;
-        let rz = 0, rx = 0, dy = 0;
+        let rz = 0, rx = 0, dy = 0, ox = 0, oy = 0;
         switch (a) {
           case 'legL': rz = 0.6 * sw; break;
           case 'legR': rz = -0.6 * sw; break;
           case 'armL': rz = -0.4 * sw; break;
           case 'armR': rz = atk > 0 ? 2.0 * Math.sin(atk * Math.PI) + 0.2 : 0.4 * sw + (st.ready ? 0.5 : 0); break;
+          case 'spearArm': rz = atk > 0 ? 0.35 * Math.sin(atk * Math.PI) : 0.4 * sw + (st.ready ? 0.3 : 0); break;
+          case 'spear': {
+            // rides the arm, then pivots in the fist: the point drops forward into a thrust
+            const r1 = atk > 0 ? 0.35 * Math.sin(atk * Math.PI) : 0.4 * sw + (st.ready ? 0.3 : 0);
+            const r2 = atk > 0 ? -1.45 * Math.sin(atk * Math.PI) : st.ready ? -0.45 : 0;
+            const L = 0.6 * p.hs, hx = L * Math.sin(r1), hy = -L * Math.cos(r1); // fist, from the shoulder
+            const c2 = Math.cos(r2), s2 = Math.sin(r2);
+            ox = hx + (-hx) * c2 - (-hy) * s2; oy = hy + (-hx) * s2 + (-hy) * c2; // where the shoulder point ends up
+            rz = r1 + r2; break;
+          }
           case 'aimL': rz = 1.35; break;
           case 'aimR': rz = 1.2 - atk * 0.5; break;
           case 'body': dy = Math.abs(Math.sin(ph * 9)) * 0.05 * walk; break;
@@ -1026,7 +1037,7 @@
           case 'cape': rz = -(0.06 + 0.5 * walk) + 0.07 * Math.sin(t * 3.1 + X) + 0.05 * sw; break;
           case 'plume': rz = -0.35 * walk + 0.1 * Math.sin(t * 6 + X); break;
         }
-        if (rz || rx || dy) {
+        if (rz || rx || dy || ox || oy) {
           const pv = p.piv;
           let px = pv[0], py = pv[1], pz = pv[2];
           if (a === 'wingL' || a === 'wingR') { py = p.wingY; }
@@ -1034,8 +1045,8 @@
           eTmp.set(rx, 0, rz);
           mA.makeRotationFromEuler(eTmp);
           const e = mA.elements;
-          e[12] = px - (e[0] * px + e[4] * py + e[8] * pz);
-          e[13] = py - (e[1] * px + e[5] * py + e[9] * pz) + dy;
+          e[12] = px - (e[0] * px + e[4] * py + e[8] * pz) + ox;
+          e[13] = py - (e[1] * px + e[5] * py + e[9] * pz) + dy + oy;
           e[14] = pz - (e[2] * px + e[6] * py + e[10] * pz);
           mA.multiply(p.m);
           m = mA;
@@ -2170,6 +2181,11 @@
       } else if (e.type === 'spark') {
         const c = col(e.color || '#ffffff'), f = 1 - k, s = 0.25 + k * 0.5;
         prim('oct', 'add', p.x, 1.2, p.z, s, s, s, k * 4, null, c.r * f, c.g * f, c.b * f);
+      } else if (e.type === 'counter') {
+        // strong-against hit: a gold star that bursts and spins, brighter than a plain spark
+        const f = 1 - k, s = 0.35 + k * 0.9;
+        prim('oct', 'add', p.x, 1.3, p.z, s, s * 1.3, s, k * 5, null, 1.0 * f, 0.7 * f, 0.15 * f);
+        for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + k * 2; prim('box', 'add', p.x + Math.cos(a) * s * 0.9, 1.3, p.z + Math.sin(a) * s * 0.9, s * 0.9, 0.06, 0.06, -a, null, 1.0 * f, 0.8 * f, 0.3 * f); }
       } else if (e.type === 'heal') {
         const f = 1 - k;
         for (let i = 0; i < 3; i++) {
@@ -2289,8 +2305,11 @@
       const q = project(f.x, by, 2.6 + f.t * 1.6);
       if (!q.ok) continue;
       ctx.globalAlpha = Math.max(0, 1 - f.t / 1.2);
-      ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillText(f.text, q.x + dpr, q.y + dpr);
+      if (f.big) ctx.font = `900 ${18 * dpr * (1 + Math.max(0, 0.25 - f.t) * 1.6)}px "Alegreya Sans", "Assistant", sans-serif`;
+      if (f.big) { ctx.lineWidth = 3.5 * dpr; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(40,16,0,0.9)'; ctx.strokeText(f.text, q.x, q.y); }
+      else { ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillText(f.text, q.x + dpr, q.y + dpr); }
       ctx.fillStyle = f.color; ctx.fillText(f.text, q.x, q.y);
+      if (f.big) ctx.font = `bold ${16 * dpr}px "Alegreya Sans", "Assistant", sans-serif`;
     }
     ctx.globalAlpha = 1;
     // frame rate readout for testing on phones: add ?fps to the address
