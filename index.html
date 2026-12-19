@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-title" content="Warmarch">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Alegreya+Sans:wght@400;500;700;800&family=Frank+Ruhl+Libre:wght@700;900&family=Assistant:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Alegreya+Sans:wght@400;500;700;800&family=Frank+Ruhl+Libre:wght@700;900&family=Assistant:wght@400;600;700;800&family=Lilita+One&family=Secular+One&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -48,39 +48,35 @@
     <canvas id="cv"></canvas>
     <canvas id="minimap" aria-label="Minimap: click to move the camera"></canvas>
 
-    <div class="overlay" id="startScreen">
-      <div class="card-pop">
-        <button id="langBtn2" class="btn sm lang corner" data-t="lang" data-t-title="langTitle">עברית</button>
-        <h1>Warmarch</h1>
-        <ol class="how">
-          <li data-t="how1"></li>
-          <li data-t="how2"></li>
-          <li data-t="how3"></li>
-          <li data-t="how4"></li>
-        </ol>
-        <div class="picks">
-        <div class="diff fac" id="fac">
-          <button class="btn on" data-f="kingdom" data-t="fac_kingdom">Kingdom</button>
-          <button class="btn" data-f="orcs" data-t="fac_orcs">Orcs</button>
-          <button class="btn" data-f="undead" data-t="fac_undead">Undead</button>
+    <div class="overlay start-live" id="startScreen">
+      <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+        <symbol id="shieldSym" viewBox="0 0 40 46"><path d="M20 2 L37 8 V22 C37 33 29 40 20 44 C11 40 3 33 3 22 V8 Z" fill="currentColor" stroke="rgba(0,0,0,.45)" stroke-width="2.5"/><path d="M20 9 L30 13 V22 C30 29 25 33 20 36 Z" fill="rgba(255,255,255,.25)"/></symbol>
+      </defs></svg>
+      <button id="langBtn2" class="btn sm lang corner st-lang" data-t="lang" data-t-title="langTitle">עברית</button>
+      <div class="st-wrap">
+        <h1 class="st-title">WARMARCH</h1>
+        <div class="st-sub" data-t="tagline">Build an army. Charge. Win!</div>
+        <div class="st-facs fac" id="fac">
+          <button class="st-fac on" data-f="kingdom"><svg class="st-shield" style="color:#2f6fd6"><use href="#shieldSym"/></svg><b data-t="fac_kingdom">Kingdom</b><small data-t="facTag_kingdom"></small></button>
+          <button class="st-fac" data-f="orcs"><svg class="st-shield" style="color:#4fb33a"><use href="#shieldSym"/></svg><b data-t="fac_orcs">Orcs</b><small data-t="facTag_orcs"></small></button>
+          <button class="st-fac" data-f="undead"><svg class="st-shield" style="color:#8a6ad6"><use href="#shieldSym"/></svg><b data-t="fac_undead">Undead</b><small data-t="facTag_undead"></small></button>
         </div>
-        <div class="diff" id="diff">
-          <button class="btn" data-d="easy" data-t="easy">Easy</button>
-          <button class="btn on" data-d="normal" data-t="normal">Normal</button>
-          <button class="btn" data-d="hard" data-t="hard">Hard</button>
-          <button class="btn" data-d="expert" data-t="expert">Expert</button>
-        </div>
+        <div class="st-diff" id="diff">
+          <button class="st-pill" data-d="easy" data-t="easy">Easy</button>
+          <button class="st-pill on" data-d="normal" data-t="normal">Normal</button>
+          <button class="st-pill" data-d="hard" data-t="hard">Hard</button>
+          <button class="st-pill" data-d="expert" data-t="expert">Expert</button>
         </div>
         <p class="fac-hint" id="facHint"></p>
-        <button class="btn big" id="startBtn" data-t="start">March to war</button>
+        <button class="btn big st-cta" id="startBtn" data-t="start">March to war!</button>
         <p class="keys" data-t="keys"></p>
-        <div class="start-foot">
-          <button id="musicBtn2" class="btn sm corner start-corner">♪</button>
-          <button id="mapBtn2" class="btn sm corner start-corner2">🌲</button>
-          <button id="gfxBtn2" class="btn sm corner start-corner3">✨</button>
-        </div>
-        <span class="ver">v59</span>
       </div>
+      <div class="start-foot">
+        <button id="musicBtn2" class="btn sm st-corner">♪</button>
+        <button id="mapBtn2" class="btn sm st-corner">🌲</button>
+        <button id="gfxBtn2" class="btn sm st-corner">✨</button>
+      </div>
+      <span class="ver">v60</span>
     </div>
 
     <div class="overlay hidden" id="endScreen">

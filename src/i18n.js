@@ -9,7 +9,7 @@
       easy: 'Easy', normal: 'Normal', hard: 'Hard', expert: 'Expert',
       fac_kingdom: 'Kingdom', fac_orcs: 'Orcs', fac_undead: 'Undead', fac_random: 'Random', people: 'Your people', foe: 'Enemy', enemyIs: 'Your enemy: {name}',
       facHint_kingdom: 'Armoured soldiers, knights and healers who keep them standing.', facHint_orcs: 'Tough brutes; berserker axes ignore armour.', facHint_undead: 'Swarms, plague and raised dead; ghouls drain life.',
-      start: 'March to war', again: 'Play again', paused: 'Paused', resume: 'Resume', menu: 'Main menu', exitGame: 'Exit game', sure: 'Sure? The battle will be lost', bye: 'Thanks for playing!', byeSub: 'You can close this window now.', backMenu: 'Back to menu', pause: 'Pause',
+      start: 'March to war!', tagline: 'Build an army. Charge. Win!', facTag_kingdom: 'Knights & healers', facTag_orcs: 'Rage & raw might', facTag_undead: 'The dead rise', again: 'Play again', paused: 'Paused', resume: 'Resume', menu: 'Main menu', exitGame: 'Exit game', sure: 'Sure? The battle will be lost', bye: 'Thanks for playing!', byeSub: 'You can close this window now.', backMenu: 'Back to menu', pause: 'Pause',
       keys: 'Keys: A / D move the camera · 1–9, 0, − choose a building · U upgrade · X sell · H base · F front · Space pause',
       income: 'Income', you: 'You', enemy: 'Enemy', base: 'Base', front: 'Front', soundOn: 'Sound on', soundOff: 'Sound off', music: 'Music', map: 'Map', map_autumn: 'Autumn Woods', map_forest: 'Green Forest', map_haunted: 'Haunted Lands', gfx: 'Graphics quality', gfx_low: 'Graphics: low', gfx_med: 'Graphics: medium', gfx_high: 'Graphics: high', view3d: '3D view', view2d: '2D view', tMusic: 'Music: {name}', m_off: 'No music', m_march: 'War March', m_battle: 'Battle Fury', m_tavern: 'Tavern Jig', m_mist: 'Dark Mist', m_people: 'All tracks', m_t1: 'Steel and Fire', m_t2: 'The Long March', m_t3: 'Banners at Dawn', m_t4: 'The Last Stand', m_kingdom: 'Royal Anthem', m_orcs: 'Horde Drums', m_undead: 'Dirge of the Dead',
       lang: 'עברית', langTitle: 'החלף לעברית',
@@ -48,7 +48,7 @@
       easy: 'קל', normal: 'רגיל', hard: 'קשה', expert: 'מומחה',
       fac_kingdom: 'ממלכה', fac_orcs: 'אורקים', fac_undead: 'על-מתים', fac_random: 'אקראי', people: 'העם שלך', foe: 'אויב', enemyIs: 'האויב שלך: {name}',
       facHint_kingdom: 'חיילים משוריינים, אבירים ומרפאים שמחזיקים אותם בחיים.', facHint_orcs: 'בריונים קשוחים; הגרזנים של הברסרקרים מתעלמים משריון.', facHint_undead: 'נחילים, מגפה ומתים שקמים; הגולים שואבים חיים.',
-      start: 'צאו למלחמה', again: 'שחקו שוב', paused: 'מושהה', resume: 'המשך', menu: 'לתפריט הראשי', exitGame: 'יציאה מהמשחק', sure: 'בטוח? הקרב יאבד', bye: 'תודה ששיחקתם!', byeSub: 'עכשיו אפשר לסגור את החלון או את האפליקציה.', backMenu: 'חזרה לתפריט', pause: 'השהה',
+      start: 'צאו למלחמה!', tagline: 'בנו צבא, הסתערו, נצחו!', facTag_kingdom: 'אבירים ומרפאים', facTag_orcs: 'זעם וכוח גס', facTag_undead: 'המתים קמים', again: 'שחקו שוב', paused: 'מושהה', resume: 'המשך', menu: 'לתפריט הראשי', exitGame: 'יציאה מהמשחק', sure: 'בטוח? הקרב יאבד', bye: 'תודה ששיחקתם!', byeSub: 'עכשיו אפשר לסגור את החלון או את האפליקציה.', backMenu: 'חזרה לתפריט', pause: 'השהה',
       keys: 'מקשים: A / D הזזת המצלמה · 1–9, 0, − בחירת מבנה · U שדרוג · X מכירה · H בסיס · F חזית · רווח השהיה',
       income: 'הכנסה', you: 'אתם', enemy: 'האויב', base: 'בסיס', front: 'חזית', soundOn: 'צליל פועל', soundOff: 'צליל כבוי', music: 'מוסיקה', map: 'מפה', map_autumn: 'יער סתווי', map_forest: 'יער ירוק', map_haunted: 'ארץ המתים', gfx: 'איכות גרפיקה', gfx_low: 'גרפיקה: נמוכה', gfx_med: 'גרפיקה: בינונית', gfx_high: 'גרפיקה: גבוהה', view3d: 'תצוגת תלת־ממד', view2d: 'תצוגה דו־ממדית', tMusic: 'מוסיקה: {name}', m_off: 'ללא מוסיקה', m_march: 'צעדת מלחמה', m_battle: 'סערת קרב', m_tavern: 'ריקוד הפונדק', m_mist: 'ערפל אפל', m_people: 'כל השירים', m_t1: 'פלדה ואש', m_t2: 'המסע הארוך', m_t3: 'דגלים עם שחר', m_t4: 'העמידה האחרונה', m_kingdom: 'המנון הממלכה', m_orcs: 'תופי השבט', m_undead: 'קינת המתים',
       lang: 'English', langTitle: 'Switch to English',
@@ -74,7 +74,7 @@
       tAttack: 'הבסיס שלכם מותקף! לחצו H',
       victory: 'ניצחון', defeat: 'תבוסה',
       won: 'צבא הארגמן הובס אחרי {t}.', lost: 'המעוז האחרון שלכם נפל אחרי {t}.',
-      tutSkip: 'דלגו על ההדרכה', tut1: 'לחצו על משבצת בשטח הכחול שלכם כדי להציב את המבצר. זו הטירה שלכם: אם היא נופלת, הפסדתם.', tut2: 'בחרו כרטיס מבנה למטה (נסו את הקסרקטין), ואז לחצו על משבצת ליד המבצר.', tut3: 'מבנים שולחים חיילים לאורך הדרך בעצמם, כל כמה שניות. יותר מבנים, צבא גדול יותר.', tut4: 'כל חייל חזק נגד סוג אחד של אויב. לחצו על המבנה שלכם כדי לראות נגד מי הוא חזק; בקרב יופיע הבזק זהב ״חזק״.', tut5: 'לחצו על המבצר כדי לקנות נשק ושריון טובים יותר לכל החיילים.', tutDone: 'אתם מוכנים. השמידו את מבצר האויב!', topUnits: 'הלוחמים המצטיינים', goldRace: 'הזהב לאורך הקרב', rematch: 'שוב מול אותו אויב', noKills: 'אין הריגות הפעם', sKills: 'אויבים שהובסו', sLost: 'חיילים שאבדו', sBuilt: 'מבנים שנבנו', sGold: 'זהב שהורווח', sWaves: 'גלים',
+      tutSkip: 'דלגו על ההדרכה', tut1: 'לחצו על משבצת בשטח הכחול שלכם כדי להציב את המבצר. זו הטירה שלכם: אם היא נופלת, הפסדתם.', tut2: 'בחרו כרטיס מבנה למטה (נסו את המחנה), ואז לחצו על משבצת ליד המבצר.', tut3: 'מבנים שולחים חיילים לאורך הדרך בעצמם, כל כמה שניות. יותר מבנים, צבא גדול יותר.', tut4: 'כל חייל חזק נגד סוג אחד של אויב. לחצו על המבנה שלכם כדי לראות נגד מי הוא חזק; בקרב יופיע הבזק זהב ״חזק״.', tut5: 'לחצו על המבצר כדי לקנות נשק ושריון טובים יותר לכל החיילים.', tutDone: 'אתם מוכנים. השמידו את מבצר האויב!', topUnits: 'הלוחמים המצטיינים', goldRace: 'הזהב לאורך הקרב', rematch: 'שוב מול אותו אויב', noKills: 'אין הריגות הפעם', sKills: 'אויבים שהובסו', sLost: 'חיילים שאבדו', sBuilt: 'מבנים שנבנו', sGold: 'זהב שהורווח', sWaves: 'גלים',
       timer: 'טיימר', everySec: 'כל {s} שנ׳', incomeIn: 'הכנסת המבצר בעוד', nextIn: 'הבא בעוד', secOf: '{n} מתוך {s} שנ׳', perCycle: '⁦+{n}⁩ כל {s} שנ׳', goldFloat: '+{n}', counterFloat: 'חזק ⁦×{x}⁩', sTime: 'זמן הקרב',
       rotate: 'סובבו את הטלפון לרוחב לתצוגה הכי טובה', rotateOk: 'להמשיך בכל זאת',
       prepare: 'היכונו לקרב', incomeFloat: '⁦+{n}⁩ הכנסה',
@@ -83,7 +83,7 @@
 
   const NAMES_HE = {
     buildings: {
-      barracks: ['קסרקטין', 'שני לוחמי חרב חסונים.'],
+      barracks: ['מחנה', 'שני לוחמי חרב חסונים.'],
       range: ['מטווח קשתים', 'שני קשתים. שבירים, אבל פוגעים חזק.'],
       pikeyard: ['חצר הרמחים', 'שני נושאי רומח.'],
       warlodge: ['בקתת הלוחמים', 'ברסרקר מהיר שהגרזן שלו מתעלם משריון. בלי שריון בעצמו.'],

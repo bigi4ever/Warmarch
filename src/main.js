@@ -539,8 +539,7 @@
     const b = e.target.closest('[data-f]'); if (!b) return;
     WM.playerFaction = b.dataset.f;
     try { localStorage.setItem('wm-fac', WM.playerFaction); } catch (er) { /* ignore */ }
-    preview.sides[0].faction = WM.playerFaction;
-    for (const pb of preview.buildings) if (pb.side === 0) pb.fac = WM.playerFaction; // the keep behind the start screen
+    newPreview(); // the battle behind the start screen is fought by your people
     syncFaction(); buildCards();
   });
   $('startBtn').addEventListener('click', () => start());
@@ -559,6 +558,7 @@
     // the enemy is a random people
     const foe = WM.FACTION_ORDER[Math.floor(Math.random() * WM.FACTION_ORDER.length)];
     online = opts.online || null;
+    if (WM.R3) WM.R3.dz = 1; // the start screen's close-up camera
     game = new WM.Game({ difficulty, factions: opts.factions || [WM.playerFaction, foe], seed: opts.seed, me: opts.me || 0, pvp: !!online });
     ai = online ? null : new WM.AI(game, 1);
     useColors(game.me);
@@ -795,7 +795,10 @@
       hudT -= dt;
       if (hudT <= 0) { hud(); hudT = 0.1; musicHeat(); tutTick(0.1); }
     }
-    const scene = game || preview, sui = game ? ui : { noFog: true };
+    // the start screen always shows the battle behind it, also on the way back from a game
+    const onStart = !startScr.classList.contains('hidden');
+    if (onStart) tickPreview(dt);
+    const scene = onStart || !game ? preview : game, sui = scene === game ? ui : { noFog: true };
     let drawn3d = false;
     if (WM.R3 && WM.R3.on && !WM.R3.failed) { drawn3d = WM.R3.render(ctx, scene, view, sui); WM.R3.show(drawn3d); }
     else if (WM.R3) WM.R3.show(false);
@@ -813,11 +816,42 @@
     requestAnimationFrame(frame);
   }
 
-  // a quiet battlefield behind the start screen
-  const preview = new WM.Game({ difficulty: 'normal' });
-  preview.sides[0].faction = WM.playerFaction; preview.sides[1].faction = 'orcs';
-  preview.placeKeep(0, 0, 5); preview.placeKeep(1, WM.COLS - 2, 5);
-  WM.preview = preview;
+  // a battle that never ends behind the start screen: two computer generals fight it out
+  // while the camera drifts slowly along the front
+  const startScr = $('startScreen');
+  let preview = null, pvAI = null, pvAcc = 0, pvCam = NaN, pvT = 0;
+  function newPreview() {
+    const foes = WM.FACTION_ORDER.filter((f) => f !== WM.playerFaction);
+    preview = new WM.Game({ difficulty: 'normal' });
+    preview.sides[0].faction = WM.playerFaction; preview.sides[1].faction = foes[Math.floor(Math.random() * foes.length)];
+    preview.placeKeep(0, 0, 5); preview.placeKeep(1, WM.COLS - 2, 5);
+    pvAI = [new WM.AI(preview, 0), new WM.AI(preview, 1)];
+    // rich generals, and the armies already on the field when the screen opens
+    for (const sd of preview.sides) sd.gold += 900;
+    for (let i = 0; i < 60 * 30; i++) pvStep(1 / 30);
+    pvCam = NaN;
+    WM.preview = preview;
+  }
+  function pvStep(dt) {
+    preview.update(dt); pvAI[0].update(dt); pvAI[1].update(dt);
+    preview.sounds.length = 0; preview.events.length = 0;
+  }
+  function tickPreview(dt) {
+    if (preview.over || preview.time > 300) { newPreview(); return; }
+    pvAcc += dt;
+    while (pvAcc >= 1 / 30) { pvStep(1 / 30); pvAcc -= 1 / 30; }
+    // follow the middle of the fighting, swaying a little
+    let sx = 0, n = 0, fx = 0, fn = 0;
+    for (const u of preview.units) { sx += u.x; n++; if (u.target && !u.moving) { fx += u.x; fn++; } }
+    if (fn >= 3) { sx = fx; n = fn; } // where the armies have met
+    pvT += dt;
+    const want = (n ? sx / n : WM.W / 2) + Math.sin(pvT * 0.11) * WM.W * 0.05;
+    const cx = isNaN(pvCam) ? want : pvCam + (want - pvCam) * Math.min(1, dt * 0.35);
+    pvCam = cx;
+    if (is3d()) { WM.R3.dz = 0.55; view.camX = WM.R3.camXFor(cx, view); } else centerOn(cx);
+    clampCam();
+  }
+  newPreview();
 
   // language switching
   WM.onLang = function () {
