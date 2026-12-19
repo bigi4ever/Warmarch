@@ -393,7 +393,7 @@
     }
     // torso
     if (o.skeleton) {
-      out.push(P('box', skin, 0, 1.0, 0, 0.12, 0.42, 0.12, 0, 0, lean, 'body'));
+      out.push(P('box', skin, 0, 1.08, 0, 0.12, 0.6, 0.12, 0, 0, lean, 'body')); // spine, up to the neck
       out.push(P('sph', skin, 0, 0.82, 0, 0.26, 0.16, 0.42, 0, 0, 0, 'body')); // pelvis
       for (let i = 0; i < 3; i++) out.push(P('box', skin, 0.02, 1.08 + i * 0.1, 0, 0.18, 0.05, 0.44, 0, 0, lean, 'body'));
       if (o.body) out.push(P('box', o.body, 0, 1.12, 0, 0.36, 0.42, 0.5, 0, 0, lean, 'body'));
@@ -410,7 +410,7 @@
     if (o.cape) out.push(P('box', o.cape, -0.24 * k, 1.0, 0, 0.06, 0.8, 0.5 * k, 0, 0, -0.12, 'cape'));
     // head
     const hy = 1.62 + (k - 1) * 0.3, hx = lean ? -Math.sin(lean) * 0.5 : 0;
-    if (!o.skeleton) out.push(P('cyl', skin, hx * 0.6, hy - 0.22, 0, 0.15, 0.16, 0.15, 0, 0, 0, 'body')); // neck
+    out.push(P('cyl', skin, hx * 0.6, hy - 0.22, 0, o.skeleton ? 0.08 : 0.15, 0.16, o.skeleton ? 0.08 : 0.15, 0, 0, 0, 'body')); // neck
     out.push(P('head', skin, hx, hy, 0, 0.37, 0.42, 0.36, 0, 0, 0, 'body'));
     if (!o.skeleton) {
       out.push(P('sph', skin, hx + 0.18, hy - 0.03, 0, 0.09, 0.1, 0.08, 0, 0, 0, 'body')); // nose
@@ -462,8 +462,8 @@
       out.push(P('cone', w === 'pike' ? '#e6dfc8' : steel, cx + tl * sa, cy + tl * ca, wz, 0.11, 0.3, 0.11, 0, 0, -a, 'spear'));
     }
     if (w === 'hammer') { out.push(P('box', pal.wood, 0.25, 0.78, wz, 0.5, 0.05, 0.05, 0, 0, 0, armR)); out.push(P('box', '#7a7470', 0.5, 0.78, wz, 0.14, 0.24, 0.14, 0, 0, 0, armR)); }
-    if (w === 'throwaxe') { out.push(P('box', pal.wood, 0.18, 0.78, wz, 0.36, 0.05, 0.05, 0, 0, 0, armR)); out.push(P('box', '#a8b0b8', 0.34, 0.72, wz, 0.12, 0.2, 0.04, 0, 0, 0, armR)); out.push(P('box', '#a8b0b8', 0.06, 1.0, -0.42, 0.12, 0.2, 0.04, 0, 0, 0.4, 'body')); }
-    if (w === 'claws') for (const z of [-az, az]) for (let i = 0; i < 3; i++) out.push(P('cone', '#e6dfc8', 0.12, 0.66, z + (i - 1) * 0.05, 0.04, 0.2, 0.04, 0, 0, 2.6, z < 0 ? armL : armR));
+    if (w === 'throwaxe') { out.push(P('box', pal.wood, 0.18, 0.78, wz, 0.36, 0.05, 0.05, 0, 0, 0, armR)); out.push(P('box', '#a8b0b8', 0.34, 0.72, wz, 0.12, 0.2, 0.04, 0, 0, 0, armR)); out.push(P('box', pal.wood, -0.02, 0.86, -0.27, 0.05, 0.42, 0.05, 0, 0, 0.4, 'body'), P('box', '#a8b0b8', -0.08, 1.0, -0.28, 0.12, 0.18, 0.04, 0, 0, 0.4, 'body')); } // a spare axe tucked in the belt
+    if (w === 'claws') for (const z of [-az, az]) for (let i = 0; i < 3; i++) out.push(P('cone', '#e6dfc8', 0.1, 0.66, z + (i - 1) * 0.055, 0.05, 0.24, 0.05, 0, 0, -2.62, z < 0 ? armL : armR)); // from the fingers, curving down and forward
     if (w === 'bow') {
       // a strung recurve bow held out in the left fist; authored in the aimed pose, then folded back to rest
       const bz = -az, wood = pal.wood, string = '#f2ead8', parts = [];
@@ -626,6 +626,7 @@
     bonecart: { fac: 'undead', siege: true },
   };
   const modelCache = new Map();
+  R3._model = (type) => unitModel(type, 1); R3._GEO = GEO; // for tests
   function unitModel(type, level) {
     const key = type + level;
     let m = modelCache.get(key);
