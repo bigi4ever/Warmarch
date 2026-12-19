@@ -3,6 +3,7 @@
 An original browser lane-battle base-builder. Plain JavaScript, no build step. The global namespace is `WM`. The 3D view uses Three.js (`lib/three.min.js`). The game is also an installable PWA (`sw.js`, `manifest.webmanifest`).
 
 ## Working with the owner
+- **Keep this file up to date.** Whenever the owner sets a new rule or preference, or a new tool, test, workflow or other lasting fact comes up, add it here in the same commit. Correct anything here that has gone stale.
 - **Always reply in Hebrew.** Use Hebrew script only, never characters from other scripts. Code, commit messages and comments stay in English.
 - The owner tests on:
   - A Samsung S23, held in landscape (about 780×360), as an installed PWA.
