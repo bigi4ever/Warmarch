@@ -425,13 +425,52 @@
     if (w === 'sword') { out.push(P('box', steel, 0.34, 0.78, wz, 0.66, 0.07, 0.04, 0, 0, 0, armR)); out.push(P('box', '#8a6a2a', 0.04, 0.78, wz, 0.06, 0.06, 0.24, 0, 0, 0, armR)); }
     if (w === 'axe1') { out.push(P('box', pal.wood, 0.28, 0.78, wz, 0.6, 0.06, 0.06, 0, 0, 0, armR)); out.push(P('box', '#9aa2aa', 0.54, 0.86, wz, 0.18, 0.28, 0.04, 0, 0, 0, armR)); }
     if (w === 'axe2') { out.push(P('box', pal.wood, 0.42, 0.78, wz, 0.95, 0.07, 0.07, 0, 0, 0, armR)); out.push(P('box', '#a8b0b8', 0.8, 0.88, wz, 0.24, 0.46, 0.05, 0, 0, 0, armR)); out.push(P('box', '#a8b0b8', 0.8, 0.68, wz, 0.18, 0.14, 0.05, 0, 0, 0, armR)); }
-    if (w === 'spear' || w === 'pike') { out.push(P('box', pal.wood, 0.1, 1.2, wz, 0.05, 1.9 + (w === 'pike' ? 0.4 : 0), 0.05, 0, 0, 0.12, armR)); out.push(P('cone', w === 'pike' ? '#e6dfc8' : steel, 0.23, 2.2 + (w === 'pike' ? 0.2 : 0), wz, 0.1, 0.3, 0.1, 0, 0, -0.12, armR)); }
+    if (w === 'spear' || w === 'pike') {
+      // shaft through the fist, tilted a little forward; the head sits on the shaft's top end
+      const L = w === 'pike' ? 2.3 : 1.9, a = 0.15, sa = Math.sin(a), ca = Math.cos(a), hx0 = 0.02, hy0 = 0.8;
+      const cy = 0.26 + L / 2, cx = hx0 + (cy - hy0) * sa / ca, tl = L / 2 + 0.14;
+      out.push(P('box', pal.wood, cx, cy, wz, 0.05, L, 0.05, 0, 0, -a, armR));
+      out.push(P('cone', w === 'pike' ? '#e6dfc8' : steel, cx + tl * sa, cy + tl * ca, wz, 0.11, 0.3, 0.11, 0, 0, -a, armR));
+    }
     if (w === 'hammer') { out.push(P('box', pal.wood, 0.25, 0.78, wz, 0.5, 0.05, 0.05, 0, 0, 0, armR)); out.push(P('box', '#7a7470', 0.5, 0.78, wz, 0.14, 0.24, 0.14, 0, 0, 0, armR)); }
     if (w === 'throwaxe') { out.push(P('box', pal.wood, 0.18, 0.78, wz, 0.36, 0.05, 0.05, 0, 0, 0, armR)); out.push(P('box', '#a8b0b8', 0.34, 0.84, wz, 0.12, 0.2, 0.04, 0, 0, 0, armR)); out.push(P('box', '#a8b0b8', 0.06, 1.0, -0.42, 0.12, 0.2, 0.04, 0, 0, 0.4, 'body')); }
     if (w === 'claws') for (const z of [-az, az]) for (let i = 0; i < 3; i++) out.push(P('cone', '#e6dfc8', 0.12, 0.66, z + (i - 1) * 0.05, 0.04, 0.2, 0.04, 0, 0, 2.6, z < 0 ? armL : armR));
-    if (w === 'bow') { out.push(P('box', pal.wood, 0.62, 1.36, -0.06, 0.06, 1.0, 0.06)); out.push(P('box', '#f2ead8', 0.56, 1.36, -0.06, 0.01, 0.96, 0.01)); out.push(P('cyl', pal.leather, -0.26, 1.2, 0.12, 0.14, 0.55, 0.14, 0, 0, 0.3, 'body')); }
-    if (w === 'staff') { out.push(P('box', pal.wood, 0.18, 1.0, wz + 0.04, 0.06, 1.7, 0.06)); out.push(P('gem', o.glow || pal.glow, 0.18, 1.94, wz + 0.04, 0.24, 0.24, 0.24, 0, 0, 0, 'bob', 'glow')); }
-    if (w === 'skullstaff') { out.push(P('box', pal.wood, 0.18, 1.0, wz + 0.04, 0.06, 1.7, 0.06)); out.push(P('sph', '#e6dfc8', 0.18, 1.92, wz + 0.04, 0.26, 0.26, 0.26)); out.push(P('gem', pal.glow, 0.26, 1.94, wz + 0.04, 0.08, 0.08, 0.2, 0, 0, 0, null, 'glow')); }
+    if (w === 'bow') {
+      // a strung recurve bow held out in the left fist; authored in the aimed pose, then folded back to rest
+      const bz = -az, wood = pal.wood, string = '#f2ead8', parts = [];
+      const seg = (c, ax, ay2, bx, by, t) => { const dx = bx - ax, dy = by - ay2; parts.push(['box', c, (ax + bx) / 2, (ay2 + by) / 2, bz, t, Math.hypot(dx, dy), t, Math.atan2(-dx, dy)]); };
+      const gx = 0.64, gy = 1.25;
+      const up = [[gx, gy + 0.1], [gx - 0.03, gy + 0.36], [gx - 0.11, gy + 0.56], [gx - 0.1, gy + 0.64]];
+      seg(pal.leather, gx, gy - 0.12, gx, gy + 0.12, 0.09);
+      for (const sg of [1, -1]) {
+        let px = gx, py = gy + 0.1 * sg;
+        for (let i = 1; i < up.length; i++) { const nx = up[i][0], ny = gy + (up[i][1] - gy) * sg; seg(wood, px, py, nx, ny, i === up.length - 1 ? 0.045 : 0.065); px = nx; py = ny; }
+      }
+      const tx = gx - 0.11, ty = 0.56;
+      seg(string, tx, gy + ty, tx, gy - ty, 0.022);
+      seg(pal.wood, tx - 0.02, gy, gx + 0.26, gy, 0.03);
+      parts.push(['cone', steel, gx + 0.31, gy, bz, 0.07, 0.12, 0.07, -Math.PI / 2]);
+      for (const z of [-0.025, 0.025]) parts.push(['box', '#e8e2d2', tx + 0.02, gy, bz + z, 0.1, 0.05, 0.01, 0]);
+      const R = 1.35, cr = Math.cos(-R), sr = Math.sin(-R), pv = PIVOT.aimL;
+      for (const q of parts) {
+        const rx = q[2] - pv[0], ry = q[3] - pv[1];
+        out.push(P(q[0], q[1], pv[0] + rx * cr - ry * sr, pv[1] + rx * sr + ry * cr, q[4], q[5], q[6], q[7], 0, 0, q[8] - R, armL));
+      }
+      out.push(P('cyl', pal.leather, -0.26, 1.2, 0.12, 0.14, 0.55, 0.14, 0, 0, 0.3, 'body'));
+      for (let i = 0; i < 3; i++) out.push(P('box', '#e8e2d2', -0.36 + i * 0.03, 1.52, 0.08 + i * 0.04, 0.03, 0.12, 0.06, 0, 0, 0.3, 'body'));
+    }
+    if (w === 'staff' || w === 'skullstaff') {
+      // staff gripped in the right fist: the shaft runs through the hand and the head rides with it
+      const sx = 0.05, sz = az + 0.03;
+      out.push(P('box', pal.wood, sx, 1.02, sz, 0.07, 1.72, 0.07, 0, 0, 0, armR));
+      if (w === 'staff') {
+        out.push(P('box', pal.wood, sx, 1.86, sz, 0.2, 0.05, 0.2, 0, 0.6, 0, armR));
+        out.push(P('gem', o.glow || pal.glow, sx, 2.0, sz, 0.24, 0.24, 0.24, 0, 0, 0, armR, 'glow'));
+      } else {
+        out.push(P('sph', '#e6dfc8', sx, 1.98, sz, 0.26, 0.26, 0.26, 0, 0, 0, armR));
+        for (const z of [-0.06, 0.06]) out.push(P('gem', pal.glow, sx + 0.11, 2.0, sz + z, 0.07, 0.07, 0.07, 0, 0, 0, armR, 'glow'));
+      }
+    }
     if (w === 'drum') { out.push(P('cyl', 'T', 0.42, 0.98, 0, 0.5, 0.42, 0.5, 0, 0, Math.PI / 2, 'body')); out.push(P('disc', '#e8dcc0', 0.42, 1.2, 0, 0.46, 0.02, 0.46, 0, 0, 0, 'body')); for (const z of [-az, az]) out.push(P('box', pal.wood, 0.2, 0.78, z, 0.42, 0.04, 0.04, 0, 0, 0.5, z < 0 ? armL : armR)); }
     if (o.shield) out.push(P(o.shield === 'round' ? 'disc' : 'box', o.shieldCol || 'T', 0.14, 1.0, -az - 0.1, o.shield === 'round' ? 0.62 : 0.08, o.shield === 'round' ? 0.06 : 0.62, o.shield === 'round' ? 0.62 : 0.48, o.shield === 'round' ? Math.PI / 2 : 0, 0, 0, armL));
     return out;
