@@ -544,6 +544,12 @@
     syncFaction(); buildCards();
   });
   $('startBtn').addEventListener('click', () => start());
+  $('rematchBtn').addEventListener('click', () => {
+    // the same two peoples again, the same difficulty
+    if (!game || online) return;
+    const f = [game.sides[game.me].faction, game.sides[1 - game.me].faction];
+    WM.Sound.play('click'); start({ factions: f });
+  });
   $('againBtn').addEventListener('click', () => { if (online) { online.leave(); online = null; } $('endScreen').classList.add('hidden'); $('startScreen').classList.remove('hidden'); });
 
   // opts (online.js): { factions, seed, me, online: { step(dt), local(cmd), leave() } }
@@ -651,6 +657,38 @@
     }
   }
 
+  // end screen: the three soldier kinds that slew the most, and both sides' gold earned over time
+  function endExtras(g) {
+    const s = g.sides[g.me], kb = s.stats.killsBy || {};
+    const top = Object.entries(kb).sort((a, b) => b[1] - a[1]).slice(0, 3);
+    const el = $('endTop');
+    el.innerHTML = top.length ? top.map(([t, n]) => `<div class="tu"><canvas width="84" height="84" data-u="${t}"></canvas><b>${n}</b><span>${WM.uName(t, 1)}</span></div>`).join('') : `<p class="none">${WM.t('noKills')}</p>`;
+    for (const c of el.querySelectorAll('canvas')) {
+      const x = c.getContext('2d'), t = c.dataset.u, d = WM.UNITS[t];
+      const r = d.radius || 12, fly = d.flying;
+      x.save(); x.translate(42, fly ? 96 : 74); const k = 70 / (r * (fly ? 5.2 : 3.6)); x.scale(k, k);
+      try { WM.drawUnit(x, { type: t, side: g.me, radius: r, x: 0, y: 0, face: 1, anim: 0, id: 1, level: 1, moving: false, attackAnim: 0, hitFlash: 0, hp: 1, maxHp: 1 }); } catch (e) { /* a sprite that needs more state is just left out */ }
+      x.restore();
+    }
+    const cv = $('endChart'), x = cv.getContext('2d'), W = cv.width, H = cv.height;
+    x.clearRect(0, 0, W, H);
+    const a = s.stats.hist.concat(s.stats.earned), b = g.sides[1 - g.me].stats.hist.concat(g.sides[1 - g.me].stats.earned);
+    const n = Math.max(a.length, b.length), top2 = Math.max(10, ...a, ...b), pad = 8;
+    x.strokeStyle = 'rgba(90,60,30,0.18)'; x.lineWidth = 2;
+    for (let i = 1; i < 4; i++) { const y = pad + (H - 2 * pad) * i / 4; x.beginPath(); x.moveTo(0, y); x.lineTo(W, y); x.stroke(); }
+    const line = (arr, c, fill) => {
+      if (arr.length < 2) return;
+      const px = (i) => pad + (W - 2 * pad) * i / (n - 1), py = (v) => H - pad - (H - 2 * pad) * v / top2;
+      x.beginPath(); arr.forEach((v, i) => (i ? x.lineTo(px(i), py(v)) : x.moveTo(px(i), py(v))));
+      if (fill) { x.save(); x.lineTo(px(arr.length - 1), H - pad); x.lineTo(px(0), H - pad); x.closePath(); x.fillStyle = fill; x.fill(); x.restore(); x.beginPath(); arr.forEach((v, i) => (i ? x.lineTo(px(i), py(v)) : x.moveTo(px(i), py(v)))); }
+      x.strokeStyle = c; x.lineWidth = 5; x.lineJoin = 'round'; x.stroke();
+    };
+    const mc = WM.SIDE_COLORS[g.me].main, fc = WM.SIDE_COLORS[1 - g.me].main;
+    line(b, fc, null); line(a, mc, 'rgba(255,215,106,0.25)');
+    const lg = $('endChart').parentNode.querySelector('.legend');
+    lg.querySelector('.me').style.background = mc; lg.querySelector('.foe').style.background = fc;
+  }
+
   const seenUnits = new Set();
   let seenGame = null;
   function finish() {
@@ -664,6 +702,8 @@
     if (g.over.forfeit === 1 - g.me) $('endSub').textContent = WM.t('oppLeft'); // [net] the other player left
     const st = [[s.stats.kills, WM.t('sKills')], [s.stats.lost, WM.t('sLost')], [s.stats.built, WM.t('sBuilt')], [s.stats.earned, WM.t('sGold')], [m + ':' + sec, WM.t('sTime')]];
     $('endStats').innerHTML = st.map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('');
+    endExtras(g);
+    $('rematchBtn').style.display = online ? 'none' : '';
     setTimeout(() => $('endScreen').classList.remove('hidden'), 1200);
   }
 

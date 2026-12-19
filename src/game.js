@@ -53,7 +53,7 @@
         incomeMult: id === 1 && !this.pvp ? WM.DIFFICULTY[this.difficulty].income : 1,
         faction: this.factions[id],
         builder: { x: -999, y: -999, tx: null, ty: null, task: null, swing: 0, hidden: true },
-        stats: { kills: 0, lost: 0, earned: 0, built: 0, spawned: 0 },
+        stats: { kills: 0, lost: 0, earned: 0, built: 0, spawned: 0, killsBy: {}, hist: [] },
       }));
     }
 
@@ -252,6 +252,8 @@
         return;
       }
       this.time += dt;
+      // gold earned so far, every 5 seconds, for the end screen's chart
+      if (this.time >= (this.histAt || 0)) { this.histAt = (this.histAt || 0) + 5; for (const sd of this.sides) sd.stats.hist.push(sd.stats.earned); }
       this.fog.timer -= dt;
       if (this.fog.timer <= 0) { this.updateFog(); this.fog.timer = 0.15; }
       this.alertTimer -= dt;
@@ -496,17 +498,17 @@
             this.projectiles.push({
               type: d.proj, x: u.x + u.face * 8, y: u.y - 6, sx: u.x, sy: u.y, target: t, tx: t.x, ty: t.y,
               speed: d.proj === 'rock' || d.proj === 'corpse' ? 260 : d.proj === 'fire' || d.proj === 'plague' ? 330 : d.proj === 'axe' ? 400 : 480,
-              dmg, side: u.side, splash: d.splash || 0, vsBuilding: d.vsBuilding || 1, fx, strong,
+              dmg, side: u.side, splash: d.splash || 0, vsBuilding: d.vsBuilding || 1, fx, strong, by: u.type,
             });
           } else {
-            this.damage(t, dmg, u.side, 1, fx);
+            this.damage(t, dmg, u.side, 1, fx, u.type);
             if (strong) this.counterHit(t, strong);
             this.effects.push({ type: 'spark', x: (u.x + t.x) / 2, y: (u.y + t.y) / 2, t: 0, life: 0.2 });
             if (d.cleave) {
               // the swing carries on into everyone standing next to the target
               for (const e of this.units) {
                 if (e === t || e.side === u.side || e.hp <= 0 || WM.UNITS[e.type].flying) continue;
-                if (Math.abs(e.x - t.x) < 44 && dist(e, t) < 44) this.damage(e, dmg * d.cleave, u.side, 1, fx);
+                if (Math.abs(e.x - t.x) < 44 && dist(e, t) < 44) this.damage(e, dmg * d.cleave, u.side, 1, fx, u.type);
               }
             }
           }
@@ -566,9 +568,9 @@
         if (p.splash) {
           this.effects.push({ type: 'boom', x: p.tx, y: p.ty, t: 0, life: 0.45, r: p.splash, fire: p.type === 'fire', plague: p.type === 'plague' || p.type === 'corpse' });
           this.sfx(p.type === 'rock' || p.type === 'corpse' ? 'boom' : 'fireboom', p.tx);
-          this.splash(p.tx, p.ty, p.splash, p.dmg, p.side, p.vsBuilding, alive ? p.target : null, p.fx);
+          this.splash(p.tx, p.ty, p.splash, p.dmg, p.side, p.vsBuilding, alive ? p.target : null, p.fx, p.by);
         } else if (alive) {
-          this.damage(p.target, p.dmg, p.side, p.vsBuilding || 1, p.fx);
+          this.damage(p.target, p.dmg, p.side, p.vsBuilding || 1, p.fx, p.by);
           if (p.type === 'holy') this.effects.push({ type: 'spark', x: p.tx, y: p.ty, t: 0, life: 0.25, color: '#fff6c2' });
         }
       } else {
@@ -587,12 +589,12 @@
       }
     }
 
-    splash(x, y, r, dmg, side, vsB, main, fx) {
-      if (main) this.damage(main, dmg, side, vsB, fx);
+    splash(x, y, r, dmg, side, vsB, main, fx, by) {
+      if (main) this.damage(main, dmg, side, vsB, fx, by);
       const fxS = fx && fx.lifesteal ? Object.assign({}, fx, { lifesteal: 0 }) : fx;
       for (const u of this.units) {
         if (u.side === side || u.hp <= 0 || u === main) continue;
-        if (hyp(u.x - x, u.y - y) < r + u.radius) this.damage(u, dmg * 0.6, side, 1, fxS);
+        if (hyp(u.x - x, u.y - y) < r + u.radius) this.damage(u, dmg * 0.6, side, 1, fxS, by);
       }
       for (const b of this.buildings) {
         if (b.side === side || !this.isTargetable(b) || b === main) continue;
@@ -600,7 +602,7 @@
       }
     }
 
-    damage(t, amount, fromSide, vsB, fx) {
+    damage(t, amount, fromSide, vsB, fx, by) {
       if (t.hp <= 0) return;
       let armor;
       if (t.kind === 'unit') {
@@ -620,15 +622,16 @@
       // lifesteal only counts the life actually taken
       if (fx && fx.lifesteal && fx.by && fx.by.hp > 0) fx.by.hp = Math.min(fx.by.maxHp, fx.by.hp + Math.min(dealt, hpBefore) * fx.lifesteal);
       t.hitFlash = 0.12;
-      if (t.hp <= 0) this.kill(t, fromSide);
+      if (t.hp <= 0) this.kill(t, fromSide, by);
     }
 
-    kill(t, fromSide) {
+    kill(t, fromSide, by) {
       const killer = this.sides[fromSide];
       let bounty;
       if (t.kind === 'unit') {
         bounty = Math.round(WM.UNITS[t.type].bounty * (1 + 0.6 * (t.level - 1)));
         killer.stats.kills++;
+        if (by) killer.stats.killsBy[by] = (killer.stats.killsBy[by] || 0) + 1; // for the end screen
         this.sides[t.side].stats.lost++;
         this.effects.push({ type: 'die', x: t.x, y: t.y, t: 0, life: 0.5, side: t.side });
         this.raiseDead(t);
