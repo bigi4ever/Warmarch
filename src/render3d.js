@@ -424,8 +424,8 @@
     const w = o.weapon, wz = az + 0.04;
     const steel = '#d6dbe0';
     if (w === 'sword') { out.push(P('box', steel, 0.34, 0.78, wz, 0.66, 0.07, 0.04, 0, 0, 0, armR)); out.push(P('box', '#8a6a2a', 0.04, 0.78, wz, 0.06, 0.06, 0.24, 0, 0, 0, armR)); }
-    if (w === 'axe1') { out.push(P('box', pal.wood, 0.28, 0.78, wz, 0.6, 0.06, 0.06, 0, 0, 0, armR)); out.push(P('box', '#9aa2aa', 0.54, 0.86, wz, 0.18, 0.28, 0.04, 0, 0, 0, armR)); }
-    if (w === 'axe2') { out.push(P('box', pal.wood, 0.42, 0.78, wz, 0.95, 0.07, 0.07, 0, 0, 0, armR)); out.push(P('box', '#a8b0b8', 0.8, 0.88, wz, 0.24, 0.46, 0.05, 0, 0, 0, armR)); out.push(P('box', '#a8b0b8', 0.8, 0.68, wz, 0.18, 0.14, 0.05, 0, 0, 0, armR)); }
+    if (w === 'axe1') { out.push(P('box', pal.wood, 0.28, 0.78, wz, 0.6, 0.06, 0.06, 0, 0, 0, armR)); out.push(P('box', '#9aa2aa', 0.54, 0.70, wz, 0.18, 0.28, 0.04, 0, 0, 0, armR)); }
+    if (w === 'axe2') { out.push(P('box', pal.wood, 0.42, 0.78, wz, 0.95, 0.07, 0.07, 0, 0, 0, armR)); out.push(P('box', '#a8b0b8', 0.8, 0.68, wz, 0.24, 0.46, 0.05, 0, 0, 0, armR)); out.push(P('box', '#a8b0b8', 0.8, 0.88, wz, 0.18, 0.14, 0.05, 0, 0, 0, armR)); }
     if (w === 'spear' || w === 'pike') {
       // shaft through the fist, tilted a little forward; the head sits on the shaft's top end
       const L = w === 'pike' ? 2.3 : 1.9, a = 0.15, sa = Math.sin(a), ca = Math.cos(a), hx0 = 0.02, hy0 = 0.8;
@@ -434,7 +434,7 @@
       out.push(P('cone', w === 'pike' ? '#e6dfc8' : steel, cx + tl * sa, cy + tl * ca, wz, 0.11, 0.3, 0.11, 0, 0, -a, 'spear'));
     }
     if (w === 'hammer') { out.push(P('box', pal.wood, 0.25, 0.78, wz, 0.5, 0.05, 0.05, 0, 0, 0, armR)); out.push(P('box', '#7a7470', 0.5, 0.78, wz, 0.14, 0.24, 0.14, 0, 0, 0, armR)); }
-    if (w === 'throwaxe') { out.push(P('box', pal.wood, 0.18, 0.78, wz, 0.36, 0.05, 0.05, 0, 0, 0, armR)); out.push(P('box', '#a8b0b8', 0.34, 0.84, wz, 0.12, 0.2, 0.04, 0, 0, 0, armR)); out.push(P('box', '#a8b0b8', 0.06, 1.0, -0.42, 0.12, 0.2, 0.04, 0, 0, 0.4, 'body')); }
+    if (w === 'throwaxe') { out.push(P('box', pal.wood, 0.18, 0.78, wz, 0.36, 0.05, 0.05, 0, 0, 0, armR)); out.push(P('box', '#a8b0b8', 0.34, 0.72, wz, 0.12, 0.2, 0.04, 0, 0, 0, armR)); out.push(P('box', '#a8b0b8', 0.06, 1.0, -0.42, 0.12, 0.2, 0.04, 0, 0, 0.4, 'body')); }
     if (w === 'claws') for (const z of [-az, az]) for (let i = 0; i < 3; i++) out.push(P('cone', '#e6dfc8', 0.12, 0.66, z + (i - 1) * 0.05, 0.04, 0.2, 0.04, 0, 0, 2.6, z < 0 ? armL : armR));
     if (w === 'bow') {
       // a strung recurve bow held out in the left fist; authored in the aimed pose, then folded back to rest
