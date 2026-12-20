@@ -34,6 +34,12 @@ An original browser lane-battle base-builder. Plain JavaScript, no build step. T
 - Positive `rz` swings a hanging arm forward (+x).
 - `R3._model(type)` and `R3._GEO` are exposed for tests.
 
+## Saved battles (vs the computer)
+- A save is the seed plus the player's commands with the step each came at (`localStorage['wm-save']`). Resuming replays them all, because the simulation and the AI are deterministic.
+- The save holds a checksum to compare after the replay. It is dropped when the `.ver` label differs, so every release invalidates old saves.
+- Every player command must go through `act()`, or it is not recorded. The offline loop must call `game.update` and then `ai.update`, then count the step.
+- Online battles are not saved. They rejoin through the server's turn log instead.
+
 ## Every release
 1. Bump `VERSION` in `sw.js` (`'warmarch-vNN'`).
 2. Bump the start-screen label `<span class="ver">vNN</span>` in `index.html` to the same number.

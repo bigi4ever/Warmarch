@@ -455,3 +455,11 @@ button, canvas { -webkit-tap-highlight-color: transparent; }
   #stage #endScreen .btn.big { font-size: 19px; padding: 2px 22px 5px; border-width: 3px; box-shadow: 0 4px 0 #2b1650, inset 0 -3px 0 rgba(0,0,0,.15), inset 0 3px 0 rgba(255,255,255,.4); }
 }
 @media (prefers-reduced-motion: reduce) { #stage #endScreen h1, #stage #endScreen .btn.big { animation: none; } }
+
+/* "continue battle" on the start screen, beside "March to war!" */
+#startScreen .st-continue { font: 400 20px/1.2 "Secular One", "Assistant", sans-serif; color: #fff; background: #3ad07a; border: 4px solid #2b1650; border-radius: 18px; padding: 4px 20px 6px; cursor: pointer;
+  box-shadow: 0 5px 0 #2b1650, inset 0 -4px 0 rgba(0,0,0,.12), inset 0 3px 0 rgba(255,255,255,.35); -webkit-text-stroke: 1px #14663a; paint-order: stroke fill; direction: inherit; }
+#startScreen .st-continue[hidden] { display: none; }
+@media (hover: hover) { #startScreen .st-continue:hover { background: #4fdc8a; } }
+#startScreen .st-continue:active { transform: translateY(3px); }
+@media (max-height: 500px) { #startScreen .st-continue { font-size: 15px; padding: 2px 12px 4px; border-width: 3px; border-radius: 14px; box-shadow: 0 4px 0 #2b1650; } }

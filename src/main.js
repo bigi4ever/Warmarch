@@ -45,6 +45,7 @@
       if (k) { if (now - (pending.get(k) || -1e9) < 1500) return; pending.set(k, now); }
       online.local(cmd); return;
     }
+    if (rec) rec.cmds.push([rec.steps, cmd]);
     afterCommand(cmd, game.command(game.me, cmd));
   }
   // feedback once a command of yours has been applied (online: ~0.2 s later, on both screens)
@@ -450,6 +451,7 @@
     for (const [id, key] of [['menuBtn', 'menu'], ['exitBtn', 'exitGame']]) { $(id).classList.remove('confirm'); $(id).textContent = WM.t(key); }
   }
   function toMenu() {
+    saveGame(); // a battle against the computer can be continued from the start screen
     if (online) { online.leave(); online = null; } // [net] leaving an online battle forfeits it
     running = false; setPaused(false);
     game = null; ai = null; WM.game = null; WM.ai = null;
@@ -560,7 +562,9 @@
     const foe = WM.FACTION_ORDER[Math.floor(Math.random() * WM.FACTION_ORDER.length)];
     online = opts.online || null;
     if (WM.R3) WM.R3.dz = 1; // the start screen's close-up camera
-    game = new WM.Game({ difficulty, factions: opts.factions || [WM.playerFaction, foe], seed: opts.seed, me: opts.me || 0, pvp: !!online });
+    game = new WM.Game({ difficulty: opts.difficulty || difficulty, factions: opts.factions || [WM.playerFaction, foe], seed: opts.seed, me: opts.me || 0, pvp: !!online });
+    rec = online ? null : { steps: 0, cmds: [] }; // the player's commands, so the battle can be replayed later
+    if (!online && !opts.resume) clearSave();
     ai = online ? null : new WM.AI(game, 1);
     useColors(game.me);
     if (online) { speed = 1; $('speedBtn').textContent = '1×'; }
@@ -574,10 +578,77 @@
     $('endScreen').classList.add('hidden');
     buildCards();
     refreshPanel(true);
+    if (opts.resume) return;
     toast(WM.t('tStart'));
     tutStart(game);
   }
-  WM.startGame = start;
+  WM.startGame = start; WM._act = (cmd) => act(cmd); // tests
+
+  // ---- continuing a battle against the computer --------------------------------------------
+  // The simulation replays exactly from its seed, so a save is just the seed and the player's
+  // commands with the step each came at. Resuming replays them all, quickly, in the background.
+  const SAVE_KEY = 'wm-save';
+  let rec = null, saveT = 5, restoring = false;
+  const codeVer = () => { const v = document.querySelector('#startScreen .ver'); return v ? v.textContent : ''; };
+  function saveGame() {
+    if (!game || online || !rec || game.over || restoring || game.phase === 'setup') return;
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify({ v: codeVer(), seed: game.seed, diff: game.difficulty, fac: game.factions,
+        steps: rec.steps, cmds: rec.cmds, sum: WM.checksum(game), t: Math.floor(game.time) }));
+    } catch (e) { /* storage full or unavailable */ }
+  }
+  function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ignore */ } }
+  function loadSave() {
+    try {
+      const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+      // a save from another version of the game would replay differently
+      if (s && s.v === codeVer() && Array.isArray(s.cmds) && s.steps > 0 && Array.isArray(s.fac)) return s;
+    } catch (e) { /* a broken save is just ignored */ }
+    return null;
+  }
+  const contBtn = document.createElement('button');
+  contBtn.className = 'st-continue'; contBtn.id = 'continueBtn'; contBtn.hidden = true;
+  function syncContinue() {
+    const s = loadSave();
+    const row = $('startBtn').parentElement;
+    if (contBtn.parentElement !== row) row.insertBefore(contBtn, $('startBtn'));
+    contBtn.hidden = !s;
+    if (s) contBtn.textContent = WM.t('continueBattle', { t: Math.floor(s.t / 60) + ':' + String(s.t % 60).padStart(2, '0') });
+  }
+  new MutationObserver(() => { if (!$('startScreen').classList.contains('hidden')) syncContinue(); }).observe($('startScreen'), { attributes: true, attributeFilter: ['class'] });
+  setTimeout(syncContinue, 0); // after online.js has set up the start buttons' row
+  contBtn.addEventListener('click', () => {
+    const s = loadSave(); if (!s || restoring) return;
+    WM.Sound.play('click');
+    restoring = true;
+    start({ factions: s.fac, seed: s.seed, difficulty: s.diff, resume: true });
+    running = false; ui.placing = null;
+    const g = game, a = ai, cmds = s.cmds;
+    let i = 0, ci = 0;
+    toast(WM.t('restoring', { p: 0 }));
+    (function chunk() {
+      if (game !== g) { restoring = false; return; } // left meanwhile
+      const end = Math.min(s.steps, i + 1500);
+      for (; i < end; i++) {
+        while (ci < cmds.length && cmds[ci][0] === i) { rec.cmds.push([i, cmds[ci][1]]); g.command(g.me, cmds[ci][1]); ci++; }
+        g.update(STEP); a.update(STEP); rec.steps++;
+        g.events.length = 0; g.sounds.length = 0;
+        if (g.over) break;
+      }
+      if (i < s.steps && !g.over) { toast(WM.t('restoring', { p: Math.round(100 * i / s.steps) })); setTimeout(chunk, 0); return; }
+      while (ci < cmds.length) { rec.cmds.push([rec.steps, cmds[ci][1]]); g.command(g.me, cmds[ci][1]); ci++; } // commands given after the last step
+      restoring = false;
+      g.effects.length = 0; g.floaters.length = 0;
+      const ok = WM.checksum(g) === s.sum;
+      if (!ok) console.warn('restored battle differs from the saved one');
+      running = true; acc = 0;
+      const k = g.keep(g.me); if (k) centerOn(k.x);
+      buildCards(); refreshPanel(true);
+      setPaused(true); // a moment to look around before the battle goes on
+      toast(ok ? WM.t('restored') : WM.t('restoredDiff'), !ok);
+    })();
+  });
+  for (const ev of ['visibilitychange', 'pagehide']) document.addEventListener(ev, () => { if (ev === 'pagehide' || document.hidden) saveGame(); });
 
   // ---- HUD ----------------------------------------------------------------------------
   function hud() {
@@ -752,6 +823,7 @@
   let seenGame = null;
   function finish() {
     const g = game, s = g.sides[g.me], won = g.over.winner === g.me;
+    if (!online) clearSave(); // a finished battle cannot be continued
     running = false;
     WM.Sound.play(won ? 'victory' : 'defeat');
     if (WM.Music.duck) WM.Music.duck(won ? 7 : 12);
@@ -810,13 +882,14 @@
         while (acc >= STEP) {
           game.update(STEP);
           ai.update(STEP);
+          if (rec) rec.steps++;
           acc -= STEP;
           if (game.over && running) { finish(); const k = game.keep(0) || game.keep(1); if (k) centerOn(k.x); }
         }
         handleEvents();
       } else if (!running) game.updateFx(dt);
       hudT -= dt;
-      if (hudT <= 0) { hud(); hudT = 0.1; musicHeat(); tutTick(0.1); }
+      if (hudT <= 0) { hud(); hudT = 0.1; musicHeat(); tutTick(0.1); if ((saveT -= 0.1) <= 0) { saveT = 5; saveGame(); } }
     }
     // the start screen always shows the battle behind it, also on the way back from a game
     if (!onlineScr) onlineScr = document.getElementById('onlineScreen');
