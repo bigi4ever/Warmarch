@@ -238,7 +238,7 @@
     armor: '<svg viewBox="0 0 24 24"><path d="M12 2.5 4 5.5v6c0 5 3.4 8.6 8 10 4.6-1.4 8-5 8-10v-6z"/></svg>',
   };
   const bub = $('bubbles');
-  let bubKey = '', bubFor = null;
+  let bubKey = '', bubFor = null, bubAt = null;
   function bubbleHtml(b) {
     const g = game, s = g.sides[me()];
     const btn = (act, icon, label, on, cls) => `<button class="bub ${cls || ''}" data-b="${act}" ${on ? '' : 'disabled'}><i>${ICON[icon]}</i><span>${label}</span></button>`;
@@ -259,28 +259,28 @@
   function updateBubbles(drawn3d) {
     const g = game, b = ui.selected;
     const show = g && running && !paused && !g.over && g.phase !== 'setup' && b && b.side === me() && g.buildings.includes(b);
-    if (!show) { if (bubKey) { bub.innerHTML = ''; bubKey = ''; bubFor = null; } bub.classList.remove('on'); return; }
+    if (!show) { if (bubKey) { bub.innerHTML = ''; bubKey = ''; bubFor = null; } bubAt = null; bub.classList.remove('on'); return; }
     const html = bubbleHtml(b);
+    if (bubFor !== b) bubAt = null; // a new selection is placed afresh
     if (html !== bubKey || bubFor !== b) { bub.innerHTML = html; bubKey = html; bubFor = b; }
-    // the screen point just above the building's roof
-    let x, y;
-    const top = b.type === 'keep' ? 9.5 : 3.4;
-    if (drawn3d) { const p = WM.R3.project(b.x, b.y, top); if (!p) return; x = p.x / view.dpr; y = p.y / view.dpr; }
-    else { x = ((b.x - view.camX) * view.scale + view.ox) / view.dpr; y = ((b.y - b.size / 2 - 18 - view.camY) * view.scale + view.oy) / view.dpr; }
     const W = cv.clientWidth, H = cv.clientHeight, bw = bub.offsetWidth, bh = bub.offsetHeight;
-    // the buttons stay pinned to the building as the map moves; once the building has left
-    // the screen altogether, it is let go
+    // once the building has left the screen altogether, it is let go
     let cx, cy;
     if (drawn3d) { const c = WM.R3.project(b.x, b.y, 0); if (c) { cx = c.x / view.dpr; cy = c.y / view.dpr; } }
     else { cx = ((b.x - view.camX) * view.scale + view.ox) / view.dpr; cy = ((b.y - view.camY) * view.scale + view.oy) / view.dpr; }
     const m = 30;
     if (cx == null || cx < -m || cx > W + m || cy < -m || cy > H + m) { ui.selected = null; refreshPanel(true); bub.classList.remove('on'); return; }
-    y -= 6;
-    // no room above the roof (the building is near the top edge): hang them just below it instead
-    if (y - bh < 4) y = Math.max(cy, y) + bh + 26;
-    // near a side edge they shift in just enough to stay reachable
-    x = Math.max(bw / 2 + 4, Math.min(W - bw / 2 - 4, x));
-    bub.style.transform = `translate(${Math.round(x - bw / 2)}px, ${Math.round(y - bh)}px)`;
+    // the buttons are placed above the roof when the building is picked, and then stay put on
+    // the screen while the map is dragged
+    if (!bubAt) {
+      let x, y;
+      const top = b.type === 'keep' ? 9.5 : 3.4;
+      if (drawn3d) { const p = WM.R3.project(b.x, b.y, top); if (!p) return; x = p.x / view.dpr; y = p.y / view.dpr; }
+      else { x = ((b.x - view.camX) * view.scale + view.ox) / view.dpr; y = ((b.y - b.size / 2 - 18 - view.camY) * view.scale + view.oy) / view.dpr; }
+      bubAt = { x, y: Math.max(bh + 4, Math.min(H - 4, y - 6)) };
+    }
+    const x = Math.max(bw / 2 + 4, Math.min(W - bw / 2 - 4, bubAt.x));
+    bub.style.transform = `translate(${Math.round(x - bw / 2)}px, ${Math.round(bubAt.y - bh)}px)`;
     bub.classList.add('on');
   }
   bub.addEventListener('pointerdown', (e) => {
@@ -568,7 +568,8 @@
     // the enemy is a random people
     const foe = WM.FACTION_ORDER[Math.floor(Math.random() * WM.FACTION_ORDER.length)];
     online = opts.online || null;
-    if (WM.R3) WM.R3.dz = 1; // the start screen's close-up camera
+    if (WM.R3) { WM.R3.dz = 1; WM.R3.timeScale = 1; } // the start screen's close-up camera, the finale's slow motion
+    finale = null;
     game = new WM.Game({ difficulty: opts.difficulty || difficulty, factions: opts.factions || [WM.playerFaction, foe], seed: opts.seed, me: opts.me || 0, pvp: !!online });
     rec = online ? null : { steps: 0, cmds: [] }; // the player's commands, so the battle can be replayed later
     if (!online && !opts.resume) clearSave();
@@ -734,7 +735,11 @@
       }
     }
     game.events.length = 0;
-    for (const s of game.sounds) WM.Sound.play(s.name, sfxVolume(s.x));
+    for (const s of game.sounds) { WM.Sound.play(s.name, sfxVolume(s.x)); if (s.name === 'build') buzz(25); }
+    // your keep under attack: a short buzz, at most every 1.5 s
+    const kp = game.keep(game.me);
+    if (kp && kp.hp < (keepHp.get(game) || kp.hp) && performance.now() - keepHp.at > 1500) { buzz(40); keepHp.at = performance.now(); }
+    if (kp) keepHp.set(game, kp.hp);
     game.sounds.length = 0;
     // a howl when wolf riders ride out, hooves when knights do
     // unit ids only grow, so the newest id heard so far is all there is to remember
@@ -827,6 +832,7 @@
   WM.resetTutorial = () => { try { localStorage.removeItem(TUT_KEY); } catch (e) { /* private mode */ } };
 
   let seenId = 0;
+  const keepHp = new WeakMap(); keepHp.at = 0;
   let seenGame = null;
   function finish() {
     const g = game, s = g.sides[g.me], won = g.over.winner === g.me;
@@ -843,8 +849,29 @@
     $('endStats').innerHTML = st.map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('');
     endExtras(g);
     $('rematchBtn').style.display = online ? 'none' : '';
-    setTimeout(() => $('endScreen').classList.remove('hidden'), 1200);
+    // the last building falls in slow motion, the ground shakes, the camera glides to it
+    finale = { t: 0 };
+    if (is3d()) { WM.R3.timeScale = 0.25; WM.R3.bigShake(1.6); }
+    else { const k = g.keep(g.me) || g.keep(1 - g.me); if (k) centerOn(k.x); }
+    buzz(won ? [60, 50, 60, 50, 180] : [260, 90, 260]);
+    setTimeout(() => $('endScreen').classList.remove('hidden'), 2400);
   }
+  let finale = null;
+  function tickFinale(dt) {
+    if (!finale) return;
+    finale.t += dt;
+    const R = WM.R3, f = R && R.lastFall;
+    if (R) R.timeScale = Math.min(1, 0.25 + finale.t * 0.35);
+    if (f && is3d() && finale.t < 2) {
+      const k = Math.min(1, dt * 2.5);
+      view.camX += (R.camXFor(f.x, view) - view.camX) * k;
+      view.camY += (f.y - 40 - Math.min(view.vh, WM.H) / 2 - view.camY) * k;
+      clampCam();
+    }
+    if (finale.t > 2.6) { finale = null; if (R) R.timeScale = 1; }
+  }
+  // a short buzz on phones (quiet when the sound is off)
+  function buzz(p) { try { if (navigator.vibrate && !(WM.Sound && WM.Sound.muted)) navigator.vibrate(p); } catch (e) { /* not supported */ } }
 
   // battle heat for the music: how many soldiers are fighting, and how close the enemy is to you
   function musicHeat() {
@@ -882,7 +909,7 @@
       if (running && online) {
         // [net] online: the lockstep decides when the simulation may move on; pausing only opens the menu
         online.step(dt);
-        if (game.over) { finish(); const k = game.keep(game.me) || game.keep(1 - game.me); if (k) centerOn(k.x); }
+        if (game.over) finish();
         handleEvents();
       } else if (running && !paused) {
         acc += dt * speed;
@@ -891,7 +918,7 @@
           ai.update(STEP);
           if (rec) rec.steps++;
           acc -= STEP;
-          if (game.over && running) { finish(); const k = game.keep(0) || game.keep(1); if (k) centerOn(k.x); }
+          if (game.over && running) finish();
         }
         handleEvents();
       } else if (!running) game.updateFx(dt);
@@ -902,6 +929,7 @@
     if (!onlineScr) onlineScr = document.getElementById('onlineScreen');
     const onStart = !startScr.classList.contains('hidden') || !!(onlineScr && !onlineScr.classList.contains('hidden') && !(game && running));
     if (onStart) tickPreview(dt);
+    tickFinale(dt);
     const scene = onStart || !game ? preview : game, sui = scene === game ? ui : { noFog: true };
     let drawn3d = false;
     if (WM.R3 && WM.R3.on && !WM.R3.failed) { drawn3d = WM.R3.render(ctx, scene, view, sui); WM.R3.show(drawn3d); }

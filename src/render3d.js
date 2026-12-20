@@ -1022,6 +1022,7 @@
       if (b.sold || b.state === 'planned') continue;
       const fac = b.fac || (game.sides[b.side] && game.sides[b.side].faction) || 'kingdom';
       ruins.push({ x: b.x, y: b.y, fac, type: b.type, side: b.side, big: b.type === 'keep', t0: rt, id, lv: b.type === 'keep' ? 1 : b.level || 1 });
+      R3.lastFall = { x: b.x, y: b.y, side: b.side };
       const q = map(b.x, b.y, {}), big = b.type === 'keep';
       if (!(R3.fogOn && b.side !== (game.me || 0) && !game.isVisible(b.x, b.y))) {
         shake = Math.max(shake, big ? 1 : 0.45);
@@ -1291,6 +1292,10 @@
   // ---- display-only battle effects: sparks, chips, debris, shock rings, falling soldiers, shake ----
   const fx = [];
   let shake = 0;
+  const built = new Map(); // ids of buildings seen under construction
+  R3.timeScale = 1; // below 1: debris, dust and falling soldiers in slow motion (the last building falling)
+  R3.bigShake = (k) => { shake = Math.max(shake, k); };
+  R3.lastFall = null; // where the latest building fell, in game coordinates
   function spawn(geo, kind, x, y, z, vx, vy, vz, life, size, c, grav, grow, spin) {
     if (fx.length > 900) return;
     fx.push({ geo, kind, x, y, z, vx, vy, vz, life, age: 0, size, c, grav: grav == null ? 9 : grav, grow: grow || 0, spin: spin || 0, r: Math.random() * 6 });
@@ -2018,7 +2023,7 @@
     WIND.uTime.value = performance.now() / 1000;
     placeCamera(view, W, H);
     // a short shake when something big is destroyed
-    const fdt0 = Math.min(0.1, Math.max(0.001, (performance.now() - (R3._lf || performance.now())) / 1000));
+    const fdt0 = Math.min(0.1, Math.max(0.001, (performance.now() - (R3._lf || performance.now())) / 1000)) * R3.timeScale;
     R3._lf = performance.now();
     if (shake > 0.002) {
       const q = performance.now() / 1000, a = shake * camD * 0.012;
@@ -2096,9 +2101,30 @@
         sparks(p.x + Math.cos(a) * r, yy, p.z + Math.sin(a) * r, 3, col('#ffd27a'), 2.5);
       } else if (b.hitFlash <= 0.1) hitSeen.delete(b);
       if (building) {
-        const h = 0.3 + 2.3 * b.progress, c = col('#7a5532');
-        for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) prim('box', 'lit', p.x + dx, h / 2 + 0.2, p.z + dz, 0.08, h, 0.08, 0, c);
-        prim('box', 'lit', p.x, h + 0.2, p.z + 1, 2.1, 0.07, 0.07, 0, c); prim('box', 'lit', p.x, h + 0.2, p.z - 1, 2.1, 0.07, 0.07, 0, c);
+        // scaffolding that rises with the walls: poles, two rings of planks, cross braces
+        const h = 0.3 + 2.3 * b.progress, c = col('#7a5532'), c2 = col('#9a7448');
+        for (const [dx, dz] of [[-1.05, -1.05], [1.05, -1.05], [-1.05, 1.05], [1.05, 1.05]]) prim('box', 'lit', p.x + dx, h / 2 + 0.2, p.z + dz, 0.09, h, 0.09, 0, c);
+        for (const yy of [h * 0.5 + 0.2, h + 0.2]) {
+          prim('box', 'lit', p.x, yy, p.z + 1.05, 2.2, 0.06, 0.16, 0, c2); prim('box', 'lit', p.x, yy, p.z - 1.05, 2.2, 0.06, 0.16, 0, c2);
+          prim('box', 'lit', p.x + 1.05, yy, p.z, 0.16, 0.06, 2.2, 0, c2); prim('box', 'lit', p.x - 1.05, yy, p.z, 0.16, 0.06, 2.2, 0, c2);
+        }
+        const br = Math.atan2(2.1, h * 0.5);
+        prim('box', 'lit', p.x, h * 0.25 + 0.2, p.z + 1.07, 0.06, Math.hypot(2.1, h * 0.5), 0.06, 0, c, undefined, undefined, undefined, 0, br);
+        // dust kicked up at the foot of the walls, now and then a few sparks of the hammer
+        if (Math.random() < 0.12 * FXK) {
+          const a = Math.random() * TAU;
+          spawn('sph', 'amb', p.x + Math.cos(a) * 1.2, 0.2, p.z + Math.sin(a) * 1.2, Math.cos(a) * 0.5, 0.35, Math.sin(a) * 0.5, 1.1, 0.5, col(DUST[R3.theme] || '#c8a878'), -0.15, 1.1);
+        }
+        if (Math.random() < 0.05 * FXK) sparks(p.x + (Math.random() - 0.5) * 1.6, h + 0.25, p.z + 1.05, 3, col('#ffd27a'), 1.8);
+        built.set(b.id, 1);
+      } else if (built.has(b.id)) {
+        // just finished: a puff of dust all round and a few flying planks
+        built.delete(b.id);
+        for (let i = 0; i < Math.round(14 * FXK); i++) {
+          const a = i / 14 * TAU;
+          spawn('sph', 'amb', p.x + Math.cos(a) * 1.3, 0.3, p.z + Math.sin(a) * 1.3, Math.cos(a) * 1.6, 0.6, Math.sin(a) * 1.6, 1.0, 0.6, col(DUST[R3.theme] || '#c8a878'), -0.2, 1.3);
+        }
+        chips(p.x, 1.4, p.z, 8, col('#9a7448'), 3);
       }
     }
     // ghosts while placing
@@ -2124,7 +2150,7 @@
     // units. The picture is smoothed per soldier: the simulation nudges units apart and
     // steps at its own rate, which would otherwise make them shiver, spin and snap legs.
     const alive = new Set();
-    const fdt = Math.min(0.1, Math.max(0.001, (performance.now() - lastFrame) / 1000));
+    const fdt = Math.min(0.1, Math.max(0.001, (performance.now() - lastFrame) / 1000)) * R3.timeScale;
     lastFrame = performance.now();
     const kPos = 1 - Math.exp(-fdt * 14), kVel = 1 - Math.exp(-fdt * 5), kWalk = 1 - Math.exp(-fdt * 7);
     // unit ids start again at 1 in every game: forget the last game's units when the game changes
@@ -2319,7 +2345,6 @@
     }
     const sel = ui.selected;
     if (sel && game.buildings.includes(sel)) {
-      circle(sel.x, sel.y, sel.size / 2 + 10, 'rgba(255,255,255,0.9)', null, 2);
       if (sel.type === 'tower' && sel.state === 'active') circle(sel.x, sel.y, WM.BUILDINGS.tower.defense.range + 15 * (sel.level - 1), 'rgba(255,255,255,0.4)');
     }
     // builder path
