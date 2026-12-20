@@ -885,7 +885,9 @@
     const want = (n ? sx / n : WM.W / 2) + Math.sin(pvT * 0.11) * WM.W * 0.05;
     const cx = isNaN(pvCam) ? want : pvCam + (want - pvCam) * Math.min(1, dt * 0.35);
     pvCam = cx;
-    if (is3d()) { WM.R3.dz = 0.55; view.camX = WM.R3.camXFor(cx, view); } else centerOn(cx);
+    // the zoom a finished game was left at does not carry over; short phone screens look from further back
+    if (view.zoom !== 1) { view.zoom = 1; applyScale(); }
+    if (is3d()) { WM.R3.dz = cv.clientHeight < 420 ? 0.9 : 0.6; view.camX = WM.R3.camXFor(cx, view); } else centerOn(cx);
     clampCam();
   }
   newPreview();
