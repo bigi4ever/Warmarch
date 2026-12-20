@@ -9,6 +9,7 @@ An original browser lane-battle base-builder. Plain JavaScript, no build step. T
   - A Samsung S23, held in landscape (about 780×360), as an installed PWA.
   - A desktop at about 1366 wide.
 - Every screen must fit at 780×360 without scrolling, in both English and Hebrew (RTL).
+- Dragging or pinching the map keeps the selected building selected. Its floating buttons stay pinned to it, and the selection clears only once the building has left the screen.
 - For a visual change, show screenshots of the result. For a big change of look, show samples first and let the owner choose.
 - Ignore the 2D renderer (`src/render.js`, the sprite files). The 3D view is what is played.
 - Online play (`src/online.js`, `src/net.js`, `src/lockstep.js`, `server/`) may be worked on by a separate session.

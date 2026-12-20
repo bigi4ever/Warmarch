@@ -268,8 +268,18 @@
     if (drawn3d) { const p = WM.R3.project(b.x, b.y, top); if (!p) return; x = p.x / view.dpr; y = p.y / view.dpr; }
     else { x = ((b.x - view.camX) * view.scale + view.ox) / view.dpr; y = ((b.y - b.size / 2 - 18 - view.camY) * view.scale + view.oy) / view.dpr; }
     const W = cv.clientWidth, H = cv.clientHeight, bw = bub.offsetWidth, bh = bub.offsetHeight;
+    // the buttons stay pinned to the building as the map moves; once the building has left
+    // the screen altogether, it is let go
+    let cx, cy;
+    if (drawn3d) { const c = WM.R3.project(b.x, b.y, 0); if (c) { cx = c.x / view.dpr; cy = c.y / view.dpr; } }
+    else { cx = ((b.x - view.camX) * view.scale + view.ox) / view.dpr; cy = ((b.y - view.camY) * view.scale + view.oy) / view.dpr; }
+    const m = 30;
+    if (cx == null || cx < -m || cx > W + m || cy < -m || cy > H + m) { ui.selected = null; refreshPanel(true); bub.classList.remove('on'); return; }
+    y -= 6;
+    // no room above the roof (the building is near the top edge): hang them just below it instead
+    if (y - bh < 4) y = Math.max(cy, y) + bh + 26;
+    // near a side edge they shift in just enough to stay reachable
     x = Math.max(bw / 2 + 4, Math.min(W - bw / 2 - 4, x));
-    y = Math.max(bh + 4, Math.min(H - 4, y - 6));
     bub.style.transform = `translate(${Math.round(x - bw / 2)}px, ${Math.round(y - bh)}px)`;
     bub.classList.add('on');
   }
@@ -340,7 +350,6 @@
       // second finger: switch from dragging to pinch zoom
       const { d, mid } = pinchInfo();
       pinch = { d0: d, z0: view.zoom, w: toWorld(mid) };
-      if (ui.selected) { ui.selected = null; refreshPanel(true); }
       drag.id = null; drag.moved = true;
       cv.setPointerCapture(e.pointerId);
       return;
@@ -362,9 +371,7 @@
     if (drag.id === e.pointerId) {
       const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
       if (!drag.moved && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) {
-        drag.moved = true;
-        // dragging the map lets go of the selected building (its floating buttons close)
-        if (ui.selected) { ui.selected = null; refreshPanel(true); }
+        drag.moved = true; // the selected building stays selected: its buttons ride along with it
       }
       if (drag.moved) {
         if (drag.free && is3d()) { const m = canvasPx(e); WM.R3.dragTo(view, drag.free, drag.px.x, drag.px.y, m.x, m.y, cv.width, cv.height); }
