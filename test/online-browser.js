@@ -72,7 +72,15 @@ const proxy = process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY, bypas
   await A.waitForTimeout(2500);
   await cmd(A, { t: 'build', k: 'range', c: 3, r: 6 });
   await cmd(B, { t: 'build', k: 'range', c: 2, r: 5 });
-  await A.waitForTimeout(20000);
+  // quick chat: A opens the menu and sends "Well played!", B sees the bubble
+  await A.click('#chatBtn');
+  await A.screenshot({ path: SHOTS + '/5b-chat-menu-he.png' });
+  await A.click('#chatMenu [data-chat="6"]');
+  await B.waitForSelector('#chatBubble:not(.hidden)', { timeout: 10000 });
+  const bubble = await B.textContent('#chatBubble');
+  console.log('chat bubble on B:', bubble);
+  await B.screenshot({ path: SHOTS + '/5c-chat-bubble-en.png' });
+  await A.waitForTimeout(16000);
   await B.screenshot({ path: SHOTS + '/6-guest-battle-en.png' });
   await A.screenshot({ path: SHOTS + '/6-host-battle-he.png' });
   const st = async (p) => p.evaluate(() => ({ me: WM.game.me, turn: WM.lockstep.turn, sum: WM.checksum(WM.game), b: WM.game.buildings.map((b) => b.side + b.type).join(','), u: WM.game.units.length, gold: WM.game.sides.map((s) => Math.floor(s.gold)), desync: WM.lockstep.desynced, colors: WM.SIDE_COLORS[0].name }));
@@ -100,12 +108,15 @@ const proxy = process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY, bypas
     throw e;
   }
   await A.waitForTimeout(1500);
+  await A.waitForFunction(() => { const e = document.getElementById('endRating'); return e && !e.hidden && e.textContent; }, null, { timeout: 20000 }).catch(() => {});
+  await A.waitForTimeout(800);
   await A.screenshot({ path: SHOTS + '/7-host-wins-he.png' });
+  console.log('end rating on A:', await A.evaluate(() => { const e = document.getElementById('endRating'); return e && e.textContent; }));
   const end = await A.evaluate(() => ({ over: WM.game.over, sub: document.getElementById('endSub').textContent, title: document.getElementById('endTitle').textContent }));
   console.log('end', JSON.stringify(end));
   console.log('errors A', A.errs.filter((x) => !x.includes('Fetch API')), 'B', B.errs.filter((x) => !x.includes('Fetch API')));
   const real = (errs) => errs.filter((x) => !/Fetch API cannot load file|three\.min\.js|ERR_FAILED/.test(x));
-  const ok = !a.desync && !b.desync && a.b.split(',').sort().join() === b.b.split(',').sort().join() && end.over.winner === 0 && !real(A.errs).length && !real(B.errs).length && b.colors === 'Crimson' && rejoined;
+  const ok = !a.desync && !b.desync && a.b.split(',').sort().join() === b.b.split(',').sort().join() && end.over.winner === 0 && !real(A.errs).length && !real(B.errs).length && b.colors === 'Crimson' && rejoined && /Well played/.test(bubble);
   console.log(ok ? 'PASS' : 'CHECK');
   await browser.close();
 })().catch((e) => { console.error(e); process.exit(1); });

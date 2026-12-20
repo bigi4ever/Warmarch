@@ -21,6 +21,11 @@
       onVersion: 'You and your friend have different versions of the game. Both of you: close the game completely and open it again.',
       onOppAway: 'Opponent not responding · waiting {n} s', onYouAway: 'You were away too long and lost the battle',
       onRejoining: 'Returning to your battle…', onRejoinFail: 'Your online battle has ended', onFlood: 'Connection closed by the server',
+      onMyRating: 'Your rating: {r}', onRecord: '{w} wins in {g} battles', onRatings: 'You {me} · Opponent {them}',
+      onRated: 'Rating {r} ({d})', onRatedNone: 'Rating unchanged',
+      chatBtn: 'Quick chat', chatYou: 'You', chatThem: 'Opponent',
+      chat_gg: 'Well played!', chat_again: 'Another battle?', chat_nice: 'Nice!', chat_oops: 'Oops!',
+      chat_hi: 'Hi!', chat_luck: 'Good luck!', chat_wait: 'One moment…', chat_wow: 'Wow!',
     },
     he: {
       friendBtn: '⚔ קרב עם חבר', onTitle: 'קרב עם חבר', onCreate: 'צור חדר', onJoin: 'הצטרף',
@@ -36,6 +41,11 @@
       onVersion: 'לך ולחבר יש גרסאות שונות של המשחק. שניכם: סגרו את המשחק לגמרי ופתחו אותו מחדש.',
       onOppAway: 'היריב לא מגיב · ממתין עוד {n} שנ׳', onYouAway: 'נעדרת יותר מדי זמן והפסדת בקרב',
       onRejoining: 'חוזרים לקרב שלך...', onRejoinFail: 'הקרב המקוון שלך הסתיים', onFlood: 'השרת סגר את החיבור',
+      onMyRating: 'הדירוג שלך: {r}', onRecord: '{w} ניצחונות ב-{g} קרבות', onRatings: 'אתם {me} · היריב {them}',
+      onRated: 'דירוג {r} ({d})', onRatedNone: 'הדירוג לא השתנה',
+      chatBtn: 'צ׳אט מהיר', chatYou: 'אתם', chatThem: 'היריב',
+      chat_gg: 'שיחקת טוב!', chat_again: 'עוד קרב?', chat_nice: 'יפה!', chat_oops: 'אופס!',
+      chat_hi: 'היי!', chat_luck: 'בהצלחה!', chat_wait: 'רגע אחד...', chat_wow: 'וואו!',
     },
   });
 
@@ -94,9 +104,55 @@
   banner.id = 'netBanner'; banner.className = 'hidden';
   stage.appendChild(banner);
 
+  // ---- quick chat: a few emoji and ready phrases, shown to the other player as a bubble.
+  // It goes around the lockstep (never a command, never in the checksum).
+  // The list is indexed by position: only add to its end, so old and new phones agree.
+  const CHAT = ['👍', '😂', '😮', '😡', '🔥', '👋', 'chat_gg', 'chat_again', 'chat_nice', 'chat_oops', 'chat_hi', 'chat_luck', 'chat_wait', 'chat_wow'];
+  const chatText = (i) => { const c = CHAT[i]; return c == null ? null : c.startsWith('chat_') ? WM.t(c) : c; };
+  const CHAT_GAP = 2000; // ms between two messages of yours
+  const chatBtn = document.createElement('button');
+  chatBtn.id = 'chatBtn'; chatBtn.className = 'hidden'; chatBtn.textContent = '💬';
+  const chatMenu = document.createElement('div');
+  chatMenu.id = 'chatMenu'; chatMenu.className = 'hidden';
+  const chatBubble = document.createElement('div');
+  chatBubble.id = 'chatBubble'; chatBubble.className = 'hidden';
+  stage.appendChild(chatBtn); stage.appendChild(chatMenu); stage.appendChild(chatBubble);
+  let chatLast = 0, bubbleT = 0;
+  function renderChatMenu() {
+    chatMenu.innerHTML = CHAT.map((c, i) => `<button data-chat="${i}" class="${c.startsWith('chat_') ? 'phrase' : 'emoji'}">${esc(chatText(i))}</button>`).join('');
+  }
+  function showBubble(who, i) {
+    const text = chatText(i);
+    if (text == null) return;
+    chatBubble.innerHTML = `<b>${esc(WM.t(who === 'me' ? 'chatYou' : 'chatThem'))}</b> ${esc(text)}`;
+    chatBubble.classList.toggle('mine', who === 'me');
+    chatBubble.classList.remove('hidden');
+    clearTimeout(bubbleT); bubbleT = setTimeout(() => chatBubble.classList.add('hidden'), 3200);
+  }
+  function setChat(on) {
+    chatBtn.classList.toggle('hidden', !on); chatBtn.title = WM.t('chatBtn');
+    if (!on) { chatMenu.classList.add('hidden'); chatBubble.classList.add('hidden'); }
+  }
+  chatBtn.setAttribute('aria-label', 'chat');
+  chatBtn.addEventListener('click', () => {
+    WM.Sound.play('click');
+    if (chatMenu.classList.contains('hidden')) { renderChatMenu(); chatMenu.classList.remove('hidden'); } else chatMenu.classList.add('hidden');
+  });
+  chatMenu.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-chat]'); if (!b) return;
+    chatMenu.classList.add('hidden');
+    const now = Date.now();
+    if (!session || now - chatLast < CHAT_GAP) return; // at most one every 2 s
+    chatLast = now;
+    const i = +b.dataset.chat;
+    session.net.sendVolatile({ k: 'chat', i });
+    showBubble('me', i);
+  });
+
   // ---- state -------------------------------------------------------------------
   let net = null, view = 'menu', status = '', statusErr = false, peerFac = null, session = null;
   let busy = false, gen = 0; // gen: a newer action cancels an older one still waiting for the server
+  let myRating = null, roomRatings = null; // { rating, games, wins } from the server; [r0, r1] in the room
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const facOk = (f) => typeof f === 'string' && WM.FACTIONS[f] ? f : null;
   const toast = (msg, warn) => {
@@ -123,6 +179,7 @@
         <div class="on-or">${WM.t('onOr')}</div>
         <div class="on-row"><input id="onCode" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="${WM.t('onCodePh')}">
         <button class="btn" data-a="join" ${busy ? 'disabled' : ''}>${WM.t('onJoin')}</button></div>`;
+      if (myRating) h += `<div class="on-rating">${esc(WM.t('onMyRating', { r: myRating.rating }))}${myRating.games ? ' · ' + esc(WM.t('onRecord', { w: myRating.wins, g: myRating.games })) : ''}</div>`;
     } else if (view === 'room') {
       const host = net && net.side === 0;
       if (net && net.code) {
@@ -131,6 +188,7 @@
         h += '</div>';
       }
       h += facRow();
+      if (roomRatings && net && net.peer) h += `<div class="on-rating">${esc(WM.t('onRatings', { me: roomRatings[net.side], them: roomRatings[1 - net.side] }))}</div>`;
       if (host && net.peer) h += `<div class="on-row"><button class="btn big" data-a="start" ${peerFac ? '' : 'disabled'}>${WM.t('onStart')}</button></div>`;
     }
     h += `<div class="on-status${statusErr ? ' err' : ''}">${esc(status)}</div>`;
@@ -147,10 +205,14 @@
     scr.classList.remove('hidden');
     WM.applyLang();
   }
+  function loadRating() {
+    WM.RoomClient.rating().then((r) => { myRating = r; if (!scr.classList.contains('hidden')) render(); }).catch(() => { /* offline: no rating line */ });
+  }
   function open(code) {
     view = 'menu'; busy = false; setStatus('');
     show();
     render();
+    loadRating();
     if (code) { const inp = document.getElementById('onCode'); if (inp) inp.value = code; join(code); }
   }
   // leave the room screen (or the room); the server frees our seat on 'bye'
@@ -206,8 +268,43 @@
       }
     };
     my.on.state = (st) => { if (!session && net === my && st === 'reconnecting' && my.retries > 3) setStatus('onNetErr', true); };
+    wire(my);
+    roomRatings = null;
     my.connect();
   }
+  // ratings and quick chat, for a room connection
+  function wire(my) {
+    my.on.rating = (m) => {
+      if (m.k === 'ratings' && Array.isArray(m.r)) { roomRatings = m.r; if (!session && net === my) render(); }
+      else if (m.k === 'rated') showRated(m, my.side);
+    };
+    my.on.chat = (i) => {
+      // not while a reloaded battle is still catching up, and not after it ended
+      if (!session || session.net !== my || !session.ls || session.ended) return;
+      showBubble('them', i); WM.Sound.play('click');
+    };
+  }
+  // the end screen gets the rating change
+  function showRated(m, side) {
+    if (m.pending) return;
+    let el = document.getElementById('endRating');
+    if (!el) {
+      el = document.createElement('p'); el.id = 'endRating'; el.className = 'end-rating';
+      const sub = document.getElementById('endSub');
+      if (sub) sub.insertAdjacentElement('afterend', el); else return;
+    }
+    if (m.none || !Array.isArray(m.r)) { el.textContent = WM.t('onRatedNone'); el.className = 'end-rating'; }
+    else {
+      const d = m.d[side];
+      const iso = (x) => '\u2066' + x + '\u2069'; // numbers keep their direction inside Hebrew text
+      el.textContent = WM.t('onRated', { r: iso(m.r[side]), d: iso((d > 0 ? '+' : d < 0 ? '−' : '±') + Math.abs(d)) });
+      el.className = 'end-rating ' + (d > 0 ? 'up' : d < 0 ? 'down' : '');
+      if (myRating) myRating.rating = m.r[side];
+    }
+    el.hidden = false;
+    if (session && session.net) session.rated = true;
+  }
+
   function sendPick() { if (net) net.send({ k: 'pick', fac: WM.playerFaction, v: WM.NET_VERSION }); }
 
   async function create() {
@@ -273,6 +370,8 @@
     const side = net.side;
     scr.classList.add('hidden');
     session = new Session(net, side, resume);
+    const old = document.getElementById('endRating'); if (old) old.hidden = true;
+    setChat(true);
     save({ code: net.code, token: net.token, side, seed, factions, v: WM.NET_VERSION, at: Date.now() });
     WM.startGame({ factions, seed, me: side, online: session });
     if (!resume) toast(WM.t('onYouVs', { me: WM.fName(factions[side]), them: WM.fName(factions[1 - side]) }));
@@ -323,9 +422,11 @@
       if (g.over && !this.ended) {
         this.ended = true;
         save(null);
-        this.net.send({ k: 'end' });
+        this.net.send({ k: 'end', winner: g.over.winner });
         if (this.youAway) setTimeout(() => { const el = document.getElementById('endSub'); if (el) el.textContent = WM.t('onYouAway'); }, 60);
-        setTimeout(() => this.finish(), 3000);
+        // keep the connection a while for the rating result (and a last "Well played!")
+        const t0 = Date.now(), wait = () => { if (this.rated || Date.now() - t0 > 25000) this.finish(); else setTimeout(wait, 500); };
+        setTimeout(wait, 3000);
       }
       this.banner();
     }
@@ -364,6 +465,7 @@
       this.done = true;
       if (session === this) session = null;
       banner.classList.add('hidden');
+      setChat(false);
       const conn = this.net;
       if (delay !== -1) setTimeout(() => conn.close(), delay || 0);
       if (net === conn) net = null;
@@ -385,6 +487,7 @@
     my.on.peer = (on, m) => { if (session && session.net === my) session.peerChanged(on, m); };
     my.on.message = (m) => { if (session && session.net === my) session.message(m); };
     my.on.error = (e) => { if (!session) fail(e === 'no-room' || e === 'full' ? 'onRejoinFail' : errKey(e)); };
+    wire(my);
     my.connect();
   }
 
