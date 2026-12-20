@@ -122,5 +122,44 @@ console.log('5. forfeit ends the battle the same way on both clients');
     `both clients: winner 0 at turn ${cs[0].ls.turn}`);
 }
 
+console.log('6. malformed messages from the network are ignored, never crash');
+{
+  const relay = new WM.LocalRelay({ latency: 0.03 });
+  const cs = [0, 1].map((side) => {
+    const g = new WM.Game({ factions: ['orcs', 'kingdom'], seed: 9, me: side, pvp: true });
+    const ep = relay.endpoint(side);
+    const ls = new WM.Lockstep({ game: g, side, send: ep.send });
+    ep.bind((m) => ls.receive(m));
+    return { g, ls };
+  });
+  let threw = null;
+  const bad = [null, {}, { k: 'turn' }, { k: 'turn', n: 'x', c: [] }, { k: 'turn', n: 1e9, c: [] }, { k: 'turn', n: -4, c: [] },
+    { k: 'turn', n: 3.5, c: [] }, { k: 'turn', n: 4, c: { t: 'quit' } }, { k: 'turn', n: 5, c: [null, 7, 'x', [1], { t: 5 }, { t: 'build', k: 'nope', c: 1, r: 1 }] },
+    { k: 'turn', n: 6, c: [], h: 'bad' }, { k: 'turn', n: 7, c: [], h: [1] }];
+  try { for (const m of bad) cs[0].ls.receive(m); } catch (e) { threw = e.message; }
+  // the real batches 4..7 still arrive later and are ignored as duplicates of the cleaned ones
+  for (let i = 0; i < 600; i++) { relay.advance(1 / 60); for (const c of cs) { try { c.ls.step(1 / 60); } catch (e) { threw = e.message; } } }
+  ok(!threw && cs[0].ls.turn > 100 && cs[1].ls.turn > 100, `no crash, both kept going (turns ${cs[0].ls.turn}/${cs[1].ls.turn})${threw ? ' — threw ' + threw : ''}`);
+}
+
+console.log('7. an abandon ruling ends the battle for the waiting player');
+{
+  const relay = new WM.LocalRelay({ latency: 0.03 });
+  const cs = [0, 1].map((side) => {
+    const g = new WM.Game({ factions: ['orcs', 'kingdom'], seed: 9, me: side, pvp: true });
+    const ep = relay.endpoint(side);
+    const ls = new WM.Lockstep({ game: g, side, send: ep.send });
+    ep.bind((m) => ls.receive(m));
+    return { g, ls };
+  });
+  for (let i = 0; i < 300; i++) { relay.advance(1 / 60); for (const c of cs) c.ls.step(1 / 60); }
+  relay.dropped = true; // side 1 vanishes
+  for (let i = 0; i < 120; i++) { relay.advance(1 / 60); cs[0].ls.step(1 / 60); }
+  const stuck = cs[0].ls.turn;
+  cs[0].ls.abandon(1); cs[1].ls.abandon(1);
+  for (let i = 0; i < 60; i++) { relay.advance(1 / 60); cs[0].ls.step(1 / 60); }
+  ok(cs[0].g.over && cs[0].g.over.winner === 0 && cs[1].g.over && cs[1].g.over.winner === 0, `waiting player wins at turn ${cs[0].ls.turn} (was stuck at ${stuck}); the absent one also sees the loss`);
+}
+
 console.log(failures ? `\n${failures} FAILED` : '\nall passed');
 process.exit(failures ? 1 : 0);

@@ -1,25 +1,39 @@
 // Warmarch — connection to the online server (rooms with a code).
 // A thin WebSocket wrapper: joins a room, keeps the connection alive, reconnects on its
 // own after a drop and asks the server to replay the messages it missed.
+// Delivery is reliable across reconnects: every message sent is kept, and when the
+// server says hello it also says how many of ours it received (recv); the rest is sent
+// again. (A dying mobile socket can look open for seconds and swallow messages.)
 // Works in the browser and in Node 22+ (global WebSocket), so it can be tested headless.
 (function () {
   WM.SERVER = 'https://warmarch.liorbig.workers.dev';
+  // Lockstep needs both players to run exactly the same simulation, so the version is
+  // the protocol plus the release label on the start screen (<span class="ver">), which
+  // goes up with every release. The server keeps different versions apart, and the room
+  // screen asks both players to update.
+  const label = typeof document !== 'undefined' && document.querySelector('.ver');
+  WM.NET_VERSION = 'p2-' + (label ? label.textContent.trim() : 'dev');
 
   const api = (path) => WM.SERVER + '/api' + path;
+  const MAX_OUT = 200000;
 
   class RoomClient {
     constructor(code, opts) {
       opts = opts || {};
       this.code = code;
       this.token = opts.token || null;
+      this.own = !!opts.own;      // rebuilding after a page reload: ask for our own earlier messages
       this.got = 0;               // relayed messages received so far (for replay on rejoin)
+      this.out = [];              // relayed messages we sent (JSON), for re-sending
+      this.outBase = 0;           // server-side index of out[0] (non-zero after a page reload)
       this.side = null;
       this.peer = false;
       this.state = 'idle';        // idle → connecting → open ⇄ reconnecting → closed
       this.ws = null;
+      this.live = false;          // the server has said hello on the current socket
       this.retries = 0;
       this.closedByUs = false;
-      this.on = { hello: null, peer: null, message: null, state: null, error: null };
+      this.on = { hello: null, peer: null, message: null, state: null, error: null, own: null };
     }
 
     static async create() {
@@ -30,7 +44,7 @@
 
     static async info(code) {
       const r = await fetch(api('/rooms/' + encodeURIComponent(code)));
-      if (!r.ok) return { exists: false, players: 0 };
+      if (!r.ok) return { exists: false, players: 0, connected: 0 };
       return r.json();
     }
 
@@ -38,27 +52,36 @@
     setState(s) { if (this.state !== s) { this.state = s; this.emit('state', s); } }
 
     connect() {
-      this.closedByUs = false;
+      if (this.closedByUs) return;
       this.setState(this.retries ? 'reconnecting' : 'connecting');
       const q = new URLSearchParams();
-      if (this.token) { q.set('token', this.token); q.set('last', String(this.got)); }
+      q.set('v', String(WM.NET_VERSION));
+      if (this.token) { q.set('token', this.token); q.set('last', String(this.got)); if (this.own) q.set('own', '1'); }
       const url = api('/rooms/' + this.code + '/ws').replace(/^http/, 'ws') + '?' + q;
       let ws;
       try { ws = new WebSocket(url); } catch (e) { this.retry(); return; }
-      this.ws = ws;
-      ws.onopen = () => { this.retries = 0; this.lastPong = Date.now(); this.startPing(); };
+      this.ws = ws; this.live = false;
+      ws.onopen = () => { if (ws !== this.ws) return; this.lastPong = Date.now(); this.startPing(); };
       ws.onmessage = (ev) => {
         if (ws !== this.ws) return;
-        if (ev.data === '"pong"') { this.lastPong = Date.now(); return; }
+        this.lastPong = Date.now(); // anything from the server proves the socket is alive
+        if (ev.data === '"pong"') return;
         let m;
         try { m = JSON.parse(ev.data); } catch (e) { return; }
-        if (m && m.sys) {
+        if (!m || typeof m !== 'object') return;
+        if (m.sys) {
           if (m.k === 'hello') {
+            this.retries = 0;
             this.side = m.side; this.token = m.token; this.peer = m.peer;
+            if (this.own && m.rejoin && !this.out.length) this.outBase = m.recv || 0;
+            this.own = false;
+            this.live = true;
+            // whatever the server never got (lost on a dying socket, or sent while away)
+            for (let i = Math.max(0, (m.recv || 0) - this.outBase); i < this.out.length; i++) ws.send(this.out[i]);
             this.setState('open');
-            this.flushQueue(); // turns sent while we were away
             this.emit('hello', m);
-          } else if (m.k === 'peer') { this.peer = m.on; this.emit('peer', m.on, m); }
+          } else if (m.k === 'own') this.emit('own', Array.isArray(m.list) ? m.list : []);
+          else if (m.k === 'peer') { this.peer = m.on; this.emit('peer', m.on, m); }
           else if (m.k === 'error') { this.fatal = m.e; this.emit('error', m.e); }
           return;
         }
@@ -68,6 +91,7 @@
       ws.onclose = () => {
         if (ws !== this.ws) return;
         this.stopPing();
+        this.live = false;
         if (this.closedByUs || this.fatal) { this.setState('closed'); return; }
         this.retry();
       };
@@ -78,13 +102,14 @@
     // connection can take a long time to report it) and connect again
     reconnectNow() {
       const old = this.ws;
-      this.ws = null;
+      this.ws = null; this.live = false;
       this.stopPing();
       if (old) try { old.close(); } catch (e) { /* ignore */ }
       this.retry();
     }
 
     retry() {
+      if (this.closedByUs) return;
       this.retries++;
       this.setState('reconnecting');
       const wait = Math.min(5000, 300 * Math.pow(1.6, this.retries));
@@ -97,28 +122,26 @@
       this.stopPing();
       this.pingT = setInterval(() => {
         if (!this.ws || this.ws.readyState !== 1) return;
-        if (Date.now() - this.lastPong > 12000) { this.reconnectNow(); return; }
+        if (Date.now() - this.lastPong > 8000) { this.reconnectNow(); return; }
         try { this.ws.send('"ping"'); } catch (e) { /* ignore */ }
-      }, 4000);
+      }, 2500);
     }
     stopPing() { clearInterval(this.pingT); }
 
+    // every message is kept; it goes out now if the server is listening, else on hello
     send(msg) {
-      if (this.ws && this.ws.readyState === 1) { this.ws.send(JSON.stringify(msg)); return true; }
-      // while reconnecting, queue: the lockstep needs every turn to arrive, in order
-      (this.queue || (this.queue = [])).push(msg);
+      if (this.closedByUs) return false;
+      const data = JSON.stringify(msg);
+      if (this.out.length < MAX_OUT) this.out.push(data);
+      if (this.ws && this.live && this.ws.readyState === 1) { try { this.ws.send(data); return true; } catch (e) { /* re-sent on hello */ } }
       return false;
-    }
-    flushQueue() {
-      if (!this.queue || !this.ws || this.ws.readyState !== 1) return;
-      const q = this.queue; this.queue = null;
-      for (const m of q) this.ws.send(JSON.stringify(m));
     }
 
     close() {
       this.closedByUs = true;
       clearTimeout(this.retryT); this.stopPing();
-      if (this.ws) try { this.ws.close(1000, 'bye'); } catch (e) { /* ignore */ }
+      const ws = this.ws; this.ws = null; this.live = false;
+      if (ws) try { ws.close(1000, 'bye'); } catch (e) { /* ignore */ }
       this.setState('closed');
     }
   }

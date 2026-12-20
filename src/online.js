@@ -18,6 +18,9 @@
       onOppGone: 'Opponent disconnected · waiting {n} s', oppLeft: 'Your opponent left the battle', onDesync: 'The battle went out of sync — sorry! Please start a new one.',
       onEnterCode: 'Enter a 4-digit room number', onYourPeople: 'Your people', onYouVs: 'You: {me} · Opponent: {them}',
       onPeerJoined: 'Your opponent joined the room',
+      onVersion: 'You and your friend have different versions of the game. Both of you: close the game completely and open it again.',
+      onOppAway: 'Opponent not responding · waiting {n} s', onYouAway: 'You were away too long and lost the battle',
+      onRejoining: 'Returning to your battle…', onRejoinFail: 'Your online battle has ended', onFlood: 'Connection closed by the server',
     },
     he: {
       friendBtn: '⚔ קרב עם חבר', onTitle: 'קרב עם חבר', onCreate: 'צור חדר', onJoin: 'הצטרף',
@@ -30,10 +33,15 @@
       onOppGone: 'היריב התנתק · ממתין עוד {n} שנ׳', oppLeft: 'היריב עזב את הקרב', onDesync: 'הקרב יצא מסנכרון – סליחה! התחילו קרב חדש.',
       onEnterCode: 'הכניסו מספר חדר בן 4 ספרות', onYourPeople: 'העם שלך', onYouVs: 'אתם: {me} · היריב: {them}',
       onPeerJoined: 'היריב הצטרף לחדר',
+      onVersion: 'לך ולחבר יש גרסאות שונות של המשחק. שניכם: סגרו את המשחק לגמרי ופתחו אותו מחדש.',
+      onOppAway: 'היריב לא מגיב · ממתין עוד {n} שנ׳', onYouAway: 'נעדרת יותר מדי זמן והפסדת בקרב',
+      onRejoining: 'חוזרים לקרב שלך...', onRejoinFail: 'הקרב המקוון שלך הסתיים', onFlood: 'השרת סגר את החיבור',
     },
   });
 
-  const OPP_GRACE = 60; // seconds an opponent may be gone before the battle is given to you
+  // The server is the referee for absence (server/worker.js): it says how long the
+  // opponent has left ('peer' with left: n) and ends the battle with an 'abandon' message.
+  const SAVE_KEY = 'wm-online';
 
   // ---- styles and markup ----------------------------------------------------
   const css = document.createElement('style');
@@ -88,14 +96,20 @@
 
   // ---- state -------------------------------------------------------------------
   let net = null, view = 'menu', status = '', statusErr = false, peerFac = null, session = null;
+  let busy = false, gen = 0; // gen: a newer action cancels an older one still waiting for the server
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const facOk = (f) => typeof f === 'string' && WM.FACTIONS[f] ? f : null;
   const toast = (msg, warn) => {
     const t = document.getElementById('toast'); if (!t) return;
     t.textContent = msg; t.classList.add('show'); t.classList.toggle('warn', !!warn);
-    clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2200);
+    clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2600);
   };
   const setStatus = (key, err, vars) => { status = key ? WM.t(key, vars) : ''; statusErr = !!err; render(); };
+  const errKey = (e) => ({ full: 'onFull', 'no-room': 'onNoRoom', version: 'onVersion', flood: 'onFlood', 'too-big': 'onFlood' })[e] || 'onNetErr';
+
+  // a running battle survives a page reload: what is needed to rejoin it
+  const save = (d) => { try { if (d) sessionStorage.setItem(SAVE_KEY, JSON.stringify(d)); else sessionStorage.removeItem(SAVE_KEY); } catch (e) { /* storage off */ } };
+  const loadSaved = () => { try { return JSON.parse(sessionStorage.getItem(SAVE_KEY) || 'null'); } catch (e) { return null; } };
 
   function facRow() {
     return `<div class="on-small">${WM.t('onYourPeople')}</div><div class="on-fac">${WM.FACTION_ORDER.map((f) =>
@@ -105,11 +119,11 @@
   function render() {
     let h = '';
     if (view === 'menu') {
-      h = `<div class="on-row"><button class="btn big" data-a="create">${WM.t('onCreate')}</button></div>
+      h = `<div class="on-row"><button class="btn big" data-a="create" ${busy ? 'disabled' : ''}>${WM.t('onCreate')}</button></div>
         <div class="on-or">${WM.t('onOr')}</div>
         <div class="on-row"><input id="onCode" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="${WM.t('onCodePh')}">
-        <button class="btn" data-a="join">${WM.t('onJoin')}</button></div>`;
-    } else {
+        <button class="btn" data-a="join" ${busy ? 'disabled' : ''}>${WM.t('onJoin')}</button></div>`;
+    } else if (view === 'room') {
       const host = net && net.side === 0;
       if (net && net.code) {
         h += `<div class="on-small">${WM.t('onYourCode')}</div><div class="on-code-row"><div class="on-code">${esc(net.code)}</div>`;
@@ -128,76 +142,97 @@
     if (inp && keep != null) inp.value = keep;
   }
 
-  function open(code) {
-    view = 'menu'; setStatus('');
+  function show() {
     document.getElementById('startScreen').classList.add('hidden');
     scr.classList.remove('hidden');
     WM.applyLang();
+  }
+  function open(code) {
+    view = 'menu'; busy = false; setStatus('');
+    show();
     render();
     if (code) { const inp = document.getElementById('onCode'); if (inp) inp.value = code; join(code); }
   }
-  function close() {
-    if (net && !session) { try { net.send({ k: 'bye' }); } catch (e) { /* ignore */ } net.close(); }
+  // leave the room screen (or the room); the server frees our seat on 'bye'
+  function dropNet() {
+    gen++; busy = false;
+    if (net && !session) { net.send({ k: 'bye' }); const n = net; setTimeout(() => n.close(), 300); }
     if (!session) net = null;
     peerFac = null;
+  }
+  function close() {
+    dropNet();
     scr.classList.add('hidden');
     document.getElementById('startScreen').classList.remove('hidden');
   }
 
   // ---- room ------------------------------------------------------------------
   function connect(code) {
-    net = new WM.RoomClient(code);
+    if (net && !session) { const old = net; net = null; old.close(); }
+    const my = net = new WM.RoomClient(code);
     peerFac = null;
-    net.on.hello = (m) => {
-      if (session) return;
+    my.on.hello = (m) => {
+      if (session || net !== my) return;
+      busy = false;
       view = 'room';
       setStatus(m.side === 0 ? (m.peer ? '' : 'onWaitFriend') : 'onWaitHost');
       if (m.peer) sendPick();
     };
-    net.on.peer = (on) => {
-      if (session) { session.peerChanged(on); return; }
+    my.on.peer = (on, m) => {
+      if (session) { if (session.net === my) session.peerChanged(on, m); return; }
+      if (net !== my) return;
       if (on) { sendPick(); WM.Sound.play('click'); toast(WM.t('onPeerJoined')); }
       else { peerFac = null; setStatus('onFriendLeft', true); }
       render();
     };
-    net.on.error = (e) => {
-      if (session) return;
+    my.on.error = (e) => {
+      if (session || net !== my) return;
+      busy = false;
       view = 'menu';
-      setStatus(e === 'full' ? 'onFull' : e === 'no-room' ? 'onNoRoom' : 'onNetErr', true);
       net = null;
+      setStatus(errKey(e), true);
     };
-    net.on.message = (m) => {
-      if (session) { session.message(m); return; }
+    my.on.message = (m) => {
+      if (session) { if (session.net === my) session.message(m); return; }
+      if (net !== my) return;
       if (m.k === 'pick') {
+        if (m.v !== WM.NET_VERSION) { peerFac = null; setStatus('onVersion', true); return; }
         peerFac = facOk(m.fac);
-        setStatus(net.side === 0 ? 'onFriendHere' : 'onWaitHost', false, { fac: WM.fName(peerFac || 'kingdom') });
-      } else if (m.k === 'start' && net.side === 1) {
+        setStatus(my.side === 0 ? 'onFriendHere' : 'onWaitHost', false, { fac: WM.fName(peerFac || 'kingdom') });
+      } else if (m.k === 'start' && my.side === 1) {
+        if (m.v !== WM.NET_VERSION) { setStatus('onVersion', true); return; }
         const f = [facOk(m.f && m.f[0]) || 'kingdom', facOk(m.f && m.f[1]) || WM.playerFaction];
-        begin(m.seed >>> 0, f);
-      } else if (m.k === 'bye') { peerFac = null; setStatus('onFriendLeft', true); }
+        begin((m.seed >>> 0), f);
+      }
     };
-    net.on.state = (s) => { if (!session && s === 'reconnecting' && net.retries > 3) setStatus('onNetErr', true); };
-    net.connect();
+    my.on.state = (st) => { if (!session && net === my && st === 'reconnecting' && my.retries > 3) setStatus('onNetErr', true); };
+    my.connect();
   }
-  function sendPick() { if (net) net.send({ k: 'pick', fac: WM.playerFaction }); }
+  function sendPick() { if (net) net.send({ k: 'pick', fac: WM.playerFaction, v: WM.NET_VERSION }); }
 
   async function create() {
-    setStatus('onConnecting');
+    if (busy) return;
+    busy = true; setStatus('onConnecting');
+    const g = ++gen;
     try {
       const code = await WM.RoomClient.create();
+      if (g !== gen) return; // left the screen meanwhile
       connect(code);
-    } catch (e) { setStatus('onNetErr', true); }
+    } catch (e) { if (g === gen) { busy = false; setStatus('onNetErr', true); } }
   }
   async function join(code) {
+    if (busy) return;
     code = String(code || '').replace(/\D/g, '');
     if (code.length !== 4) { setStatus('onEnterCode', true); return; }
-    setStatus('onConnecting');
+    busy = true; setStatus('onConnecting');
+    const g = ++gen;
     try {
       const info = await WM.RoomClient.info(code);
-      if (!info.exists) { setStatus('onNoRoom', true); return; }
-      if (info.players >= 2) { setStatus('onFull', true); return; }
+      if (g !== gen) return;
+      if (!info.exists) { busy = false; setStatus('onNoRoom', true); return; }
+      if (info.started || info.players >= 2) { busy = false; setStatus('onFull', true); return; }
       connect(code);
-    } catch (e) { setStatus('onNetErr', true); }
+    } catch (e) { if (g === gen) { busy = false; setStatus('onNetErr', true); } }
   }
   async function share() {
     const url = location.origin + location.pathname + '?room=' + net.code;
@@ -223,10 +258,10 @@
     if (act === 'create') create();
     else if (act === 'join') join((document.getElementById('onCode') || {}).value);
     else if (act === 'share') share();
-    else if (act === 'back') { if (view === 'room') { close(); open(); } else close(); }
+    else if (act === 'back') { if (view === 'room') { dropNet(); open(); } else close(); }
     else if (act === 'start' && net && net.side === 0 && net.peer && peerFac) {
       const seed = WM.newSeed(), f = [WM.playerFaction, peerFac];
-      net.send({ k: 'start', seed, f });
+      net.send({ k: 'start', seed, f, v: WM.NET_VERSION });
       begin(seed, f);
     }
   });
@@ -234,19 +269,21 @@
   friendBtn.addEventListener('click', () => { WM.Sound.init(); WM.Sound.play('click'); open(); });
 
   // ---- the battle ----------------------------------------------------------------
-  function begin(seed, factions) {
+  function begin(seed, factions, resume) {
     const side = net.side;
     scr.classList.add('hidden');
-    session = new Session(net, side);
+    session = new Session(net, side, resume);
+    save({ code: net.code, token: net.token, side, seed, factions, v: WM.NET_VERSION, at: Date.now() });
     WM.startGame({ factions, seed, me: side, online: session });
-    toast(WM.t('onYouVs', { me: WM.fName(factions[side]), them: WM.fName(factions[1 - side]) }));
+    if (!resume) toast(WM.t('onYouVs', { me: WM.fName(factions[side]), them: WM.fName(factions[1 - side]) }));
   }
 
   class Session {
-    constructor(conn, side) {
+    constructor(conn, side, resume) {
       this.net = conn; this.side = side;
-      this.ls = null; this.early = []; this.pendingLocal = [];
-      this.peerOn = true; this.peerGoneAt = 0; this.ended = false;
+      this.ls = null; this.early = []; this.own = resume ? resume.own : []; this.pendingLocal = [];
+      this.peerOn = true; this.peerLeft = 0; this.peerAt = 0; this.peerAway = false;
+      this.ended = false; this.done = false;
     }
     init() {
       const g = WM.game;
@@ -256,64 +293,112 @@
         onCommand: (side, cmd, r) => { if (side === this.side && WM.afterCommand) WM.afterCommand(cmd, r); },
         onDesync: (n, a, b) => { console.warn('desync at turn', n, a, b); toast(WM.t('onDesync'), true); },
       });
-      for (const m of this.early) this.ls.receive(m);
+      // after a reload: our own batches first (they bound what the other player can have sent)
+      if (this.own.length) this.ls.restoreOwn(this.own);
+      for (const m of this.early) this.message(m);
       for (const c of this.pendingLocal) this.ls.local(c);
-      this.early = []; this.pendingLocal = [];
+      this.own = []; this.early = []; this.pendingLocal = [];
       WM.lockstep = this.ls; // for debugging
     }
     message(m) {
-      if (m.k !== 'turn') return;
-      if (this.ls) this.ls.receive(m); else this.early.push(m);
+      if (!this.ls) { if (m.k === 'turn' || m.k === 'abandon') this.early.push(m); return; }
+      if (m.k === 'turn') this.ls.receive(m);
+      else if (m.k === 'abandon') {
+        // the server's ruling: that player was gone too long (or left)
+        this.ls.abandon(m.side);
+        if (m.side === this.side) this.youAway = true;
+      }
     }
     local(cmd) { if (this.ls) this.ls.local(cmd); else this.pendingLocal.push(cmd); }
-    peerChanged(on) {
+    peerChanged(on, m) {
       this.peerOn = on;
-      this.peerGoneAt = on ? 0 : performance.now();
+      this.peerAway = !on && !!(m && m.away);
+      this.peerLeft = !on && m && Number.isFinite(m.left) ? m.left : 60;
+      this.peerAt = performance.now();
     }
     step(dt) {
       if (!this.ls) this.init();
       const g = this.ls.game;
-      if (!g.over) {
-        this.ls.step(dt);
-        // an opponent who stays away too long loses the battle
-        if (!this.peerOn && this.peerGoneAt && (performance.now() - this.peerGoneAt) / 1000 > OPP_GRACE) g.forfeit(1 - this.side);
+      if (!g.over) this.ls.step(dt);
+      if (g.over && !this.ended) {
+        this.ended = true;
+        save(null);
+        this.net.send({ k: 'end' });
+        if (this.youAway) setTimeout(() => { const el = document.getElementById('endSub'); if (el) el.textContent = WM.t('onYouAway'); }, 60);
+        setTimeout(() => this.finish(), 3000);
       }
-      if (g.over && !this.ended) { this.ended = true; setTimeout(() => this.finish(), 3000); }
       this.banner();
     }
     banner() {
       let msg = '';
       if (!this.ended) {
+        const left = Math.max(0, Math.ceil(this.peerLeft - (performance.now() - this.peerAt) / 1000));
         if (this.net.state === 'reconnecting') msg = WM.t('onReconnecting');
-        else if (!this.peerOn) msg = WM.t('onOppGone', { n: Math.max(0, Math.ceil(OPP_GRACE - (performance.now() - this.peerGoneAt) / 1000)) });
+        else if (this.ls && this.ls.turn < this.ls.sent - this.ls.delay - 6) msg = WM.t('onRejoining');
+        else if (!this.peerOn) msg = WM.t(this.peerAway ? 'onOppAway' : 'onOppGone', { n: left });
         else if (this.ls && this.ls.waiting) msg = WM.t('onWaitingOpp');
       }
       if (banner.textContent !== msg) banner.textContent = msg;
       banner.classList.toggle('hidden', !msg);
     }
-    // leaving mid-battle: the quit travels as a normal command, so both screens end the same way
+    // leaving mid-battle: the quit travels as a normal command, so both screens end the
+    // same way; 'bye' also tells the server, which rules the battle abandoned if the
+    // quit never arrives
     leave() {
+      if (this.done) return;
+      if (!this.ls && WM.game) this.init();
       if (this.ls && !this.ls.game.over) {
         this.ls.local({ t: 'quit' });
         this.ls.flush(this.ls.sent + 1);
       }
-      this.finish(400);
+      this.net.send({ k: 'bye' });
+      save(null);
+      // give a reconnecting socket a moment to deliver the quit
+      const conn = this.net, t0 = Date.now();
+      const tryClose = () => { if (conn.live || Date.now() - t0 > 4000) setTimeout(() => conn.close(), 400); else setTimeout(tryClose, 200); };
+      this.finish(-1);
+      tryClose();
     }
     finish(delay) {
-      if (session !== this) return;
-      session = null;
+      if (this.done) return;
+      this.done = true;
+      if (session === this) session = null;
       banner.classList.add('hidden');
       const conn = this.net;
-      setTimeout(() => conn.close(), delay || 0);
+      if (delay !== -1) setTimeout(() => conn.close(), delay || 0);
       if (net === conn) net = null;
     }
   }
 
+  // ---- rejoining a battle after a page reload ------------------------------------
+  function rejoin(d) {
+    const my = net = new WM.RoomClient(d.code, { token: d.token, own: true });
+    const own = []; // our own earlier messages: the server sends them just before hello
+    show(); view = 'wait'; setStatus('onRejoining');
+    const fail = (key) => { save(null); my.close(); if (net === my) net = null; view = 'menu'; setStatus(key, true); };
+    my.on.own = (list) => { for (const x of list) own.push(x); };
+    my.on.hello = (m) => {
+      if (session) return;
+      if (!m.rejoin || m.side !== d.side) { fail('onRejoinFail'); return; }
+      begin(d.seed, d.factions, { own });
+    };
+    my.on.peer = (on, m) => { if (session && session.net === my) session.peerChanged(on, m); };
+    my.on.message = (m) => { if (session && session.net === my) session.message(m); };
+    my.on.error = (e) => { if (!session) fail(e === 'no-room' || e === 'full' ? 'onRejoinFail' : errKey(e)); };
+    my.connect();
+  }
+
   // a shared link (?room=1234) opens the room screen and joins at once
   const shared = new URLSearchParams(location.search).get('room');
-  if (shared && /^\d{4}$/.test(shared)) {
-    try { history.replaceState(null, '', location.pathname); } catch (e) { /* ignore */ }
-    setTimeout(() => open(shared), 0);
+  const saved = loadSaved();
+  if (saved && saved.v === WM.NET_VERSION && Date.now() - saved.at < 3 * 3600 * 1000 && /^\d{4}$/.test(saved.code) && saved.token) {
+    setTimeout(() => rejoin(saved), 0);
+  } else {
+    save(null);
+    if (shared && /^\d{4}$/.test(shared)) {
+      try { history.replaceState(null, '', location.pathname); } catch (e) { /* ignore */ }
+      setTimeout(() => open(shared), 0);
+    }
   }
 
   const prevLang = WM.onLang;

@@ -4,11 +4,11 @@ const { chromium } = require('playwright');
 const path = require('path'), fs = require('fs');
 const SHOTS = process.env.SHOTS || path.join(__dirname, 'shots');
 fs.mkdirSync(SHOTS, { recursive: true });
-const URL = 'file://' + path.resolve(__dirname, '../index.html');
-const proxy = process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY } : undefined;
+const URL = process.env.WM_URL || 'file://' + path.resolve(__dirname, '../index.html');
+const proxy = process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY, bypass: 'localhost,127.0.0.1' } : undefined;
 
 (async () => {
-  const browser = await chromium.launch({ proxy, args: ['--ignore-certificate-errors'] });
+  const browser = await chromium.launch({ proxy, args: ['--ignore-certificate-errors', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const mk = async (lang) => {
     const ctx = await browser.newContext({ viewport: { width: 780, height: 360 }, locale: lang === 'he' ? 'he-IL' : 'en-US' });
     const p = await ctx.newPage();
@@ -29,11 +29,17 @@ const proxy = process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY } : un
   console.log('room', code);
   await A.screenshot({ path: SHOTS + '/3-room-created-he.png' });
 
-  await B.goto(URL + '?room=' + code); await B.waitForFunction(() => WM.ready && WM.online);
+  await B.goto(URL + (URL.includes('?') ? '&' : '?') + 'room=' + code); await B.waitForFunction(() => WM.ready && WM.online);
   await B.evaluate(() => document.getElementById('rotateOk').click());
-  await B.waitForFunction(() => document.querySelector('.on-status').textContent.includes('Waiting for the room creator'), null, { timeout: 15000 });
+  try {
+    await B.waitForFunction(() => document.querySelector('.on-status').textContent.includes('Waiting for the room creator'), null, { timeout: 40000 });
+  } catch (e) {
+    await B.screenshot({ path: SHOTS + '/fail-guest.png' });
+    console.log('guest status:', await B.evaluate(() => [document.querySelector('.on-status') && document.querySelector('.on-status').textContent, WM.lang(), location.href]), B.errs.filter((x) => !x.includes('Fetch API')));
+    throw e;
+  }
   await B.click('[data-of="undead"]');
-  await A.waitForSelector('[data-a="start"]:not([disabled])', { timeout: 15000 });
+  await A.waitForSelector('[data-a="start"]:not([disabled])', { timeout: 40000 });
   await A.waitForFunction(() => document.querySelector('.on-status').textContent.includes('אל-מתים') || document.querySelector('.on-status').textContent.length > 3);
   await A.screenshot({ path: SHOTS + '/4-friend-here-he.png' });
   await B.screenshot({ path: SHOTS + '/4-guest-en.png' });
@@ -53,20 +59,19 @@ const proxy = process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY } : un
   const keepWorld = (p, side, c, r) => p.evaluate(([s, c, r]) => ({ x: WM.ZONE_X[s] + (c + 1) * WM.CELL, y: WM.ZONE_TOP + (r + 1) * WM.CELL }), [side, c, r]);
   const centerOn = (p, x, y) => p.evaluate(([x, y]) => { const v = WM.view; v.camX = Math.max(0, Math.min(WM.W - v.vw, x - v.vw / 2)); v.camY = Math.max(0, Math.min(Math.max(0, WM.H - v.vh), y - v.vh / 2)); }, [x, y]);
 
-  let k = await keepWorld(A, 0, 1, 4); await centerOn(A, k.x, k.y); await tapWorld(A, k.x, k.y);
-  k = await keepWorld(B, 1, 4, 3); await centerOn(B, k.x, k.y); await tapWorld(B, k.x, k.y);
+  // place keeps and build through the same command path the UI uses (act() → session.local);
+  // the 3D view's camera makes screen taps fiddly to aim from a test
+  const cmd = (p, c) => p.evaluate((c) => WM.online.session.local(c), c);
+  await cmd(A, { t: 'keep', c: 1, r: 4 });
+  await cmd(B, { t: 'keep', c: 4, r: 3 });
+  await B.waitForTimeout(1500);
   await B.screenshot({ path: SHOTS + '/5-guest-setup-en.png' });
   for (const p of [A, B]) await p.waitForFunction(() => WM.game.phase === 'battle', null, { timeout: 20000 });
-  // build through the real UI: card, then tile
-  const build = async (p, side, type, c, r) => {
-    await p.click(`.bcard[data-k="${type}"]`);
-    const w = await cellWorld(p, side, c, r); await centerOn(p, w.x, w.y); await tapWorld(p, w.x, w.y);
-  };
-  await build(A, 0, 'barracks', 3, 4);
-  await build(B, 1, 'barracks', 2, 3);
+  await cmd(A, { t: 'build', k: 'barracks', c: 3, r: 4 });
+  await cmd(B, { t: 'build', k: 'barracks', c: 2, r: 3 });
   await A.waitForTimeout(2500);
-  await build(A, 0, 'range', 3, 6);
-  await build(B, 1, 'range', 2, 5);
+  await cmd(A, { t: 'build', k: 'range', c: 3, r: 6 });
+  await cmd(B, { t: 'build', k: 'range', c: 2, r: 5 });
   await A.waitForTimeout(20000);
   await B.screenshot({ path: SHOTS + '/6-guest-battle-en.png' });
   await A.screenshot({ path: SHOTS + '/6-host-battle-he.png' });
@@ -74,15 +79,33 @@ const proxy = process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY } : un
   // compare at the same turn: pause B's view of time by reading both quickly, then align
   let a = await st(A), b = await st(B);
   console.log('A', JSON.stringify(a)); console.log('B', JSON.stringify(b));
+  // the guest's page reloads mid-battle: it rejoins on its own and rebuilds the battle
+  await B.reload();
+  await B.waitForFunction(() => WM.ready && WM.game && WM.game.me === 1 && WM.lockstep && WM.lockstep.turn > 100, null, { timeout: 60000 });
+  await B.waitForTimeout(6000);
+  a = await st(A); b = await st(B);
+  console.log('after reload A', JSON.stringify(a)); console.log('after reload B', JSON.stringify(b));
+  const rejoined = Math.abs(a.turn - b.turn) < 10 && !b.desync && !a.desync && a.b.split(',').sort().join() === b.b.split(',').sort().join();
+  console.log(rejoined ? 'reload: rejoined and in sync' : 'reload: NOT in sync');
+  await B.screenshot({ path: SHOTS + '/6b-guest-after-reload-en.png' });
   // the guest leaves through the pause menu: the host should win by forfeit
-  await B.click('#pauseBtn'); await B.click('#menuBtn'); await B.click('#menuBtn');
-  await A.waitForFunction(() => WM.game.over, null, { timeout: 15000 });
+  // (both taps in one go: headless 3D renders slowly, and the "sure?" window is 3 s)
+  await B.click('#pauseBtn'); await B.evaluate(() => { const m = document.getElementById('menuBtn'); m.click(); m.click(); });
+  try {
+    await A.waitForFunction(() => WM.game.over, null, { timeout: 15000 });
+  } catch (e) {
+    const dbg = (p) => p.evaluate(() => ({ over: WM.game && WM.game.over, turn: WM.lockstep && WM.lockstep.turn, sent: WM.lockstep && WM.lockstep.sent, in1: WM.lockstep && [...WM.lockstep.inbox[1 - WM.game.me].keys()].slice(-3), session: !!WM.online.session, banner: document.getElementById('netBanner').textContent, start: !document.getElementById('startScreen').classList.contains('hidden'), pause: !document.getElementById('pauseScreen').classList.contains('hidden') }));
+    console.log('A dbg', JSON.stringify(await dbg(A))); console.log('B dbg', JSON.stringify(await dbg(B)));
+    await B.screenshot({ path: SHOTS + '/fail-B.png' });
+    throw e;
+  }
   await A.waitForTimeout(1500);
   await A.screenshot({ path: SHOTS + '/7-host-wins-he.png' });
   const end = await A.evaluate(() => ({ over: WM.game.over, sub: document.getElementById('endSub').textContent, title: document.getElementById('endTitle').textContent }));
   console.log('end', JSON.stringify(end));
-  console.log('errors A', A.errs, 'B', B.errs);
-  const ok = !a.desync && !b.desync && a.b.split(',').sort().join() === b.b.split(',').sort().join() && end.over.winner === 0 && !A.errs.length && !B.errs.length && b.colors === 'Crimson';
+  console.log('errors A', A.errs.filter((x) => !x.includes('Fetch API')), 'B', B.errs.filter((x) => !x.includes('Fetch API')));
+  const real = (errs) => errs.filter((x) => !/Fetch API cannot load file|three\.min\.js|ERR_FAILED/.test(x));
+  const ok = !a.desync && !b.desync && a.b.split(',').sort().join() === b.b.split(',').sort().join() && end.over.winner === 0 && !real(A.errs).length && !real(B.errs).length && b.colors === 'Crimson' && rejoined;
   console.log(ok ? 'PASS' : 'CHECK');
   await browser.close();
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -12,6 +12,11 @@
 // send(msg); incoming messages are handed to receive(msg).
 (function () {
   const STEP = 1 / 60;
+  const MAX_CMDS = 50;      // per batch; a player issues a handful per second at most
+  const CATCH_UP_MS = 12;   // per frame, when far behind (after a page reload)
+  const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+  // a batch from the network: keep only well-formed commands (game.command checks the rest)
+  const cleanCmds = (c) => (Array.isArray(c) ? c.filter((x) => x && typeof x === 'object' && !Array.isArray(x) && typeof x.t === 'string').slice(0, MAX_CMDS) : []);
 
   class Lockstep {
     constructor(opts) {
@@ -46,9 +51,35 @@
 
     receive(msg) {
       if (!msg || msg.k !== 'turn') return;
-      const other = 1 - this.side;
-      if (!this.inbox[other].has(msg.n)) this.inbox[other].set(msg.n, msg.c || []);
-      if (msg.h) { this.theirHash.set(msg.h[0], msg.h[1]); this.checkHash(msg.h[0]); }
+      const n = msg.n, other = 1 - this.side;
+      // the other player can only be a few turns ahead: it waits for our batches
+      if (!Number.isInteger(n) || n < this.turn || n > this.sent + this.delay + 2) return;
+      if (!this.inbox[other].has(n)) this.inbox[other].set(n, cleanCmds(msg.c));
+      const h = msg.h;
+      if (Array.isArray(h) && h.length === 2 && Number.isInteger(h[0]) && Number.isInteger(h[1]) && h[0] >= 0) {
+        this.theirHash.set(h[0], h[1]); this.checkHash(h[0]);
+      }
+    }
+
+    // after a page reload: our own batches, as the server logged them
+    restoreOwn(list) {
+      for (const raw of list) {
+        let m;
+        try { m = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch (e) { continue; }
+        if (!m || m.k !== 'turn' || !Number.isInteger(m.n) || m.n < this.turn) continue;
+        if (!this.inbox[this.side].has(m.n)) this.inbox[this.side].set(m.n, cleanCmds(m.c));
+        if (m.n > this.sent) this.sent = m.n;
+      }
+    }
+
+    // the server ruled that a player was gone too long: they quit at the first turn
+    // still missing from them (the other client stopped there too, so both agree)
+    abandon(side) {
+      if (this.game.over || (side !== 0 && side !== 1)) return;
+      if (side === this.side) { this.game.forfeit(side); return; } // we came back too late
+      let T = this.turn;
+      while (this.inbox[side].has(T)) T++;
+      this.inbox[side].set(T, [{ t: 'quit' }]);
     }
 
     checkHash(n) {
@@ -106,10 +137,15 @@
       // a stalled client builds up time and catches up afterwards (capped)
       this.acc = Math.min(this.acc + dt, 0.5);
       let ran = 0;
-      while (this.acc >= this.turnTime && !this.game.over) {
+      const t0 = now();
+      while (!this.game.over) {
+        const due = this.acc >= this.turnTime;
+        // far behind the other player (rejoining after a reload): run ahead within a time budget
+        const behind = !due && this.inbox[1 - this.side].has(this.turn + this.delay + 2) && now() - t0 < CATCH_UP_MS;
+        if (!due && !behind) break;
         if (!this.ready()) { this.stall = ran ? 0 : this.stall + dt; return ran; }
         this.runTurn();
-        this.acc -= this.turnTime;
+        if (due) this.acc -= this.turnTime;
         this.flush(this.turn + this.delay); // the batch for DELAY turns ahead
         ran++;
       }

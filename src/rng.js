@@ -58,15 +58,18 @@
     for (const s of g.sides) {
       H.num(s.gold); H.num(s.upgrades.weapons); H.num(s.upgrades.armor);
       const bd = s.builder; H.num(bd.x); H.num(bd.y); H.num(bd.tx); H.num(bd.ty); H.num(bd.task ? bd.task.id : -1);
-      H.num(s.stats.kills); H.num(s.stats.lost); H.num(s.stats.earned);
+      H.num(s.stats.kills); H.num(s.stats.lost); H.num(s.stats.earned); H.num(s.incomeMult);
+      const kb = s.stats.killsBy || {};
+      for (const k of Object.keys(kb).sort()) { H.str(k); H.num(kb[k]); }
     }
     for (const b of g.buildings) {
       H.num(b.id); H.str(b.type); H.num(b.side); H.num(b.hp); H.num(b.level); H.str(b.state);
-      H.num(b.progress); H.num(b.prod); H.num(b.cd);
+      H.num(b.progress); H.num(b.prod); H.num(b.cd); H.num(b.every); H.num(b.invested); H.num(b.maxHp);
     }
     for (const u of g.units) {
       H.num(u.id); H.str(u.type); H.num(u.x); H.num(u.y); H.num(u.hp); H.num(u.cd);
       H.num(u.retarget); H.num(u.target ? u.target.id : -1); H.num(u.plague); H.num(u.raiseCd);
+      H.num(u.rising); H.num(u.plagueRate); H.num(u.plagueSide); H.num(u.level); H.num(u.radius); H.num(u.maxHp);
     }
     for (const p of g.projectiles) { H.num(p.x); H.num(p.y); H.num(p.target ? p.target.id : -1); H.num(p.dmg); }
     return H.get();
