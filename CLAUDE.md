@@ -65,7 +65,9 @@ An original browser lane-battle base-builder. Plain JavaScript, no build step. T
 ## Code review
 - A full review is in `REVIEW.md` on the branch `claude/code-review` (28 findings, in Hebrew).
 - Fixed in v67: findings 2, 7, 8, 9, 10, 11, 13 (cache key and rejection only), 15 (part), 16, 17, 18, 19, 21, 23 and 25.
-- Still open, all in the online code: 1, 3, 4, 5, 6, 12, 14, 20 and 22.
+- Fixed in v72 by the online session: findings 1, 3, 4, 5, 6, 12, 14, 20 and 22 (all the online ones).
+  - Messages are delivered reliably across reconnects. The server is the referee for absence: 60 s gone or frozen ends the battle the same way on both screens.
+  - An online battle survives a page reload (it rejoins from `sessionStorage`).
 - Finding 13's 9-second network timeout is kept on purpose. It stops a phone from mixing files from two versions.
 - The game loop books the next frame before it runs (`frame` → `frameStep`), so one error never freezes the game.
 
@@ -74,6 +76,10 @@ An original browser lane-battle base-builder. Plain JavaScript, no build step. T
 - `node test/attach.js`: no part of any unit model floats. Every part must touch a part that moves with it, or the body.
 - `node test/balance.js`: AI-versus-AI balance runs, written to `test/balance-report.md`.
 - `test/online-browser.js` and `test/online-e2e.js`: online play through the live server.
+  - `NODE_USE_ENV_PROXY=1 node test/online-e2e.js` runs the quick cases. Add `--long` for the two 60-second absence rulings (about 3 minutes more).
+  - `WM_URL='http://localhost:8765/?nosw=1' node test/online-browser.js` runs two browsers with the 3D view. Without `WM_URL` it opens `file://`, where Three.js cannot load.
+- Online players must run the same release: the version check uses the start-screen label (`<span class="ver">`), so bumping it each release is also what keeps different versions out of one room.
+- The online server (`server/`) is deployed with wrangler from that folder to `warmarch.liorbig.workers.dev`. Deploy it whenever `server/worker.js` changes.
 
 ## Browser checks with Playwright
 - Serve the folder with `python3 -m http.server 8765`, then open `http://localhost:8765/?nosw=1`.
