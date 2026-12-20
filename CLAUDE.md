@@ -65,7 +65,7 @@ An original browser lane-battle base-builder. Plain JavaScript, no build step. T
 ## Code review
 - A full review is in `REVIEW.md` on the branch `claude/code-review` (28 findings, in Hebrew).
 - Fixed in v67: findings 2, 7, 8, 9, 10, 11, 13 (cache key and rejection only), 15 (part), 16, 17, 18, 19, 21, 23 and 25.
-- Fixed in v72 by the online session: findings 1, 3, 4, 5, 6, 12, 14, 20 and 22 (all the online ones).
+- Fixed in v73 by the online session: findings 1, 3, 4, 5, 6, 12, 14, 20 and 22 (all the online ones).
   - Messages are delivered reliably across reconnects. The server is the referee for absence: 60 s gone or frozen ends the battle the same way on both screens.
   - An online battle survives a page reload (it rejoins from `sessionStorage`).
 - Finding 13's 9-second network timeout is kept on purpose. It stops a phone from mixing files from two versions.
