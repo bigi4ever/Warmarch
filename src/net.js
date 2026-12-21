@@ -15,6 +15,17 @@
   WM.NET_VERSION = 'p2-' + (label ? label.textContent.trim() : 'dev');
 
   const api = (path) => WM.SERVER + '/api' + path;
+
+  // a stable random id for this device, so the server can keep a rating for the player
+  WM.playerId = (function () {
+    const make = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 12));
+    if (typeof localStorage === 'undefined') return make();
+    try {
+      let id = localStorage.getItem('wm-pid');
+      if (!id || !/^[A-Za-z0-9-]{16,64}$/.test(id)) { id = make(); localStorage.setItem('wm-pid', id); }
+      return id;
+    } catch (e) { return make(); }
+  })();
   const MAX_OUT = 200000;
 
   class RoomClient {
@@ -22,7 +33,8 @@
       opts = opts || {};
       this.code = code;
       this.token = opts.token || null;
-      this.own = !!opts.own;      // rebuilding after a page reload: ask for our own earlier messages
+      this.own = !!opts.own;
+      this.pid = opts.pid || WM.playerId; // tests give each client its own      // rebuilding after a page reload: ask for our own earlier messages
       this.got = 0;               // relayed messages received so far (for replay on rejoin)
       this.out = [];              // relayed messages we sent (JSON), for re-sending
       this.outBase = 0;           // server-side index of out[0] (non-zero after a page reload)
@@ -33,13 +45,20 @@
       this.live = false;          // the server has said hello on the current socket
       this.retries = 0;
       this.closedByUs = false;
-      this.on = { hello: null, peer: null, message: null, state: null, error: null, own: null };
+      this.on = { hello: null, peer: null, message: null, state: null, error: null, own: null, rating: null, chat: null };
     }
 
     static async create() {
       const r = await fetch(api('/rooms'), { method: 'POST' });
       if (!r.ok) throw new Error('create-failed');
       return (await r.json()).code;
+    }
+
+    // { rating, games, wins } for this device's player
+    static async rating(pid) {
+      const r = await fetch(api('/players/' + encodeURIComponent(pid || WM.playerId)));
+      if (!r.ok) throw new Error('rating-failed');
+      return r.json();
     }
 
     static async info(code) {
@@ -56,6 +75,7 @@
       this.setState(this.retries ? 'reconnecting' : 'connecting');
       const q = new URLSearchParams();
       q.set('v', String(WM.NET_VERSION));
+      if (this.pid) q.set('pid', this.pid);
       if (this.token) { q.set('token', this.token); q.set('last', String(this.got)); if (this.own) q.set('own', '1'); }
       const url = api('/rooms/' + this.code + '/ws').replace(/^http/, 'ws') + '?' + q;
       let ws;
@@ -83,6 +103,8 @@
           } else if (m.k === 'own') this.emit('own', Array.isArray(m.list) ? m.list : []);
           else if (m.k === 'peer') { this.peer = m.on; this.emit('peer', m.on, m); }
           else if (m.k === 'error') { this.fatal = m.e; this.emit('error', m.e); }
+          else if (m.k === 'ratings' || m.k === 'rated') this.emit('rating', m);
+          else if (m.k === 'chat') this.emit('chat', m.i);
           return;
         }
         this.got++;
@@ -134,6 +156,12 @@
       const data = JSON.stringify(msg);
       if (this.out.length < MAX_OUT) this.out.push(data);
       if (this.ws && this.live && this.ws.readyState === 1) { try { this.ws.send(data); return true; } catch (e) { /* re-sent on hello */ } }
+      return false;
+    }
+
+    // fire and forget, outside the reliable stream (quick chat): lost if the socket is down
+    sendVolatile(msg) {
+      if (this.ws && this.live && this.ws.readyState === 1) { try { this.ws.send(JSON.stringify(msg)); return true; } catch (e) { /* lost */ } }
       return false;
     }
 

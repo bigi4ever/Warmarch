@@ -12,8 +12,10 @@ const ok = (cond, msg) => { if (!cond) failures++; console.log((cond ? '  ok   '
 // a client like online.js: a room connection, a game with an AI as the player, a lockstep
 function client(code, opts) {
   opts = opts || {};
-  const net = new WM.RoomClient(code, { token: opts.token, own: !!opts.token });
-  const c = { net, own: [], early: [], desync: null, err: null };
+  const net = new WM.RoomClient(code, { token: opts.token, own: !!opts.token, pid: opts.pid });
+  const c = { net, own: [], early: [], desync: null, err: null, chats: [], ratings: null, rated: null };
+  net.on.chat = (i) => c.chats.push(i);
+  net.on.rating = (m) => { if (m.k === 'ratings') c.ratings = m.r; else if (m.r) c.rated = m; };
   net.on.own = (list) => c.own.push(...list);
   net.on.hello = (m) => { if (!c.g) setup(c, m.side); };
   net.on.error = (e) => { c.err = e; };
@@ -56,10 +58,11 @@ async function settle(a, b) {
   }
   return a.ls.turn === b.ls.turn && WM.checksum(a.g) === WM.checksum(b.g);
 }
-async function pair() {
+async function pair(pids) {
+  pids = pids || [];
   const code = await WM.RoomClient.create();
-  const a = client(code); await sleep(400);
-  const b = client(code);
+  const a = client(code, { pid: pids[0] }); await sleep(400);
+  const b = client(code, { pid: pids[1] });
   while (!(a.g && b.g && a.net.peer && b.net.peer)) await sleep(50);
   a.net.send({ k: 'start', seed: 777, f: ['kingdom', 'undead'], v: WM.NET_VERSION }); // marks the battle started on the server
   return { code, a, b };
@@ -132,6 +135,28 @@ async function pair() {
     b.ls.local({ t: 'quit' }); b.ls.flush(b.ls.sent + 1); b.net.send({ k: 'bye' });
     await run([a, b], 5);
     ok(a.g.over && a.g.over.winner === 0 && b.g.over && b.g.over.winner === 0, `winner on both screens: ${a.g.over && a.g.over.winner} / ${b.g.over && b.g.over.winner}`);
+    a.net.close(); b.net.close();
+  }
+
+  console.log('8. quick chat and rating');
+  {
+    const uid = () => 'test-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+    const pa = uid(), pb = uid();
+    const { a, b } = await pair([pa, pb]);
+    await sleep(1500);
+    a.net.sendVolatile({ k: 'chat', i: 7 });
+    await run([a, b], 6);
+    const gotBefore = b.net.got;
+    // b leaves: a wins; both report the winner, the server rates
+    b.ls.local({ t: 'quit' }); b.ls.flush(b.ls.sent + 1);
+    await run([a, b], 4);
+    for (const c of [a, b]) c.net.send({ k: 'end', winner: c.g.over ? c.g.over.winner : -1 });
+    for (let k = 0; k < 40 && !(a.rated && b.rated); k++) await sleep(250);
+    const ra = await WM.RoomClient.rating(pa), rb = await WM.RoomClient.rating(pb);
+    ok(b.chats.join() === '7' && a.chats.length === 0, `chat arrived once (${b.chats.join()}), outside the counted stream (got ${gotBefore})`);
+    ok(a.ratings && a.ratings[0] === 1000 && a.ratings[1] === 1000, `both start at 1000: ${a.ratings}`);
+    ok(a.rated && a.rated.d[0] === 16 && a.rated.d[1] === -16 && ra.rating === 1016 && rb.rating === 984 && ra.wins === 1 && rb.games === 1,
+      `winner +${a.rated && a.rated.d[0]}, loser ${b.rated && b.rated.d[1]}; stored ${ra.rating} / ${rb.rating}`);
     a.net.close(); b.net.close();
   }
 
