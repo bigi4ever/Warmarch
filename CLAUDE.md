@@ -42,7 +42,7 @@ An original browser lane-battle base-builder. Plain JavaScript, no build step. T
 - A part can swing from a moved pivot: append `'@'` to its anim and set `p[13] = [dx, dy, dz, scale]` (see the wolf's hind legs and the horse's tail).
 - Riders (`model.ride`): their arms hold the reins and only bounce with the gallop. Their legs straddle the mount (`person` with `mounted`).
 - The wolf's back half is shortened by `R3.wolfBack` (0.72, the owner's choice). The undead death rider's horse is plain black with green eyes: the owner turned down both the white ribs and a full skeleton horse.
-- `test/attach.js` skips tails. To check them too, run a copy without `'tail'` in `ALLOWED` (the gryphon's tail is the one loose part then).
+- `test/attach.js` checks tails too (since v80; the gryphon now has a lion's tail swinging from its root).
 
 ## Battle feel
 - `R3.timeScale` slows the 3D effects (not the simulation). `R3.bigShake(k)` shakes the camera. `R3.lastFall` is the last building that fell.
@@ -58,7 +58,7 @@ An original browser lane-battle base-builder. Plain JavaScript, no build step. T
 - **Auto graphics** (`R3.gfx = 'auto'`, the default): `R3.q` is the level actually drawn. Frame rate is measured in 3 s windows; two slow ones (< 40 fps) step down, a long run of smooth ones steps back up (at most twice).
 - **Dynamic music** (`src/music.js`): calm music is softer and muffled, a fierce battle opens it up and speeds it up slightly; synthesized war drums come in above a third of the heat. Heat comes from `musicHeat()` in `src/main.js`.
 - **Weather** (`R3.weather`: clear, rain, fog, snow) is drawn for each battle, for looks only. Force it with `?wx=rain` in the URL. The time of day was already there (a full day is 10 minutes).
-- **Daily challenge:** a gold button beside "Battle a friend". The UTC date hashes to the seed, both peoples, difficulty, map theme and weather (`dailyInfo`), so everyone plays the same battle. Best time is kept in `localStorage['wm-daily']`. The shared table uses `GET/POST ${WM.SERVER}/daily` (live on the server since v75; test with `test/server-daily.mjs`). It falls back to the local time when the server cannot be reached.
+- **Daily challenge:** a gold button in its own row under "Battle a friend" (`.st-pair`, placed just above `#startScreen .keys`, so it does not depend on when online.js builds its row). The UTC date hashes to the seed, both peoples, difficulty, map theme and weather (`dailyInfo`), so everyone plays the same battle. Best time is kept in `localStorage['wm-daily']`. The shared table uses `GET/POST ${WM.SERVER}/daily` (live on the server since v75; test with `test/server-daily.mjs`). It falls back to the local time when the server cannot be reached.
 - **Player identity:** `WM.player()` returns `{pid, name}` from `localStorage['wm-pid']` / `['wm-name']`. The online rating (Elo, server side) uses the same `wm-pid`.
 - **Online quick chat and rating** were added by the online session (in `src/online.js` and `server/`).
 

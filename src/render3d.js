@@ -596,7 +596,12 @@
     // body, head and big wings; drawn lifted off the ground
     const out = [];
     if (kind === 'gryphon') {
-      out.push(P('box', '#c89a58', 0, 1.0, 0, 1.3, 0.6, 0.6, 0, 0, 0, 'body'), P('sph', '#f2ece0', 0.78, 1.36, 0, 0.5, 0.5, 0.46, 0, 0, 0, 'body'), P('cone', '#ffcc33', 1.06, 1.32, 0, 0.14, 0.3, 0.14, 0, 0, -Math.PI / 2, 'body'), P('box', '#c89a58', -0.75, 1.0, 0, 0.5, 0.12, 0.3, 0, 0, 0.3, 'tail'));
+      out.push(P('box', '#c89a58', 0, 1.0, 0, 1.3, 0.6, 0.6, 0, 0, 0, 'body'), P('sph', '#f2ece0', 0.78, 1.36, 0, 0.5, 0.5, 0.46, 0, 0, 0, 'body'), P('cone', '#ffcc33', 1.06, 1.32, 0, 0.14, 0.3, 0.14, 0, 0, -Math.PI / 2, 'body'));
+      // a lion's tail: from inside the body, curving down to a dark tuft; it swings from its root
+      const R = [-0.58, 1.06, 0], M = [-1.02, 0.9, 0], E = [-1.22, 0.62, 0];
+      const tl = (p) => { p[11] += '@'; p[13] = [R[0] + 0.75, R[1] - 1.1, 0, 1]; return p; };
+      out.push(tl(limb('cap', '#c89a58', R, M, 0.12, 'tail')), tl(limb('cap', '#c89a58', M, E, 0.1, 'tail')));
+      out.push(tl(P('sph', '#c89a58', M[0], M[1], 0, 0.12, 0.12, 0.12, 0, 0, 0, 'tail')), tl(P('sph', '#6b4a2a', E[0] - 0.03, E[1] - 0.06, 0, 0.2, 0.26, 0.2, 0, 0, 0.3, 'tail')));
       out.push(P('box', '#efe4c8', -0.05, 1.18, -0.72, 0.6, 0.05, 0.95, 0, 0.25, 0, 'wingL'), P('box', '#efe4c8', -0.05, 1.18, 0.72, 0.6, 0.05, 0.95, 0, -0.25, 0, 'wingR'));
       out.push(P('box', '#d8c8a0', -0.2, 1.19, -1.25, 0.42, 0.05, 0.4, 0, 0.5, 0, 'wingL'), P('box', '#d8c8a0', -0.2, 1.19, 1.25, 0.42, 0.05, 0.4, 0, -0.5, 0, 'wingR'));
     } else {

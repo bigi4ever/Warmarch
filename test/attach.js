@@ -5,8 +5,8 @@ const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml' };
-// single-part groups that hang off the body on purpose (tails, plumes, capes, wheels, thrown stones)
-const ALLOWED = new Set(['tail', 'plume', 'cape', 'spin', 'throw']);
+// single-part groups that hang off the body on purpose (plumes, capes, wheels, thrown stones); tails are checked
+const ALLOWED = new Set(['plume', 'cape', 'spin', 'throw']);
 
 const server = http.createServer((req, res) => {
   const f = path.join(ROOT, decodeURIComponent(req.url.split('?')[0]).replace(/\/$/, '/index.html'));

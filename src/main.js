@@ -837,13 +837,14 @@
   const dailyBtn = document.createElement('button');
   dailyBtn.className = 'st-daily-btn'; dailyBtn.id = 'dailyBtn'; dailyBtn.dataset.t = 'dailyBtn';
   dailyBtn.addEventListener('click', openDaily);
-  // beside "Battle a friend" (made by online.js), the two side by side
-  setTimeout(() => {
-    const fb = document.getElementById('friendBtn'), pair = document.createElement('div');
+  // in its own row under the start buttons, just above the line of keys (that line is in the page
+  // itself, so this does not depend on when online.js builds its row)
+  {
+    const pair = document.createElement('div');
     pair.className = 'st-pair';
-    if (fb) { fb.insertAdjacentElement('beforebegin', pair); pair.appendChild(fb); } else $('startBtn').insertAdjacentElement('afterend', pair);
+    document.querySelector('#startScreen .keys').insertAdjacentElement('beforebegin', pair);
     pair.appendChild(dailyBtn); dailyBtn.textContent = WM.t('dailyBtn');
-  }, 0);
+  }
   // a daily battle won: keep the best time here and send it to the shared table
   async function dailyResult(g) {
     const d = daily, t = Math.round(g.time * 10) / 10, loc = dailyLocal(), dailySteps = rec ? rec.steps : 0;

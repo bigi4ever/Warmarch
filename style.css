@@ -509,7 +509,8 @@ button, canvas { -webkit-tap-highlight-color: transparent; }
 .dp-board li span { flex: 1; text-align: start; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dp-empty, .dp-off { color: #7a6a92; margin: 4px 0; font-size: 13px; }
 @media (max-height: 500px) { .dp-box { padding: 6px 12px 8px; font-size: 12.5px; } .dp-box h2 { font-size: 20px; } .dp-row { margin: 5px 0 4px; } }
-#startScreen .st-pair { display: flex; gap: 12px; align-items: center; }
+#startScreen .st-pair { display: flex; gap: 12px; align-items: center; justify-content: center; margin-top: 16px; }
+@media (max-height: 500px) { #startScreen .st-pair { margin-top: 10px; } }
 
 /* online: quick chat and rating (added by the online session) */
 /* bottom corner, away from the top-centre badges and the panel; the right-side player gets the right corner */
