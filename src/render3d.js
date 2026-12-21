@@ -592,6 +592,24 @@
     if (opts.ribs) for (let i = 0; i < 4; i++) out.push(P('box', '#e6dfc8', -0.3 + i * 0.2, 1.08, 0, 0.06, 0.6, 0.6, 0, 0, 0, 'body'));
     return out;
   }
+  // broad feathered wings: an inner wing, long flight feathers overlapping like a closed fan, and a row
+  // of short coverts over their roots. Every part sits at the shoulder's height (y 1.2), because a wing
+  // flaps around each part's own height. k stretches the feathers (a vulture's are longer and ragged).
+  function featherWings(out, inner, f1, f2, k) {
+    for (const [zs, a] of [[-1, 'wingL'], [1, 'wingR']]) {
+      out.push(P('cap', inner, 0.04, 1.2, zs * 0.62, 0.56, 0.72, 0.08, Math.PI / 2, 0, 0, a));
+      for (let i = 0; i < 7; i++) {
+        const rz = 0.08 + i * 0.12, len = (0.98 - i * 0.05) * k * (k > 1 && i % 2 ? 0.9 : 1), root = [0.24 - i * 0.085, 1.2, zs * 0.86];
+        const dx = -Math.sin(rz), dz = Math.cos(rz) * zs;
+        out.push(P('cap', i % 2 ? f2 : f1, root[0] + dx * len / 2, 1.2, root[2] + dz * len / 2, 0.3, len, 0.05, Math.PI / 2, 0, zs * rz, a));
+      }
+      for (let i = 0; i < 4; i++) {
+        const rz = 0.1 + i * 0.18, len = 0.42, root = [0.2 - i * 0.12, 1.2, zs * 0.78];
+        const dx = -Math.sin(rz), dz = Math.cos(rz) * zs;
+        out.push(P('cap', inner, root[0] + dx * len / 2, 1.2, root[2] + dz * len / 2, 0.3, len, 0.07, Math.PI / 2, 0, zs * rz, a));
+      }
+    }
+  }
   function flyer(kind, pal) {
     // body, head and big wings; drawn lifted off the ground
     const out = [];
@@ -618,33 +636,30 @@
         out.push(P('sph', Td, -0.86, 0.52, z * 1.1, 0.2, 0.15, 0.17, 0, 0, 0, 'body'));
         for (const dz of [-0.05, 0, 0.05]) out.push(P('cone', '#2a2420', -0.78, 0.47, z * 1.1 + dz, 0.035, 0.11, 0.035, 0, 0, -2.2, 'body')); // its claws
       }
-      // wings: a broad inner wing, then long flight feathers fanned back (all at the shoulder's height,
-      // which is where a wing flaps from)
-      for (const [zs, a] of [[-1, 'wingL'], [1, 'wingR']]) {
-        out.push(P('cap', F1, 0.04, 1.2, zs * 0.62, 0.56, 0.72, 0.08, Math.PI / 2, 0, 0, a));
-        // long flight feathers, overlapping like a closed fan, then a row of short coverts over their roots
-        for (let i = 0; i < 7; i++) {
-          const rz = 0.08 + i * 0.12, len = 0.98 - i * 0.05, root = [0.24 - i * 0.085, 1.2, zs * 0.86];
-          const dx = -Math.sin(rz), dz = Math.cos(rz) * zs;
-          out.push(P('cap', i % 2 ? F2 : F1, root[0] + dx * len / 2, 1.2, root[2] + dz * len / 2, 0.3, len, 0.05, Math.PI / 2, 0, zs * rz, a));
-        }
-        for (let i = 0; i < 4; i++) {
-          const rz = 0.1 + i * 0.18, len = 0.42, root = [0.2 - i * 0.12, 1.2, zs * 0.78];
-          const dx = -Math.sin(rz), dz = Math.cos(rz) * zs;
-          out.push(P('cap', F1, root[0] + dx * len / 2, 1.2, root[2] + dz * len / 2, 0.3, len, 0.07, Math.PI / 2, 0, zs * rz, a));
-        }
-      }
+      featherWings(out, F1, F2, F1, 1);
       // the lion's tail, from inside the haunch down to a dark tuft; it swings from its root
       const R = [-0.72, 1.02, 0], M = [-1.12, 0.86, 0], E = [-1.3, 0.58, 0];
       const tl = (p) => { p[11] += '@'; p[13] = [R[0] + 0.75, R[1] - 1.1, 0, 1]; return p; };
       out.push(tl(limb('cap', Tw, R, M, 0.12, 'tail')), tl(limb('cap', Tw, M, E, 0.1, 'tail')));
       out.push(tl(P('sph', Tw, M[0], M[1], 0, 0.12, 0.12, 0.12, 0, 0, 0, 'tail')), tl(P('sph', '#6b4a2a', E[0] - 0.03, E[1] - 0.06, 0, 0.2, 0.26, 0.2, 0, 0, 0.3, 'tail')));
     } else {
-      out.push(P('box', '#3a2c2a', 0, 1.0, 0, 1.2, 0.56, 0.56, 0, 0, 0, 'body'), P('box', '#e6dfc8', 0.62, 1.22, 0, 0.3, 0.3, 0.42, 0, 0, 0, 'body'), P('sph', '#c98a7a', 0.86, 1.4, 0, 0.3, 0.3, 0.3, 0, 0, 0, 'body'), P('cone', '#e8c866', 1.06, 1.36, 0, 0.1, 0.24, 0.1, 0, 0, -Math.PI / 2, 'body'));
-      out.push(P('box', '#4a3a34', -0.05, 1.18, -0.75, 0.62, 0.05, 1.0, 0, 0.25, 0, 'wingL'), P('box', '#4a3a34', -0.05, 1.18, 0.75, 0.62, 0.05, 1.0, 0, -0.25, 0, 'wingR'));
-      out.push(P('box', '#2e2420', -0.22, 1.19, -1.32, 0.45, 0.05, 0.42, 0, 0.5, 0, 'wingL'), P('box', '#2e2420', -0.22, 1.19, 1.32, 0.45, 0.05, 0.42, 0, -0.5, 0, 'wingR'));
+      // a vulture: dark brown feathered body, white ruff, long bald pink neck and head, hooked beak,
+      // grey talons, a short fanned tail, and long dark ragged wings
+      const B = '#3a2c2a', Bd = '#2a201e', Ru = '#e6dfc8', Sk = '#c98a7a', Bk = '#d8c890';
+      out.push(P('cap', B, -0.1, 1.0, 0, 0.62, 1.3, 0.56, 0, 0, Math.PI / 2, 'body'));             // body
+      out.push(P('sph', Bd, 0.32, 1.02, 0, 0.6, 0.6, 0.56, 0, 0, 0, 'body'));                      // breast
+      out.push(P('sph', Ru, 0.5, 1.2, 0, 0.5, 0.42, 0.56, 0, 0, -0.4, 'body'));                    // white ruff
+      out.push(limb('cap', Sk, [0.56, 1.24, 0], [0.84, 1.5, 0], 0.17, 'body'));                    // bald neck
+      out.push(P('sph', Sk, 0.92, 1.52, 0, 0.3, 0.27, 0.26, 0, 0, 0, 'body'));                     // bald head
+      out.push(P('cone', Bk, 1.13, 1.47, 0, 0.13, 0.28, 0.12, 0, 0, -Math.PI / 2 - 0.35, 'body')); // hooked beak
+      for (const z of [-0.11, 0.11]) out.push(P('sph', '#14121a', 0.98, 1.57, z, 0.06, 0.06, 0.04, 0, 0, 0, 'body'));
+      for (let i = -2; i <= 2; i++) out.push(P('cap', Bd, -0.82, 1.02, i * 0.1, 0.16, 0.6, 0.05, Math.PI / 2, 0, Math.PI / 2 + i * 0.25, 'body')); // tail fan
+      for (const z of [-0.14, 0.14]) {
+        out.push(limb('cap', '#8a8478', [0.18, 0.82, z], [0.3, 0.54, z], 0.1, 'body'));
+        for (const dz of [-0.05, 0, 0.05]) out.push(P('cone', '#2a2420', 0.36, 0.5, z + dz, 0.04, 0.13, 0.04, 0, 0, -2.2, 'body'));
+      }
+      featherWings(out, '#4a3a34', '#2e2420', '#241c1a', 1.12);
     }
-    if (kind !== 'gryphon') for (const z of [-0.18, 0.18]) out.push(P('box', '#5a4a3a', 0.2, 0.56, z, 0.1, 0.5, 0.1, 0, 0, 0.3, 'body'));
     return out;
   }
   function siege(fac) {
@@ -705,17 +720,28 @@
     let parts;
     if (sp.siege) parts = siege(sp.fac);
     else if (sp.ghost) {
+      // a hooded wraith: a robe that thins into tattered wisps, an empty hood with glowing eyes, and
+      // ragged sleeves reaching out with bony fingers
+      const Ro = '#55627e', Rd = '#3c4660', Vo = '#12141e', Bo = '#cfe8ff';
       parts = [
-        P('cone', '#55627e', 0, 0.9, 0, 0.9, 1.5, 0.9, Math.PI, 0, 0, 'body'),
-        P('cone', '#3c4660', 0, 1.9, 0, 0.62, 0.7, 0.62, 0, 0, 0, 'body'),
-        P('sph', '#1c2030', 0.06, 1.66, 0, 0.36, 0.38, 0.36, 0, 0, 0, 'body'),
-        P('box', '#b6ffe0', 0.22, 1.7, -0.08, 0.05, 0.06, 0.06, 0, 0, 0, 'body', 'glow'),
-        P('box', '#b6ffe0', 0.22, 1.7, 0.08, 0.05, 0.06, 0.06, 0, 0, 0, 'body', 'glow'),
-        P('box', '#55627e', 0.2, 1.2, -0.38, 0.5, 0.12, 0.12, 0, 0, 0.3, 'armL'),
-        P('box', '#55627e', 0.2, 1.2, 0.38, 0.5, 0.12, 0.12, 0, 0, 0.3, 'armR'),
-        P('cone', '#cfe8ff', 0.5, 1.28, 0.38, 0.06, 0.24, 0.06, 0, 0, -1.6, 'armR'),
-        P('cone', '#cfe8ff', 0.5, 1.28, -0.38, 0.06, 0.24, 0.06, 0, 0, -1.6, 'armL'),
+        P('cap', Ro, 0, 1.36, 0, 0.62, 0.8, 0.56, 0, 0, 0, 'body'),                                // chest of the robe
+        P('cone', Ro, 0, 0.86, 0, 0.78, 1.1, 0.74, Math.PI, 0, 0, 'body'),                         // skirt, narrowing downward
+        P('sph', Rd, 0, 1.86, 0, 0.5, 0.52, 0.48, 0, 0, 0, 'body'),                                // hood
+        P('cone', Rd, -0.2, 2.08, 0, 0.2, 0.36, 0.2, 0, 0, 0.9, 'body'),                           // its point, falling back
+        P('sph', Vo, 0.16, 1.82, 0, 0.3, 0.36, 0.34, 0, 0, 0, 'body'),                             // the dark inside
+        P('sph', '#b6ffe0', 0.33, 1.86, -0.08, 0.05, 0.035, 0.05, 0, 0, 0, 'body', 'glow'),
+        P('sph', '#b6ffe0', 0.33, 1.86, 0.08, 0.05, 0.035, 0.05, 0, 0, 0, 'body', 'glow'),
+        P('cap', Rd, 0, 1.6, 0, 0.7, 0.16, 0.62, 0, 0, 0, 'body'),                                 // shoulders of the cloak
       ];
+      for (let i = 0; i < 7; i++) {                                                                 // tattered strips, fading into wisps
+        const a = i / 7 * Math.PI * 2, r = 0.18, len = 0.62 + (i % 3) * 0.14;
+        parts.push(P('cone', i % 2 ? Rd : Ro, Math.cos(a) * r, 0.98 - len / 2, Math.sin(a) * r, 0.14, len, 0.08, Math.PI + Math.sin(a) * 0.25, a, -Math.cos(a) * 0.25, 'body'));
+      }
+      for (const [zs, a] of [[-1, 'armL'], [1, 'armR']]) {                                          // sleeves, then bony fingers
+        const sh = [0.02, 1.5, zs * 0.34], el = [0.3, 1.34, zs * 0.42], wr = [0.52, 1.24, zs * 0.42];
+        parts.push(limb('cap', Ro, sh, el, 0.24, a), limb('cone', Ro, el, wr, 0.26, a));
+        for (const dz of [-0.06, 0, 0.06]) parts.push(limb('cone', Bo, [wr[0] - 0.02, wr[1], wr[2] + dz], [wr[0] + 0.2, wr[1] - 0.08, wr[2] + dz * 1.4], 0.04, a));
+      }
     } else if (sp.mount) {
       const [c, mane, eyes, cloth, wolf, ribs] = sp.mount;
       parts = horse(c, mane, eyes, { cloth, wolf, ribs }).concat(shift(person(Object.assign({}, sp, { mounted: true })), -0.05, 0.65, 0, 0.95));
@@ -1193,7 +1219,7 @@
       if (typeof c === 'string') c = team[c];
       let r = c.r, g = c.g, b = c.b;
       if (st.tint) { r = r * 0.35 + st.tint.r * 0.65; g = g * 0.35 + st.tint.g * 0.65; b = b * 0.35 + st.tint.b * 0.65; }
-      if (st.flash) { r = r * 0.4 + 0.6; g = g * 0.4 + 0.6; b = b * 0.4 + 0.6; }
+      if (st.flash) { r = r * 0.92 + 0.08; g *= 0.92; b *= 0.92; } // a light red wash, so the unit's own colours still show
       put(p.geo, p.kind, mOut, r, g, b);
     }
   }
