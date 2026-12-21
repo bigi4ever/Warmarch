@@ -61,7 +61,7 @@ async function settle(a, b) {
 async function pair(pids) {
   pids = pids || [];
   const code = await WM.RoomClient.create();
-  const a = client(code, { pid: pids[0] }); await sleep(400);
+  const a = client(code, { pid: pids[0] }); while (a.side == null) await sleep(50);
   const b = client(code, { pid: pids[1] });
   while (!(a.g && b.g && a.net.peer && b.net.peer)) await sleep(50);
   a.net.send({ k: 'start', seed: 777, f: ['kingdom', 'undead'], v: WM.NET_VERSION }); // marks the battle started on the server
@@ -107,7 +107,7 @@ async function pair(pids) {
   console.log('3. different versions are kept apart');
   {
     const code = await WM.RoomClient.create();
-    const a = client(code, { noGame: true }); await sleep(400);
+    const a = client(code, { noGame: true }); while (a.side == null) await sleep(50);
     const v = WM.NET_VERSION; WM.NET_VERSION = v + '-other';
     const b = client(code, { noGame: true }); WM.NET_VERSION = v;
     await sleep(1500);
@@ -118,8 +118,8 @@ async function pair(pids) {
   console.log('4. leaving the room before the battle frees the seat');
   {
     const code = await WM.RoomClient.create();
-    const a = client(code, { noGame: true }); await sleep(400);
-    const b = client(code, { noGame: true }); await sleep(800);
+    const a = client(code, { noGame: true }); while (a.side == null) await sleep(50);
+    const b = client(code, { noGame: true }); while (b.side == null) await sleep(50); await sleep(300);
     const full = await WM.RoomClient.info(code);
     b.net.send({ k: 'bye' }); await sleep(800);
     const after = await WM.RoomClient.info(code);
@@ -187,14 +187,14 @@ async function pair(pids) {
     console.log('9. a full battle (over 60 s) is rated');
     const pa = uid(), pb = uid();
     const { a, b } = await pair([pa, pb]);
-    await run([a, b], 64);
+    await run([a, b], 75);
     b.ls.local({ t: 'quit' }); b.ls.flush(b.ls.sent + 1);
     await run([a, b], 4);
     for (const c of [a, b]) c.net.send({ k: 'end', winner: c.g.over ? c.g.over.winner : -1 });
     for (let k = 0; k < 40 && !(a.ratedMsg && b.ratedMsg); k++) await sleep(250);
     const ra = await WM.RoomClient.rating(pa), rb = await WM.RoomClient.rating(pb);
     ok(a.rated && a.rated.d[0] === 16 && a.rated.d[1] === -16 && ra.rating === 1016 && rb.rating === 984 && ra.wins === 1 && rb.games === 1,
-      `winner +${a.rated && a.rated.d[0]}, loser ${a.rated && a.rated.d[1]}; stored ${ra.rating} / ${rb.rating}`);
+      `winner +${a.rated && a.rated.d[0]}, loser ${a.rated && a.rated.d[1]}; stored ${ra.rating} / ${rb.rating}${a.ratedMsg && a.ratedMsg.none ? ' — unrated: ' + a.ratedMsg.why + ', turns ' + a.ls.turn : ''}`);
     a.net.close(); b.net.close();
   }
 
