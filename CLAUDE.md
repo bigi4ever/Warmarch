@@ -45,6 +45,17 @@ An original browser lane-battle base-builder. Plain JavaScript, no build step. T
 - `buzz(pattern)` in `src/main.js` vibrates the phone (skipped when sound is muted): a building finishes, your keep is hit (at most every 1.5 s), victory or defeat.
 - Buildings under construction show scaffolding, dust and hammer sparks. A dust ring bursts when they finish.
 
+## Features added in v74
+- **Speed:** one tap on the speed button flips ×1/×2 (the S key also reaches ×3). A pulsing badge on the battlefield shows the speed; tapping it goes back to ×1. Online is always ×1.
+- **Replay:** the end screen's "Replay" button replays the last offline battle from its seed and command log (`lastBattle`, `replay` in `src/main.js`), fast (×4), with no fog and no player input. The camera follows the fighting unless the player drags (then it waits 4 s). Skip returns to the end screen.
+- **Long press (480 ms)** on a soldier or building on the map, or on a build card in the dock, opens a card (`#infoCard`, `infoHtml`): numbers, what it is strong against (`WM.COUNTERS`) and weak against. Any next touch closes it.
+- **Auto graphics** (`R3.gfx = 'auto'`, the default): `R3.q` is the level actually drawn. Frame rate is measured in 3 s windows; two slow ones (< 40 fps) step down, a long run of smooth ones steps back up (at most twice).
+- **Dynamic music** (`src/music.js`): calm music is softer and muffled, a fierce battle opens it up and speeds it up slightly; synthesized war drums come in above a third of the heat. Heat comes from `musicHeat()` in `src/main.js`.
+- **Weather** (`R3.weather`: clear, rain, fog, snow) is drawn for each battle, for looks only. Force it with `?wx=rain` in the URL. The time of day was already there (a full day is 10 minutes).
+- **Daily challenge:** a gold button beside "Battle a friend". The UTC date hashes to the seed, both peoples, difficulty, map theme and weather (`dailyInfo`), so everyone plays the same battle. Best time is kept in `localStorage['wm-daily']`. The shared table uses `GET/POST ${WM.SERVER}/daily` and falls back to the local time when the server has no such endpoint.
+- **Player identity:** `WM.player()` returns `{pid, name}` from `localStorage['wm-pid']` / `['wm-name']`. The online rating (Elo, server side) uses the same `wm-pid`.
+- **Online quick chat and rating** were added by the online session (in `src/online.js` and `server/`).
+
 ## Saved battles (vs the computer)
 - A save is the seed plus the player's commands with the step each came at (`localStorage['wm-save']`). Resuming replays them all, because the simulation and the AI are deterministic.
 - The save holds a checksum to compare after the replay. It is dropped when the `.ver` label differs, so every release invalidates old saves.
