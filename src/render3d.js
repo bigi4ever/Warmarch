@@ -596,20 +596,55 @@
     // body, head and big wings; drawn lifted off the ground
     const out = [];
     if (kind === 'gryphon') {
-      out.push(P('box', '#c89a58', 0, 1.0, 0, 1.3, 0.6, 0.6, 0, 0, 0, 'body'), P('sph', '#f2ece0', 0.78, 1.36, 0, 0.5, 0.5, 0.46, 0, 0, 0, 'body'), P('cone', '#ffcc33', 1.06, 1.32, 0, 0.14, 0.3, 0.14, 0, 0, -Math.PI / 2, 'body'));
-      // a lion's tail: from inside the body, curving down to a dark tuft; it swings from its root
-      const R = [-0.58, 1.06, 0], M = [-1.02, 0.9, 0], E = [-1.22, 0.62, 0];
+      // an eagle in front (white head, hooked beak, feathered chest, yellow talons), a lion behind
+      // (tawny body, haunches, paws, tufted tail), and broad feathered wings
+      const Tw = '#c89a58', Td = '#a87a40', W = '#f2ece0', Y = '#f2b630', F1 = '#efe4c8', F2 = '#cdb88c';
+      out.push(P('cap', Tw, -0.12, 1.0, 0, 0.6, 1.3, 0.56, 0, 0, Math.PI / 2, 'body'));            // lion body
+      out.push(P('sph', Tw, -0.55, 0.98, 0, 0.6, 0.58, 0.56, 0, 0, 0, 'body'));                    // haunch
+      out.push(P('sph', W, 0.4, 1.08, 0, 0.64, 0.66, 0.58, 0, 0, 0, 'body'));                      // feathered chest
+      out.push(limb('cap', W, [0.48, 1.14, 0], [0.8, 1.44, 0], 0.36, 'body'));                     // neck
+      out.push(P('head', W, 0.88, 1.52, 0, 0.42, 0.4, 0.36, 0, 0, 0, 'body'));                     // head
+      for (const z of [-0.1, 0.1]) out.push(P('cone', W, 0.7, 1.66, z, 0.08, 0.26, 0.06, 0, 0, 1.75, 'body')); // feather tufts
+      out.push(P('cone', Y, 1.14, 1.47, 0, 0.17, 0.34, 0.15, 0, 0, -Math.PI / 2 - 0.3, 'body'));   // hooked beak
+      for (const z of [-0.13, 0.13]) {
+        out.push(P('sph', '#14121a', 1.0, 1.58, z, 0.08, 0.08, 0.05, 0, 0, 0, 'body'));            // eye
+        out.push(P('box', '#e8d8b0', 1.0, 1.64, z * 1.02, 0.16, 0.04, 0.05, 0, 0, -0.25, 'body')); // brow
+      }
+      // legs tucked for flight: eagle talons in front, lion paws behind
+      for (const z of [-0.14, 0.14]) {
+        out.push(limb('cap', Y, [0.42, 0.86, z], [0.6, 0.56, z], 0.11, 'body'));
+        for (const dz of [-0.05, 0, 0.05]) out.push(P('cone', '#2a2420', 0.68, 0.52, z + dz, 0.04, 0.14, 0.04, 0, 0, -2.2, 'body'));
+        out.push(limb('cap', Tw, [-0.55, 0.86, z * 1.1], [-0.82, 0.56, z * 1.1], 0.17, 'body'));
+        out.push(P('sph', Td, -0.86, 0.52, z * 1.1, 0.2, 0.15, 0.17, 0, 0, 0, 'body'));
+        for (const dz of [-0.05, 0, 0.05]) out.push(P('cone', '#2a2420', -0.78, 0.47, z * 1.1 + dz, 0.035, 0.11, 0.035, 0, 0, -2.2, 'body')); // its claws
+      }
+      // wings: a broad inner wing, then long flight feathers fanned back (all at the shoulder's height,
+      // which is where a wing flaps from)
+      for (const [zs, a] of [[-1, 'wingL'], [1, 'wingR']]) {
+        out.push(P('cap', F1, 0.04, 1.2, zs * 0.62, 0.56, 0.72, 0.08, Math.PI / 2, 0, 0, a));
+        // long flight feathers, overlapping like a closed fan, then a row of short coverts over their roots
+        for (let i = 0; i < 7; i++) {
+          const rz = 0.08 + i * 0.12, len = 0.98 - i * 0.05, root = [0.24 - i * 0.085, 1.2, zs * 0.86];
+          const dx = -Math.sin(rz), dz = Math.cos(rz) * zs;
+          out.push(P('cap', i % 2 ? F2 : F1, root[0] + dx * len / 2, 1.2, root[2] + dz * len / 2, 0.3, len, 0.05, Math.PI / 2, 0, zs * rz, a));
+        }
+        for (let i = 0; i < 4; i++) {
+          const rz = 0.1 + i * 0.18, len = 0.42, root = [0.2 - i * 0.12, 1.2, zs * 0.78];
+          const dx = -Math.sin(rz), dz = Math.cos(rz) * zs;
+          out.push(P('cap', F1, root[0] + dx * len / 2, 1.2, root[2] + dz * len / 2, 0.3, len, 0.07, Math.PI / 2, 0, zs * rz, a));
+        }
+      }
+      // the lion's tail, from inside the haunch down to a dark tuft; it swings from its root
+      const R = [-0.72, 1.02, 0], M = [-1.12, 0.86, 0], E = [-1.3, 0.58, 0];
       const tl = (p) => { p[11] += '@'; p[13] = [R[0] + 0.75, R[1] - 1.1, 0, 1]; return p; };
-      out.push(tl(limb('cap', '#c89a58', R, M, 0.12, 'tail')), tl(limb('cap', '#c89a58', M, E, 0.1, 'tail')));
-      out.push(tl(P('sph', '#c89a58', M[0], M[1], 0, 0.12, 0.12, 0.12, 0, 0, 0, 'tail')), tl(P('sph', '#6b4a2a', E[0] - 0.03, E[1] - 0.06, 0, 0.2, 0.26, 0.2, 0, 0, 0.3, 'tail')));
-      out.push(P('box', '#efe4c8', -0.05, 1.18, -0.72, 0.6, 0.05, 0.95, 0, 0.25, 0, 'wingL'), P('box', '#efe4c8', -0.05, 1.18, 0.72, 0.6, 0.05, 0.95, 0, -0.25, 0, 'wingR'));
-      out.push(P('box', '#d8c8a0', -0.2, 1.19, -1.25, 0.42, 0.05, 0.4, 0, 0.5, 0, 'wingL'), P('box', '#d8c8a0', -0.2, 1.19, 1.25, 0.42, 0.05, 0.4, 0, -0.5, 0, 'wingR'));
+      out.push(tl(limb('cap', Tw, R, M, 0.12, 'tail')), tl(limb('cap', Tw, M, E, 0.1, 'tail')));
+      out.push(tl(P('sph', Tw, M[0], M[1], 0, 0.12, 0.12, 0.12, 0, 0, 0, 'tail')), tl(P('sph', '#6b4a2a', E[0] - 0.03, E[1] - 0.06, 0, 0.2, 0.26, 0.2, 0, 0, 0.3, 'tail')));
     } else {
       out.push(P('box', '#3a2c2a', 0, 1.0, 0, 1.2, 0.56, 0.56, 0, 0, 0, 'body'), P('box', '#e6dfc8', 0.62, 1.22, 0, 0.3, 0.3, 0.42, 0, 0, 0, 'body'), P('sph', '#c98a7a', 0.86, 1.4, 0, 0.3, 0.3, 0.3, 0, 0, 0, 'body'), P('cone', '#e8c866', 1.06, 1.36, 0, 0.1, 0.24, 0.1, 0, 0, -Math.PI / 2, 'body'));
       out.push(P('box', '#4a3a34', -0.05, 1.18, -0.75, 0.62, 0.05, 1.0, 0, 0.25, 0, 'wingL'), P('box', '#4a3a34', -0.05, 1.18, 0.75, 0.62, 0.05, 1.0, 0, -0.25, 0, 'wingR'));
       out.push(P('box', '#2e2420', -0.22, 1.19, -1.32, 0.45, 0.05, 0.42, 0, 0.5, 0, 'wingL'), P('box', '#2e2420', -0.22, 1.19, 1.32, 0.45, 0.05, 0.42, 0, -0.5, 0, 'wingR'));
     }
-    for (const z of [-0.18, 0.18]) out.push(P('box', '#5a4a3a', 0.2, 0.56, z, 0.1, 0.5, 0.1, 0, 0, 0.3, 'body'));
+    if (kind !== 'gryphon') for (const z of [-0.18, 0.18]) out.push(P('box', '#5a4a3a', 0.2, 0.56, z, 0.1, 0.5, 0.1, 0, 0, 0.3, 'body'));
     return out;
   }
   function siege(fac) {

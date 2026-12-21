@@ -43,6 +43,7 @@ An original browser lane-battle base-builder. Plain JavaScript, no build step. T
 - Riders (`model.ride`): their arms hold the reins and only bounce with the gallop. Their legs straddle the mount (`person` with `mounted`).
 - The wolf's back half is shortened by `R3.wolfBack` (0.72, the owner's choice). The undead death rider's horse is plain black with green eyes: the owner turned down both the white ribs and a full skeleton horse.
 - `test/attach.js` checks tails too (since v80; the gryphon now has a lion's tail swinging from its root).
+- The gryphon (`flyer('gryphon')`, v81): an eagle's front (white head, plain yellow beak with no extra tip, which the owner turned down), a lion's body with tail, talons in front and clawed paws behind, and wings of overlapping feathers. Wing parts must sit at the shoulder's height (y 1.2): a wing flaps around each part's own y.
 
 ## Battle feel
 - `R3.timeScale` slows the 3D effects (not the simulation). `R3.bigShake(k)` shakes the camera. `R3.lastFall` is the last building that fell.
