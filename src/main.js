@@ -40,6 +40,7 @@
   const pending = new Map();
   const pendKey = (cmd) => (cmd.t === 'up' || cmd.t === 'sell' || cmd.t === 'res' ? cmd.t + ':' + (cmd.id || cmd.k) : null);
   function act(cmd) {
+    if (replay) return; // watching a replay: the battle plays itself
     if (online) {
       const k = pendKey(cmd), now = performance.now();
       if (k) { if (now - (pending.get(k) || -1e9) < 1500) return; pending.set(k, now); }
@@ -158,8 +159,80 @@
       const c = btn.querySelector('canvas').getContext('2d');
       c.scale(1.45, 1.45);
       WM.drawBuildingSprite(c, btn.dataset.k, me(), 41, 54, 0.82, null, fac);
-      btn.addEventListener('click', () => { WM.Sound.play('click'); choose(btn.dataset.k); });
+      btn.addEventListener('click', () => { if (lpFired) { lpFired = false; return; } WM.Sound.play('click'); choose(btn.dataset.k); });
+      btn.addEventListener('pointerdown', (e) => armLongPress(e, () => showInfo({ key: btn.dataset.k, side: me() }, e)));
+      for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) btn.addEventListener(ev, cancelLongPress);
+      btn.addEventListener('contextmenu', (e) => e.preventDefault());
     }
+  }
+
+  // ---- long press: a card about a soldier or a building -----------------------------------
+  // what it is, its numbers, what it beats and what beats it
+  let lpTimer = 0, lpFired = false;
+  function armLongPress(e, fire) {
+    cancelLongPress(); lpFired = false;
+    if (e.button === 2) return;
+    lpTimer = setTimeout(() => { lpTimer = 0; lpFired = true; fire(); }, 480);
+  }
+  function cancelLongPress() { if (lpTimer) { clearTimeout(lpTimer); lpTimer = 0; } }
+  const ROLE_KEY = {}; for (const [k, r] of Object.entries(WM.ROLES)) ROLE_KEY[r] = k;
+  function infoHtml(sub) {
+    const g = game, side = sub.side != null ? sub.side : me(), fac = g ? g.sides[side].faction : WM.playerFaction;
+    const b = sub.b, key = b ? b.type : sub.key, def = key && WM.BUILDINGS[key];
+    const ut = sub.u ? sub.u.type : def && def.unit ? WM.unitFor(fac, key) : null;
+    const lvl = sub.u ? sub.u.level : b ? b.level || 1 : 1, m = WM.TIER_MULT[lvl - 1] || 1;
+    const stat = (i, v) => `<span>${i} <b>${v}</b></span>`;
+    let h = '';
+    if (ut) {
+      const u = WM.UNITS[ut], role = u.role;
+      const hp = sub.u ? `${Math.ceil(sub.u.hp)}/${Math.round(sub.u.maxHp)}` : Math.round(u.hp * m);
+      h += `<h4>${WM.uName(ut, lvl)}${lvl > 1 ? ' ' + '★'.repeat(lvl - 1) : ''}</h4>`;
+      h += `<div class="ic-sub">${WM.fName(fac)} · ${WM.t('role_' + role)}${b ? ' · ' + WM.bName(key, fac) : ''}</div>`;
+      h += `<div class="ic-stats">${stat('❤️', hp)}${stat('⚔️', Math.round(u.dmg * m))}${stat('🎯', u.range)}${stat('👟', u.speed)}${stat('🛡️', u.armor)}</div>`;
+      const good = Object.entries(u.vs || {}).map(([r, x]) => `\u2068${WM.t('role_' + r)} ×${x}\u2069`);
+      if (u.vsBuilding) good.push(`\u2068${WM.t('icBuildings')} ×${u.vsBuilding}\u2069`);
+      const bad = Object.entries(WM.COUNTERS).filter(([, c]) => c[role]).map(([r, c]) => `\u2068${WM.t('role_' + r)} ×${c[role]}\u2069`);
+      if (good.length) h += `<div class="ic-good">💪 ${WM.t('strongVs')}: ${good.join(', ')}</div>`;
+      if (bad.length) h += `<div class="ic-bad">⚠️ ${WM.t('weakVs')}: ${bad.join(', ')}</div>`;
+      if (ROLE_KEY[role]) h += `<div class="ic-note">${WM.bDesc(ROLE_KEY[role], fac)}</div>`;
+    } else if (key === 'keep') {
+      h += `<h4>${side === me() ? WM.t('yourKeep') : WM.t('enemyKeep')}</h4><div class="ic-stats">${stat('❤️', Math.ceil(b.hp) + '/' + b.maxHp)}</div><div class="ic-note">${WM.t('keepHelp')}</div>`;
+    } else if (def) {
+      h += `<h4>${WM.bName(key, fac)}${lvl > 1 ? ' ' + '★'.repeat(lvl - 1) : ''}</h4>`;
+      const st = [];
+      if (b) st.push(stat('❤️', Math.ceil(b.hp) + '/' + b.maxHp)); else st.push(stat('🪙', def.cost));
+      if (def.defense) st.push(stat('⚔️', Math.round(def.defense.dmg * m)), stat('🎯', def.defense.range));
+      if (def.income) st.push(stat('🪙', '+' + def.income[lvl - 1]));
+      h += `<div class="ic-stats">${st.join('')}</div><div class="ic-note">${WM.bDesc(key, fac)}</div>`;
+    }
+    return h;
+  }
+  function showInfo(sub, e) {
+    const h = infoHtml(sub); if (!h) return;
+    const card = $('infoCard'), st = $('stage').getBoundingClientRect();
+    card.innerHTML = h; card.classList.remove('hidden'); buzz(15);
+    const w = card.offsetWidth, ht = card.offsetHeight;
+    let x = e.clientX - st.left - w / 2, y = e.clientY - st.top - ht - 24;
+    if (y < 6) y = Math.min(st.height - ht - 6, e.clientY - st.top + 24);
+    x = Math.max(6, Math.min(st.width - w - 6, x)); y = Math.max(6, y);
+    card.style.left = x + 'px'; card.style.top = y + 'px';
+    clearTimeout(showInfo.t); showInfo.t = setTimeout(hideInfo, 7000);
+  }
+  function hideInfo() { $('infoCard').classList.add('hidden'); }
+  // any next touch closes it
+  window.addEventListener('pointerdown', () => { if (!lpTimer) hideInfo(); }, true);
+  // the soldier or building under a long press on the map
+  function infoAt(p) {
+    const g = game, mine = me();
+    let best = null, bd = 34;
+    for (const u of g.units) {
+      if (u.hp <= 0 || (u.side !== mine && !ui.noFog && !g.isVisible(u.x, u.y))) continue;
+      const d = Math.min(Math.hypot(u.x - p.x, u.y - p.y), p.hi ? Math.hypot(u.x - p.hi.x, u.y - p.hi.y) : 1e9);
+      if (d < bd) { bd = d; best = u; }
+    }
+    if (best) return { u: best, side: best.side };
+    const b = pick(p) || (p.hi && pick(p.hi));
+    return b ? { b, side: b.side } : null;
   }
 
   function choose(k) {
@@ -350,7 +423,7 @@
       // second finger: switch from dragging to pinch zoom
       const { d, mid } = pinchInfo();
       pinch = { d0: d, z0: view.zoom, w: toWorld(mid) };
-      drag.id = null; drag.moved = true;
+      drag.id = null; drag.moved = true; cancelLongPress();
       cv.setPointerCapture(e.pointerId);
       return;
     }
@@ -358,6 +431,7 @@
     drag.id = e.pointerId; drag.sx = e.clientX; drag.sy = e.clientY; drag.cam = view.camX; drag.camY = view.camY; drag.moved = false;
     drag.free = is3d() ? WM.R3.grab(view) : null; drag.px = canvasPx(e);
     cv.setPointerCapture(e.pointerId);
+    armLongPress(e, () => { const p = toWorld(e); if (is3d()) p.hi = toWorld(e, 1.0); const sub = infoAt(p); if (sub) showInfo(sub, e); else lpFired = false; });
   });
   cv.addEventListener('pointermove', (e) => {
     if (!game) return;
@@ -371,7 +445,8 @@
     if (drag.id === e.pointerId) {
       const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
       if (!drag.moved && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) {
-        drag.moved = true; // the selected building stays selected: its buttons ride along with it
+        drag.moved = true; cancelLongPress(); // the selected building stays selected: its buttons ride along with it
+        if (replay) replay.hold = 4; // a replay's camera lets the player look around for a while
       }
       if (drag.moved) {
         if (drag.free && is3d()) { const m = canvasPx(e); WM.R3.dragTo(view, drag.free, drag.px.x, drag.px.y, m.x, m.y, cv.width, cv.height); }
@@ -392,9 +467,11 @@
     endTouch(e);
     if (drag.id !== e.pointerId) return;
     drag.id = null; cv.classList.remove('grabbing');
+    cancelLongPress();
+    if (lpFired) { lpFired = false; return; } // the long press showed its card: no tap
     if (!drag.moved && game && !game.over && !paused) { const p = toWorld(e); if (is3d()) p.hi = toWorld(e, 1.0); tapAt(p, e.shiftKey); }
   });
-  cv.addEventListener('pointercancel', (e) => { endTouch(e); drag.id = null; cv.classList.remove('grabbing'); });
+  cv.addEventListener('pointercancel', (e) => { endTouch(e); drag.id = null; cv.classList.remove('grabbing'); cancelLongPress(); });
   cv.addEventListener('pointerleave', () => { if (drag.id == null) ui.hover = null; });
   cv.addEventListener('contextmenu', (e) => { e.preventDefault(); ui.placing = null; if (game) refreshPanel(true); });
   cv.addEventListener('wheel', (e) => {
@@ -426,6 +503,7 @@
     else if (e.key === 'x' || e.key === 'X' || e.key === 'Delete') doSell();
     else if (e.key === 'h' || e.key === 'H') goBase();
     else if (e.key === 'f' || e.key === 'F') goFront();
+    else if (e.key === 's' || e.key === 'S') setSpeed(SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]);
   });
   window.addEventListener('keyup', (e) => { keys[e.code] = false; });
   window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
@@ -479,7 +557,16 @@
     setTimeout(() => { if (!window.closed) { $('startScreen').classList.add('hidden'); $('byeScreen').classList.remove('hidden'); } }, 300);
   }));
   $('byeBack').addEventListener('click', () => { $('byeScreen').classList.add('hidden'); $('startScreen').classList.remove('hidden'); });
-  $('speedBtn').addEventListener('click', () => { if (online) return; speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]; $('speedBtn').textContent = speed + '×'; });
+  // one tap flips between normal and double speed; the S key also reaches triple. A badge on the
+  // battlefield says the game is running fast, so it is never forgotten
+  function setSpeed(v) {
+    speed = online ? 1 : v;
+    $('speedBtn').textContent = speed + '×';
+    $('speedBtn').classList.toggle('on', speed > 1);
+    const sb = $('speedBadge'); sb.textContent = '⏩ ×' + speed; sb.classList.toggle('hidden', speed === 1);
+  }
+  $('speedBtn').addEventListener('click', () => setSpeed(speed === 1 ? 2 : 1));
+  $('speedBadge').addEventListener('click', () => setSpeed(1));
   $('baseBtn').addEventListener('click', goBase);
   $('frontBtn').addEventListener('click', goFront);
   function syncMute() { $('muteBtn').textContent = WM.Sound.muted ? WM.t('soundOff') : WM.t('soundOn'); $('muteBtn').classList.toggle('on', !WM.Sound.muted); }
@@ -556,6 +643,7 @@
   $('rematchBtn').addEventListener('click', () => {
     // the same two peoples again, the same difficulty
     if (!game || online) return;
+    if (daily) { WM.Sound.play('click'); startDaily(); return; } // the daily battle again, the same as before
     const f = [game.sides[game.me].faction, game.sides[1 - game.me].faction];
     WM.Sound.play('click'); start({ factions: f });
   });
@@ -568,25 +656,29 @@
     // the enemy is a random people
     const foe = WM.FACTION_ORDER[Math.floor(Math.random() * WM.FACTION_ORDER.length)];
     online = opts.online || null;
-    if (WM.R3) { WM.R3.dz = 1; WM.R3.timeScale = 1; } // the start screen's close-up camera, the finale's slow motion
+    if (WM.R3) { WM.R3.dz = 1; WM.R3.timeScale = 1; if (!opts.replay && !opts.resume) WM.R3.pickWeather(); } // the start screen's close-up camera, the finale's slow motion
     finale = null;
     game = new WM.Game({ difficulty: opts.difficulty || difficulty, factions: opts.factions || [WM.playerFaction, foe], seed: opts.seed, me: opts.me || 0, pvp: !!online });
-    rec = online ? null : { steps: 0, cmds: [] }; // the player's commands, so the battle can be replayed later
-    if (!online && !opts.resume) clearSave();
+    daily = opts.daily || null;
+    if (!daily && dailyPrevTheme && WM.R3) { WM.R3.setTheme(dailyPrevTheme); dailyPrevTheme = null; } // back to the player's own map
+    replay = opts.replay ? { cmds: opts.replay.cmds, ci: 0, step: 0, hold: 0, camW: NaN } : null;
+    rec = online || replay ? null : { steps: 0, cmds: [] }; // the player's commands, so the battle can be replayed later
+    if (!online && !opts.resume && !replay) clearSave();
     ai = online ? null : new WM.AI(game, 1);
     useColors(game.me);
-    if (online) { speed = 1; $('speedBtn').textContent = '1×'; }
-    ui.placing = null; ui.selected = null;
+    setSpeed(replay ? 4 : 1);
+    ui.placing = null; ui.selected = null; ui.noFog = !!replay;
+    $('app').classList.toggle('replay', !!replay);
     WM.game = game; WM.ai = ai; WM.ui = ui; WM.view = view;
     running = true;
     setPaused(false);
     view.camX = game.me === 1 ? WM.W : 0; clampCam();
-    ui.placing = 'keep';
+    ui.placing = replay ? null : 'keep';
     $('startScreen').classList.add('hidden');
     $('endScreen').classList.add('hidden');
     buildCards();
     refreshPanel(true);
-    if (opts.resume) return;
+    if (opts.resume || replay) return;
     toast(WM.t('tStart'));
     tutStart(game);
   }
@@ -602,7 +694,7 @@
     if (!game || online || !rec || game.over || restoring || game.phase === 'setup') return;
     try {
       localStorage.setItem(SAVE_KEY, JSON.stringify({ v: codeVer(), seed: game.seed, diff: game.difficulty, fac: game.factions,
-        steps: rec.steps, cmds: rec.cmds, sum: WM.checksum(game), t: Math.floor(game.time) }));
+        steps: rec.steps, cmds: rec.cmds, sum: WM.checksum(game), t: Math.floor(game.time), daily }));
     } catch (e) { /* storage full or unavailable */ }
   }
   function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ignore */ } }
@@ -629,7 +721,7 @@
     const s = loadSave(); if (!s || restoring) return;
     WM.Sound.play('click');
     restoring = true;
-    start({ factions: s.fac, seed: s.seed, difficulty: s.diff, resume: true });
+    start({ factions: s.fac, seed: s.seed, difficulty: s.diff, resume: true, daily: s.daily && s.daily === today() ? s.daily : null });
     running = false; ui.placing = null;
     const g = game, a = ai, cmds = s.cmds;
     let i = 0, ci = 0;
@@ -657,6 +749,98 @@
     })();
   });
   for (const ev of ['visibilitychange', 'pagehide']) document.addEventListener(ev, () => { if (ev === 'pagehide' || document.hidden) saveGame(); });
+
+  // ---- daily challenge -------------------------------------------------------------------------
+  // Everyone gets the same battle each day (UTC): the same peoples, difficulty, map, weather and
+  // seed, so the same enemy moves. Win times go to a shared table on the server (or stay on this
+  // device when it cannot be reached).
+  WM.player = function () {
+    let pid = '', name = '';
+    try {
+      pid = localStorage.getItem('wm-pid') || '';
+      if (!/^[a-z0-9]{8,24}$/.test(pid)) { pid = ''; for (let i = 0; i < 12; i++) pid += Math.floor(Math.random() * 36).toString(36); localStorage.setItem('wm-pid', pid); }
+      name = localStorage.getItem('wm-name') || '';
+    } catch (e) { /* storage unavailable */ }
+    return { pid, name };
+  };
+  const today = () => new Date().toISOString().slice(0, 10);
+  const fmtT = (t) => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
+  function dailyInfo(d) {
+    let h = 2166136261;
+    for (const ch of 'warmarch-daily-' + d) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
+    h >>>= 0;
+    const F = WM.FACTION_ORDER, mine = F[h % F.length], foe = F[(F.indexOf(mine) + 1 + ((h >>> 5) & 1)) % F.length];
+    const th = WM.R3 && WM.R3.THEMES ? WM.R3.THEMES[(h >>> 9) % WM.R3.THEMES.length] : null;
+    const wx = ['clear', 'clear', 'rain', 'fog', 'snow'][(h >>> 13) % 5];
+    return { d, seed: h, fac: [mine, foe], diff: (h >>> 17) % 3 ? 'hard' : 'normal', theme: th, wx };
+  }
+  let daily = null; // the date of the daily battle being played
+  const dailyLocal = () => { try { return JSON.parse(localStorage.getItem('wm-daily') || '{}'); } catch (e) { return {}; } };
+  async function dailyFetch(d, post) {
+    const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 5000);
+    try {
+      const r = await fetch(WM.SERVER + '/daily' + (post ? '' : '?d=' + d), post ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(post), signal: ctl.signal } : { signal: ctl.signal });
+      if (!r.ok) return null;
+      const j = await r.json();
+      return j && Array.isArray(j.top) ? j : null;
+    } catch (e) { return null; } finally { clearTimeout(to); }
+  }
+  function boardHtml(top, pid) {
+    if (!top || !top.length) return `<p class="dp-empty">${WM.t('dailyNone')}</p>`;
+    const esc = (x) => String(x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+    return '<ol>' + top.slice(0, 10).map((e, i) => `<li class="${e.pid === pid ? 'me' : ''}"><i>${i + 1}</i><span>${esc(e.name || '?')}</span><b>${fmtT(e.time)}</b></li>`).join('') + '</ol>';
+  }
+  async function openDaily() {
+    WM.Sound.play('click');
+    const info = dailyInfo(today()), me_ = WM.player(), loc = dailyLocal();
+    const best = loc.d === info.d && loc.best ? loc.best : 0;
+    $('dailyMatch').innerHTML = `<b>${WM.fName(info.fac[0])}</b> ⚔️ <b>${WM.fName(info.fac[1])}</b> · ${WM.t(info.diff)}` +
+      `<br><small>${WM.t('dailyBest')}: ${best ? fmtT(best) : '–'}</small>`;
+    $('dailyName').placeholder = WM.t('yourName');
+    $('dailyName').value = me_.name;
+    $('dailyBoard').innerHTML = `<p class="dp-empty">…</p>`;
+    $('dailyPanel').classList.remove('hidden');
+    const r = await dailyFetch(info.d);
+    if ($('dailyPanel').classList.contains('hidden')) return;
+    const top = r ? r.top : best ? [{ name: me_.name || WM.t('you'), time: best, pid: me_.pid }] : [];
+    $('dailyBoard').innerHTML = (r ? '' : `<p class="dp-off">${WM.t('dailyOffline')}</p>`) + boardHtml(top, me_.pid);
+  }
+  function startDaily() {
+    const info = dailyInfo(today());
+    if (WM.R3 && info.theme && WM.R3.theme !== info.theme) { dailyPrevTheme = WM.R3.theme; WM.R3.setTheme(info.theme); }
+    start({ factions: info.fac, seed: info.seed, difficulty: info.diff, daily: info.d });
+    if (WM.R3) WM.R3.weather = info.wx;
+    toast(WM.t('dailyStart'));
+  }
+  let dailyPrevTheme = null;
+  $('dailyClose').addEventListener('click', () => $('dailyPanel').classList.add('hidden'));
+  $('dailyGo').addEventListener('click', () => {
+    const n = $('dailyName').value.replace(/[\u0000-\u001f]/g, '').trim().slice(0, 16);
+    try { if (n) localStorage.setItem('wm-name', n); } catch (e) { /* ignore */ }
+    WM.Sound.play('click');
+    $('dailyPanel').classList.add('hidden');
+    startDaily();
+  });
+  const dailyBtn = document.createElement('button');
+  dailyBtn.className = 'st-daily-btn'; dailyBtn.id = 'dailyBtn'; dailyBtn.dataset.t = 'dailyBtn';
+  dailyBtn.addEventListener('click', openDaily);
+  // beside "Battle a friend" (made by online.js), the two side by side
+  setTimeout(() => {
+    const fb = document.getElementById('friendBtn'), pair = document.createElement('div');
+    pair.className = 'st-pair';
+    if (fb) { fb.insertAdjacentElement('beforebegin', pair); pair.appendChild(fb); } else $('startBtn').insertAdjacentElement('afterend', pair);
+    pair.appendChild(dailyBtn); dailyBtn.textContent = WM.t('dailyBtn');
+  }, 0);
+  // a daily battle won: keep the best time here and send it to the shared table
+  async function dailyResult(g) {
+    const d = daily, t = Math.round(g.time * 10) / 10, loc = dailyLocal();
+    const best = loc.d === d && loc.best && loc.best <= t ? loc.best : t;
+    try { localStorage.setItem('wm-daily', JSON.stringify({ d, best })); } catch (e) { /* ignore */ }
+    const p = WM.player();
+    $('endSub').textContent = WM.t('dailyWon', { t: fmtT(t), b: fmtT(best) });
+    const r = await dailyFetch(d, { d, pid: p.pid, name: p.name || WM.t('you'), time: t, steps: g.time, sum: WM.checksum(g) });
+    if (r && r.rank && game === g) $('endSub').textContent += ' · ' + WM.t('dailyRank', { n: r.rank });
+  }
 
   // ---- HUD ----------------------------------------------------------------------------
   function hud() {
@@ -838,6 +1022,9 @@
     const g = game, s = g.sides[g.me], won = g.over.winner === g.me;
     if (!online) clearSave(); // a finished battle cannot be continued
     running = false;
+    // kept so the end screen can play the battle again
+    if (!online && rec && !replay) lastBattle = { seed: g.seed, diff: g.difficulty, fac: g.factions.slice(), me: g.me, cmds: rec.cmds.slice(), daily };
+    $('replayBtn').style.display = !online && lastBattle ? '' : 'none';
     WM.Sound.play(won ? 'victory' : 'defeat');
     if (WM.Music.duck) WM.Music.duck(won ? 7 : 12);
     $('endTitle').textContent = won ? WM.t('victory') : WM.t('defeat');
@@ -855,6 +1042,8 @@
     else { const k = g.keep(g.me) || g.keep(1 - g.me); if (k) centerOn(k.x); }
     buzz(won ? [60, 50, 60, 50, 180] : [260, 90, 260]);
     setTimeout(() => $('endScreen').classList.remove('hidden'), 2400);
+    if (daily && !replay && !online && won) dailyResult(g);
+    if (replay) { replay = null; $('app').classList.remove('replay'); setSpeed(1); } // a replay that ran to its end
   }
   let finale = null;
   function tickFinale(dt) {
@@ -871,7 +1060,41 @@
     if (finale.t > 2.6) { finale = null; if (R) R.timeScale = 1; }
   }
   // a short buzz on phones (quiet when the sound is off)
-  function buzz(p) { try { if (navigator.vibrate && !(WM.Sound && WM.Sound.muted)) navigator.vibrate(p); } catch (e) { /* not supported */ } }
+  function buzz(p) { if (replay) return; try { if (navigator.vibrate && !(WM.Sound && WM.Sound.muted)) navigator.vibrate(p); } catch (e) { /* not supported */ } }
+
+  // ---- replay: the battle just played, again from the start, fast and with the whole map seen -----
+  let lastBattle = null, replay = null;
+  function startReplay() {
+    if (!lastBattle || online) return;
+    WM.Sound.play('click');
+    const b = lastBattle;
+    start({ factions: b.fac, seed: b.seed, difficulty: b.diff, me: b.me, replay: b, daily: b.daily });
+    toast(WM.t('replayOn'));
+  }
+  function endReplay() {
+    if (!replay) return;
+    replay = null; running = false; finale = null; if (WM.R3) WM.R3.timeScale = 1;
+    $('app').classList.remove('replay'); setSpeed(1);
+    $('endScreen').classList.remove('hidden');
+  }
+  $('replayBtn').addEventListener('click', startReplay);
+  $('replaySkip').addEventListener('click', endReplay);
+  $('replaySpeed').addEventListener('click', () => { setSpeed(speed >= 4 ? 1 : speed * 2); });
+  // the camera follows the fighting, unless the player has just moved it
+  function tickReplay(dt) {
+    $('replaySpeed').textContent = speed + '×';
+    if (replay.hold > 0) { replay.hold -= dt; replay.camW = NaN; return; }
+    if (finale) return;
+    let sx = 0, n = 0, fx = 0, fn = 0;
+    for (const u of game.units) { sx += u.x; n++; if (u.target && !u.moving) { fx += u.x; fn++; } }
+    if (fn >= 3) { sx = fx; n = fn; }
+    if (!n) return;
+    const want = sx / n;
+    const cur = isNaN(replay.camW) ? want : replay.camW + (want - replay.camW) * Math.min(1, dt * 0.8);
+    replay.camW = cur;
+    if (is3d()) view.camX = WM.R3.camXFor(cur, view); else centerOn(cur);
+    clampCam();
+  }
 
   // battle heat for the music: how many soldiers are fighting, and how close the enemy is to you
   function musicHeat() {
@@ -914,6 +1137,11 @@
       } else if (running && !paused) {
         acc += dt * speed;
         while (acc >= STEP) {
+          if (replay) { // the player's commands, each at the step it came at
+            const c = replay.cmds;
+            while (replay.ci < c.length && c[replay.ci][0] <= replay.step) game.command(game.me, c[replay.ci++][1]);
+            replay.step++;
+          }
           game.update(STEP);
           ai.update(STEP);
           if (rec) rec.steps++;
@@ -930,6 +1158,7 @@
     const onStart = !startScr.classList.contains('hidden') || !!(onlineScr && !onlineScr.classList.contains('hidden') && !(game && running));
     if (onStart) tickPreview(dt);
     tickFinale(dt);
+    if (replay && game && running) tickReplay(dt);
     const scene = onStart || !game ? preview : game, sui = scene === game ? ui : { noFog: true };
     let drawn3d = false;
     if (WM.R3 && WM.R3.on && !WM.R3.failed) { drawn3d = WM.R3.render(ctx, scene, view, sui); WM.R3.show(drawn3d); }

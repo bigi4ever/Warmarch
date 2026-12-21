@@ -463,3 +463,50 @@ button, canvas { -webkit-tap-highlight-color: transparent; }
 @media (hover: hover) { #startScreen .st-continue:hover { background: #4fdc8a; } }
 #startScreen .st-continue:active { transform: translateY(3px); }
 @media (max-height: 500px) { #startScreen .st-continue { font-size: 15px; padding: 2px 12px 4px; border-width: 3px; border-radius: 14px; box-shadow: 0 4px 0 #2b1650; } }
+
+/* fast speed: a badge on the battlefield, tap it to go back to normal */
+.speed-badge { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); z-index: 6; font: 700 15px 'Lilita One', sans-serif; color: #2a1d14; background: linear-gradient(var(--gold), var(--gold-d)); border: 2px solid #2a1d14; border-radius: 999px; padding: 3px 12px; cursor: pointer; animation: speedPulse 1.2s ease-in-out infinite; }
+@keyframes speedPulse { 50% { box-shadow: 0 0 0 5px rgba(255, 210, 90, .25); } }
+
+/* replay of a finished battle: a bar on top instead of the build cards */
+.replay-bar { display: none; position: absolute; top: 8px; left: 50%; transform: translateX(-50%); z-index: 6; align-items: center; gap: 8px; padding: 4px 6px 4px 14px; border-radius: 999px; background: rgba(36, 22, 60, .88); border: 2px solid #120a20; color: #fff; font: 700 15px 'Lilita One', sans-serif; white-space: nowrap; }
+#app.replay .replay-bar { display: flex; }
+#app.replay .speed-badge { display: none; }
+#app.replay .dock { visibility: hidden; }
+.rb-btn { font: inherit; font-size: 14px; color: #2a1d14; background: linear-gradient(var(--gold), var(--gold-d)); border: 2px solid #2a1d14; border-radius: 999px; padding: 2px 10px; cursor: pointer; }
+#app:has(#startScreen:not(.hidden)) .speed-badge, #app:has(#endScreen:not(.hidden)) .speed-badge,
+#app:has(#startScreen:not(.hidden)) .replay-bar, #app:has(#endScreen:not(.hidden)) .replay-bar { display: none; }
+
+/* long press: a card about a soldier or a building */
+.info-card { position: absolute; z-index: 8; width: 250px; max-width: calc(100% - 12px); padding: 8px 11px 9px; border-radius: 12px; background: #fff; color: #2a1d3a; border: 3px solid #24163c; box-shadow: 0 5px 0 #24163c, 0 8px 18px rgba(0,0,0,.35); font: 600 12.5px 'Secular One', 'Fredoka', sans-serif; pointer-events: none; }
+.info-card h4 { margin: 0; font: 400 18px 'Lilita One', 'Secular One', sans-serif; color: #3b2470; line-height: 1.15; }
+.info-card .ic-sub { color: #7a6a92; font-size: 11.5px; margin-bottom: 4px; }
+.info-card .ic-stats { display: flex; flex-wrap: wrap; gap: 3px 10px; margin: 2px 0 5px; }
+.info-card .ic-stats b { font-weight: 700; color: #24163c; }
+.info-card .ic-good { color: #17803a; }
+.info-card .ic-bad { color: #b3261e; }
+.info-card .ic-note { color: #5b4d6e; font-size: 11.5px; margin-top: 4px; line-height: 1.3; }
+.bcard { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+.speed-badge.hidden, .info-card.hidden { display: none; }
+
+/* daily challenge: a gold button by "March to war", and its panel */
+#startScreen .st-daily-btn { font: 400 18px/1.2 "Secular One", "Assistant", sans-serif; color: #2b1650; background: linear-gradient(#ffe27a, #f5b93a); border: 4px solid #2b1650; border-radius: 18px; padding: 4px 16px 6px; cursor: pointer; box-shadow: 0 5px 0 #2b1650; }
+#startScreen .st-daily-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 #2b1650; }
+@media (max-height: 500px) { #startScreen .st-daily-btn { font-size: 14px; padding: 2px 10px 4px; border-width: 3px; border-radius: 14px; box-shadow: 0 4px 0 #2b1650; } }
+.st-dailyp { position: absolute; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; background: rgba(20, 10, 40, .55); }
+.st-dailyp.hidden { display: none; }
+.dp-box { position: relative; width: min(440px, calc(100% - 20px)); max-height: calc(100% - 16px); overflow: auto; background: #fff; color: #2a1d3a; border: 4px solid #2b1650; border-radius: 20px; box-shadow: 0 7px 0 #2b1650; padding: 10px 16px 12px; font: 600 14px "Secular One", "Assistant", sans-serif; text-align: center; }
+.dp-box h2 { margin: 0 0 2px; font: 400 26px "Lilita One", "Secular One", sans-serif; color: #ff8a2a; -webkit-text-stroke: 1px #2b1650; }
+.dp-x { position: absolute; top: 6px; inset-inline-end: 8px; border: 0; background: none; font-size: 20px; color: #2b1650; cursor: pointer; }
+.dp-match small { color: #7a6a92; }
+.dp-row { display: flex; gap: 8px; justify-content: center; margin: 8px 0 6px; }
+.dp-row input { flex: 1; min-width: 0; font: inherit; padding: 4px 10px; border: 3px solid #2b1650; border-radius: 12px; }
+.dp-go { font: 400 18px "Secular One", sans-serif; color: #fff; background: linear-gradient(#ffa13d, #ff6a1f); border: 3px solid #2b1650; border-radius: 12px; padding: 2px 18px 4px; cursor: pointer; box-shadow: 0 4px 0 #2b1650; }
+.dp-board ol { list-style: none; margin: 0; padding: 0; columns: 2; column-gap: 14px; }
+.dp-board li { display: flex; gap: 6px; padding: 2px 6px; border-radius: 8px; break-inside: avoid; }
+.dp-board li.me { background: #fff1b8; }
+.dp-board li i { font-style: normal; color: #9a8ab0; width: 1.4em; }
+.dp-board li span { flex: 1; text-align: start; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dp-empty, .dp-off { color: #7a6a92; margin: 4px 0; font-size: 13px; }
+@media (max-height: 500px) { .dp-box { padding: 6px 12px 8px; font-size: 12.5px; } .dp-box h2 { font-size: 20px; } .dp-row { margin: 5px 0 4px; } }
+#startScreen .st-pair { display: flex; gap: 12px; align-items: center; }

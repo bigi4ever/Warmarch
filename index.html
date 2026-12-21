@@ -47,6 +47,9 @@
   <main class="stage" id="stage">
     <canvas id="cv"></canvas>
     <canvas id="minimap" aria-label="Minimap: click to move the camera"></canvas>
+    <div id="replayBar" class="replay-bar"><span data-t="replayLbl">Replay</span><button id="replaySpeed" class="rb-btn">4×</button><button id="replaySkip" class="rb-btn" data-t="replaySkip">Skip</button></div>
+    <div id="infoCard" class="info-card hidden"></div>
+    <button id="speedBadge" class="speed-badge hidden" data-t-title="speedNormal">⏩ ×2</button>
 
     <div class="overlay start-live" id="startScreen">
       <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -71,6 +74,15 @@
         <button class="btn big st-cta" id="startBtn" data-t="start">March to war!</button>
         <p class="keys" data-t="keys"></p>
       </div>
+      <div class="st-dailyp hidden" id="dailyPanel">
+        <div class="dp-box">
+          <button class="dp-x" id="dailyClose" aria-label="close">✕</button>
+          <h2 data-t="dailyTitle">Daily challenge</h2>
+          <div class="dp-match" id="dailyMatch"></div>
+          <div class="dp-row"><input id="dailyName" maxlength="16" autocomplete="nickname"><button class="dp-go" id="dailyGo" data-t="dailyGo">Fight!</button></div>
+          <div class="dp-board" id="dailyBoard"></div>
+        </div>
+      </div>
       <div class="start-foot">
         <button id="musicBtn2" class="btn sm st-corner">♪</button>
         <button id="mapBtn2" class="btn sm st-corner">🌲</button>
@@ -92,6 +104,7 @@
         <div class="end-actions">
           <button class="btn big" id="rematchBtn" data-t="rematch">Rematch</button>
           <button class="btn soft" id="againBtn" data-t="menu">Main menu</button>
+          <button class="btn soft" id="replayBtn" data-t="replay">Watch replay</button>
         </div>
       </div>
     </div>

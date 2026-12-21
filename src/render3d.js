@@ -16,9 +16,12 @@
   const DS = 0.25, NS = Math.round(LEN / DS);
   let T = null;                 // THREE
   // graphics quality: 'low' (sharpness 1, no shadows, sparse ambience), 'med', 'high' (glow, colour grading)
-  R3.GFX = ['low', 'med', 'high'];
-  R3.gfx = TOUCH ? 'med' : 'high';
+  // 'auto' (the default) starts at the device's usual level and steps down when the frame rate drops
+  R3.GFX = ['auto', 'low', 'med', 'high'];
+  R3.gfx = 'auto';
   try { const q = localStorage.getItem('wm-gfx'); if (R3.GFX.includes(q)) R3.gfx = q; } catch (e) { /* storage unavailable */ }
+  const GFX_START = TOUCH ? 'med' : 'high';
+  R3.q = R3.gfx === 'auto' ? GFX_START : R3.gfx; // the level actually drawn
   let AMBK = 1, FXK = 1;           // how much ambience and how many effect particles, by quality
   let renderer, scene, camera, sun, cv3;
   let PX, PZ, TX, TZ;           // centreline points and unit tangents, every DS metres
@@ -1199,7 +1202,7 @@
   let post = null, postBusy = false, DARK = null;
   function applyGfx() {
     if (!renderer) return;
-    const q = R3.gfx, dpr = window.devicePixelRatio || 1;
+    const q = R3.q, dpr = window.devicePixelRatio || 1;
     renderer.setPixelRatio(q === 'low' ? 1 : Math.min(dpr, TOUCH && q === 'med' ? 1.75 : 2));
     sun.castShadow = q !== 'low';
     const ms = q === 'high' ? 2048 : TOUCH ? 1024 : 2048;
@@ -1211,9 +1214,27 @@
   R3.setGfx = function (q) {
     if (!R3.GFX.includes(q)) return;
     R3.gfx = q;
+    R3.q = q === 'auto' ? GFX_START : q;
     try { localStorage.setItem('wm-gfx', q); } catch (e) { /* ignore */ }
+    meter.n = 0; meter.t = 0; meter.bad = 0; meter.good = 0; meter.ups = 0;
     applyGfx();
   };
+  // auto quality: the frame rate is measured in 3-second windows. Two slow windows in a row step
+  // the level down; a long run of smooth ones steps it back up, at most twice, so it never seesaws
+  const meter = { last: 0, n: 0, t: 0, bad: 0, good: 0, ups: 0 };
+  function autoGfx() {
+    const now = performance.now(), d = (now - meter.last) / 1000;
+    meter.last = now;
+    if (R3.gfx !== 'auto' || d <= 0) return;
+    if (d > 0.25) { meter.n = 0; meter.t = 0; return; } // the tab was hidden or something stalled once
+    meter.n++; meter.t += d;
+    if (meter.t < 3) return;
+    const fps = meter.n / meter.t, L = R3.GFX, i = L.indexOf(R3.q);
+    meter.n = 0; meter.t = 0;
+    if (fps < 40) { meter.good = 0; if (++meter.bad >= 2 && i > 1) { R3.q = L[i - 1]; meter.bad = 0; applyGfx(); } }
+    else if (fps > 56) { meter.bad = 0; if (++meter.good >= 6 && i < L.indexOf(GFX_START) && meter.ups < 2) { R3.q = L[i + 1]; meter.good = 0; meter.ups++; applyGfx(); } }
+    else { meter.bad = 0; meter.good = 0; }
+  }
   async function loadPost() {
     postBusy = true;
     try {
@@ -1416,6 +1437,57 @@
     const ei = 0.35 + 0.65 * Math.min(1, cur.i);
     if (MAT.metal) MAT.metal.envMapIntensity = ei;
     if (waterMat) waterMat.envMapIntensity = ei * 0.55;
+  }
+  // ---- weather: drawn anew for each battle, for looks only (the simulation never sees it) -------
+  R3.WEATHER = ['clear', 'rain', 'fog', 'snow'];
+  R3.weather = 'clear';
+  R3.pickWeather = function () {
+    const f = (location.search.match(/[?&]wx=(\w+)/) || [])[1];
+    const r = Math.random();
+    R3.weather = R3.WEATHER.includes(f) ? f : r < 0.45 ? 'clear' : r < 0.65 ? 'rain' : r < 0.85 ? 'fog' : 'snow';
+  };
+  // how much each kind greys the sky and dims the sun, and how close the haze comes
+  const WX = { clear: { k: 0, near: 1, far: 1 }, rain: { k: 0.4, near: 0.85, far: 0.82, grey: [0.58, 0.62, 0.68] }, fog: { k: 0.55, near: 0.3, far: 0.55, grey: [0.7, 0.72, 0.74] }, snow: { k: 0.3, near: 0.9, far: 0.9, grey: [0.88, 0.9, 0.96] } };
+  function weatherLight() {
+    const w = WX[R3.weather] || WX.clear;
+    if (!w.k) return;
+    const c = scene.background;
+    c.setRGB(c.r + (w.grey[0] - c.r) * w.k, c.g + (w.grey[1] - c.g) * w.k, c.b + (w.grey[2] - c.b) * w.k);
+    scene.fog.color.copy(c);
+    sun.intensity *= 1 - w.k * 0.55;
+  }
+  let wx = null, wxOb = null;
+  function weatherMesh(kind) {
+    if (wx && wx.kind === kind) return wx;
+    if (wx) { scene.remove(wx.mesh); wx.mesh.geometry.dispose(); wx.mesh.material.dispose(); wx = null; }
+    if (kind !== 'rain' && kind !== 'snow') return null;
+    const rain = kind === 'rain', n = Math.round((rain ? 700 : 500) * FXK);
+    const geo = rain ? new T.BoxGeometry(0.03, 0.8, 0.03) : new T.IcosahedronGeometry(0.07, 0);
+    const mat = new T.MeshBasicMaterial({ color: rain ? 0xc4d4ff : 0xffffff, transparent: true, opacity: rain ? 0.42 : 0.9, depthWrite: false });
+    const mesh = new T.InstancedMesh(geo, mat, n);
+    mesh.frustumCulled = false; mesh.renderOrder = 5;
+    scene.add(mesh);
+    const pts = new Float32Array(n * 3);
+    for (let i = 0; i < pts.length; i++) pts[i] = Math.random();
+    return (wx = { mesh, kind, pts, n });
+  }
+  // rain or snow falls in a box that travels with the camera
+  function drawWeather(dt) {
+    const w = weatherMesh(R3.weather);
+    if (!w) return;
+    const ob = wxOb || (wxOb = new T.Object3D()), B = camD * 0.85, Hh = camD * 0.65, rain = w.kind === 'rain';
+    const fall = ((rain ? 24 : 2.4) * dt) / Hh, rt = performance.now() / 1000, P = w.pts;
+    for (let i = 0; i < w.n; i++) {
+      const j = i * 3;
+      let y = P[j + 1] - fall * (0.75 + 0.5 * P[j + 2]);
+      if (y < 0) y += 1;
+      P[j + 1] = y;
+      const sway = rain ? (1 - y) * 0.9 : Math.sin(rt * 0.9 + i) * 0.7;
+      ob.position.set(camT.x + (P[j] - 0.5) * 2 * B + sway, y * Hh, camT.z + (P[j + 2] - 0.5) * 2 * B);
+      if (rain) ob.rotation.set(0, 0, 0.16); else ob.rotation.set(rt + i, rt * 0.7, 0);
+      ob.updateMatrix(); w.mesh.setMatrixAt(i, ob.matrix);
+    }
+    w.mesh.instanceMatrix.needsUpdate = true;
   }
   function applyLights(th) {
     scene.background = col(th.bg).clone();
@@ -1877,7 +1949,8 @@
     view.camX = R3.camXFor(um2.x, view);
     view.camY = um2.y - 40 - Math.min(view.vh, WM.H) / 2;
     free.cx = view.camX; free.cy = view.camY;
-    scene.fog.near = camD * 1.25; scene.fog.far = camD * 3.4;
+    const wf = WX[R3.weather] || WX.clear;
+    scene.fog.near = camD * 1.25 * wf.near; scene.fog.far = camD * 3.4 * wf.far;
     const S = Math.max(26, widthM * 0.75);
     Object.assign(sun.shadow.camera, { left: -S, right: S, top: S, bottom: -S, near: 1, far: 160 });
     sun.shadow.camera.updateProjectionMatrix();
@@ -2007,6 +2080,7 @@
   const SHOW_FPS = /[?&]fps/.test(location.search);
   const TINT_OK = { r: 0.35, g: 1, b: 0.45 }, TINT_BAD = { r: 1, g: 0.25, b: 0.2 };
   R3.render = function (ctx, game, view, ui) {
+    autoGfx();
     if (!R3.ready) {
       if (R3.failed || !window.THREE) return false;
       init(game);
@@ -2020,11 +2094,13 @@
     ovW = cv.width; ovH = cv.height;
     teamColors();
     dayLight(game.time || 0);
+    weatherLight();
     WIND.uTime.value = performance.now() / 1000;
     placeCamera(view, W, H);
     // a short shake when something big is destroyed
     const fdt0 = Math.min(0.1, Math.max(0.001, (performance.now() - (R3._lf || performance.now())) / 1000)) * R3.timeScale;
     R3._lf = performance.now();
+    drawWeather(fdt0);
     if (shake > 0.002) {
       const q = performance.now() / 1000, a = shake * camD * 0.012;
       camera.position.x += Math.sin(q * 61) * a; camera.position.y += Math.sin(q * 53 + 1) * a * 0.6; camera.position.z += Math.sin(q * 47 + 2) * a;
@@ -2309,7 +2385,7 @@
     stepFx(fdt0);
     if (!R3.noAmbience) ambience(rt);
     endPools();
-    if (R3.gfx === 'high' && post) renderPost(W, H);
+    if (R3.q === 'high' && post) renderPost(W, H);
     else renderer.render(scene, camera);
 
     // ---- overlay on the 2D canvas: bars, rings, numbers --------------------------------
