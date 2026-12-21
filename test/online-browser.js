@@ -121,7 +121,19 @@ const proxy = process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY, bypas
   console.log('end', JSON.stringify(end));
   console.log('errors A', A.errs.filter((x) => !x.includes('Fetch API')), 'B', B.errs.filter((x) => !x.includes('Fetch API')));
   const real = (errs) => errs.filter((x) => !/Fetch API cannot load file|three\.min\.js|ERR_FAILED/.test(x));
-  const ok = !a.desync && !b.desync && a.b.split(',').sort().join() === b.b.split(',').sort().join() && end.over.winner === 0 && !real(A.errs).length && !real(B.errs).length && b.colors === 'Crimson' && rejoined && /Well played/.test(bubble);
-  console.log(ok ? 'PASS' : 'CHECK');
+  // every condition by name, so a failed run says which one (timing flake or real bug)
+  const checks = {
+    'no desync': !a.desync && !b.desync,
+    'same buildings on both screens': a.b.split(',').sort().join() === b.b.split(',').sort().join(),
+    'host wins after the guest leaves': !!(end.over && end.over.winner === 0),
+    'no page errors': !real(A.errs).length && !real(B.errs).length,
+    'guest sees itself in blue': b.colors === 'Crimson',
+    'guest rejoined after a reload': rejoined,
+    'chat bubble arrived': /Well played/.test(bubble),
+  };
+  const failed = Object.keys(checks).filter((k) => !checks[k]);
+  if (failed.length) console.log('failed:', failed.join('; '), '\n  A:', JSON.stringify(a), '\n  B:', JSON.stringify(b), '\n  end:', JSON.stringify(end), '\n  bubble:', JSON.stringify(bubble));
+  console.log(failed.length ? 'CHECK' : 'PASS');
+  process.exitCode = failed.length ? 1 : 0;
   await browser.close();
 })().catch((e) => { console.error(e); process.exit(1); });
