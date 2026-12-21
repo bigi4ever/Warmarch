@@ -87,6 +87,8 @@ An original browser lane-battle base-builder. Plain JavaScript, no build step. T
   - A battle ends when both players report the same winner, or when the referee rules an abandon. A lone or mismatched report is never rated.
   - Unrated: battles under 900 turns (about 60 s), and more than 3 a day for the same pair of players. A new player (fewer than 5 battles) does not move an established opponent's rating.
   - `/daily` refuses a time that does not agree with the step count.
+  - Turn numbers must arrive one by one (`n === lastN + 1`) and no faster than real time since the start; anything else is dropped. "Short" is also measured on the server's clock (60 s).
+  - A lone end report counts after the other player has sent nothing for 20 s, but only if the reporter is not the one holding the battle up. A player who reports and then leaves loses.
 - Finding 13's 9-second network timeout is kept on purpose. It stops a phone from mixing files from two versions.
 - The game loop books the next frame before it runs (`frame` → `frameStep`), so one error never freezes the game.
 

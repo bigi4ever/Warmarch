@@ -35,6 +35,9 @@ const SILENT_MS = 6 * 1000;          // connected but sending no turns this long
 const RATE_BURST = 200, RATE_PER_S = 60; // per socket: a lockstep client sends ~15 messages a second
 const START_RATING = 1000, ELO_K = 32;
 const MIN_RATED_TURNS = 900;         // ≈ 60 s of battle (15 turns a second) before a result is rated
+const MIN_RATED_MS = 60 * 1000;      // …and at least this long on the server's own clock
+const TURN_MS = 4000 / 60;           // a lockstep turn is 4 ticks of 1/60 s
+const REPORT_GRACE_MS = 20 * 1000;   // a lone end report counts once the other player has sent nothing for this long
 const PAIR_RATED_PER_DAY = 3;        // rated battles per pair of players per day
 const PROVISIONAL_GAMES = 5;         // a new player's first battles don't move the opponent's rating
 const CHAT_GAP_MS = 1000;            // quick chat: at most one message a second per player
@@ -276,11 +279,16 @@ export class Room {
       if (!m || typeof m !== 'object' || typeof m.k !== 'string' || m.sys) return;
       if (m.k === 'turn') {
         if (this.ended) return;
-        if (Number.isInteger(m.n) && m.n > slot.lastN) slot.lastN = m.n;
+        // turns come one by one (the first a few turns in, after the empty opening turns),
+        // and never faster than real time allows: anything else is dropped, not relayed
+        const first = slot.lastN < 0 && Number.isInteger(m.n) && m.n >= 0 && m.n <= 8;
+        if (!first && m.n !== slot.lastN + 1) return;
+        if (this.started && m.n > (t - this.startAt) / TURN_MS * 1.25 + 60) return;
+        slot.lastN = m.n;
         slot.lastTurnAt = t;
         if (slot.away) { slot.away = false; const o = this.slots[1 - side]; if (o && o.ws) this.sys(o.ws, { k: 'peer', on: true }); }
       } else if (m.k === 'start' && side === 0 && this.slots[1]) {
-        if (!this.started) { this.started = true; this.startWatch(); for (const s of this.slots) { s.lastTurnAt = t; s.lastN = -1; } }
+        if (!this.started) { this.started = true; this.startAt = t; this.startWatch(); for (const s of this.slots) { s.lastTurnAt = t; s.lastN = -1; } }
       } else if (m.k === 'end') {
         // the battle is over on this screen. It does not stop the relay: only matching
         // reports from both players (or the referee) end it.
@@ -348,6 +356,17 @@ export class Room {
   watch() {
     if (!this.started || this.ended) { clearInterval(this.watchT); this.watchT = null; return; }
     const now = Date.now();
+    // one player reported the end, and the other has sent nothing since for a while (its
+    // game ended too, and it closed or never reports): the report decides. Only if the
+    // reporter is not holding the other up: a real end stops both at the same turn, while
+    // a false report followed by silence leaves the other player ahead, waiting (the
+    // referee below then rules the reporter out).
+    for (const side of [0, 1]) {
+      const w = this.reports[side], r = this.slots[side], o = this.slots[1 - side];
+      if (w == null || this.reports[1 - side] != null || !o || !r || r.lastN < o.lastN) continue;
+      const quietSince = Math.max(o.lastTurnAt, this.reportAt || 0);
+      if (now - quietSince > REPORT_GRACE_MS) { this.ended = true; this.rate(w); return; }
+    }
     for (const side of [0, 1]) {
       const s = this.slots[side], o = this.slots[1 - side];
       if (!s || !o || !o.ws) continue; // nobody waiting for them
@@ -371,9 +390,9 @@ export class Room {
     const s = this.slots[side];
     const data = JSON.stringify({ k: 'abandon', side, n: s ? s.lastN + 1 : 0, why });
     this.deliver(0, data); this.deliver(1, data);
-    // leaving or vanishing is a loss, unless that player's game had already ended (a
-    // desync or a false report: then nobody is rated)
-    if (this.reports[side] != null) this.noRating('reported'); else this.rate(1 - side);
+    // leaving or vanishing is a loss
+    // (also when that player had reported the end while the other was still playing)
+    this.rate(1 - side);
   }
 
   // ---- ratings ---------------------------------------------------------------
@@ -397,6 +416,7 @@ export class Room {
   report(side, winner) {
     if (this.reports[side] != null) return;
     this.reports[side] = winner;
+    this.reportAt = Date.now();
     const [a, b] = this.reports;
     if (a == null || b == null) return;
     this.ended = true;
@@ -415,7 +435,7 @@ export class Room {
     if (!pids || !this.env.PLAYERS) { this.noRating('no-player'); return; }
     // a short battle (an early quit, or a quick start-and-leave) is never rated
     const turns = Math.min(this.slots[0].lastN, this.slots[1].lastN);
-    if (turns < MIN_RATED_TURNS) { this.noRating('short'); return; }
+    if (turns < MIN_RATED_TURNS || Date.now() - this.startAt < MIN_RATED_MS) { this.noRating('short'); return; }
     this.rated = { k: 'rated', pending: true };
     try {
       // a few rated battles per pair a day (kept by the player with the smaller id)
@@ -472,6 +492,9 @@ export class Players {
     if (url.pathname === '/pair' && req.method === 'POST') {
       const { other, day, max } = await req.json();
       const key = 'pair:' + day + ':' + other;
+      // counts from earlier days are no longer needed
+      const old = [...(await this.ctx.storage.list({ prefix: 'pair:' })).keys()].filter((k) => !k.startsWith('pair:' + day + ':'));
+      if (old.length) await this.ctx.storage.delete(old);
       const n = (await this.ctx.storage.get(key)) || 0;
       if (n >= max) return Response.json({ ok: false, n });
       await this.ctx.storage.put(key, n + 1);

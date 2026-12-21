@@ -155,14 +155,83 @@ console.log('7. a full room log closes the room instead of sending unlogged mess
   clearInterval(r.watchT);
 }
 
-console.log('8. an abandon after the player had reported the end is unrated');
+console.log('8. a false end report, then leaving, is a loss for the one who left');
 {
   const { r, a, b, turns } = await battle();
   turns(3, 1000);
   b.msg({ k: 'end', winner: 1 });
   b.msg({ k: 'bye' });
-  await sleep(10);
-  ok(r.rated && r.rated.none && r.rated.why === 'reported', `reported, then left: unrated (${r.rated && r.rated.why})`);
+  await sleep(20);
+  const m = a.of('rated')[0];
+  ok(m && m.winner === 0 && m.d[0] > 0 && m.d[1] < 0, `the leaver loses: ${JSON.stringify(m && m.d)}`);
+  clearInterval(r.watchT);
+}
+
+console.log('9. turn numbers must come one by one, at real-time speed');
+{
+  const { r, a, b, turns } = await battle();
+  turns(3, 100);
+  const before = b.of('turn').length;
+  a.msg({ k: 'turn', n: 1e9, c: [] }); // a jump
+  a.msg({ k: 'turn', n: 950, c: [] });
+  a.msg({ k: 'turn', n: 100, c: [] }); // a repeat
+  ok(r.slots[0].lastN === 100 && b.of('turn').length === before, `jumps and repeats dropped, not relayed (lastN ${r.slots[0].lastN})`);
+  // faster than real time: the clock has moved ~6.7 s (100 turns); 400 more turns at once is too many
+  let sent = 0;
+  for (let n = 101; n <= 500; n++) { a.msg({ k: 'turn', n, c: [] }); if (r.slots[0].lastN === n) sent++; }
+  ok(sent < 120 && r.slots[0].lastN < 300, `turns ahead of real time are refused: ${sent} accepted, lastN ${r.slots[0].lastN}`);
+  clearInterval(r.watchT);
+}
+
+console.log('10. a cheater who jumps ahead and goes quiet does not get the honest player ruled out');
+{
+  const { r, a, b, turns } = await battle();
+  turns(3, 300);
+  b.msg({ k: 'turn', n: 1e9, c: [] }); // ignored now
+  tick(70000);
+  a.msg('"ping"'); b.msg('"ping"');
+  r.watch();
+  ok(!a.of('abandon').length && !b.of('abandon').length, 'both silent at the same real turn: nobody is ruled out');
+  clearInterval(r.watchT);
+}
+
+console.log('11. a short battle on the server clock is unrated, whatever the turn numbers say');
+{
+  const { r, a, b, turns } = await battle();
+  turns(3, 100); // ~7 s of battle…
+  for (const sl of r.slots) sl.lastN = 1000; // …whatever the turn numbers claim
+  a.msg({ k: 'end', winner: 0 }); b.msg({ k: 'end', winner: 0 });
+  await sleep(20);
+  ok(r.rated && r.rated.none && r.rated.why === 'short', `unrated: ${r.rated && r.rated.why} (lastN ${r.slots[0].lastN})`);
+  clearInterval(r.watchT);
+}
+
+console.log('12. a lone end report counts once the other player has been quiet (it closed without reporting)');
+{
+  const { r, a, b, turns } = await battle();
+  turns(3, 1000);
+  a.msg({ k: 'end', winner: 0 }); // the winner reports; the loser closes the game without a word
+  b.close();
+  tick(5000); r.watch();
+  ok(!r.rated, 'not yet after 5 s');
+  tick(20000); r.watch();
+  await sleep(20);
+  const m = a.of('rated')[0];
+  ok(m && m.winner === 0 && m.d[0] > 0, `rated after 20 s quiet: ${JSON.stringify(m && m.d)}`);
+}
+
+console.log('13. a false end report followed by silence does not win');
+{
+  const { r, a, b, turns } = await battle();
+  turns(3, 1000);
+  turns(1001, 1003, [a]); // a keeps playing a little, b stops (it waits nowhere: it is the one holding up)
+  b.msg({ k: 'end', winner: 1 });
+  tick(25000); a.msg('"ping"'); r.watch();
+  ok(!r.rated, 'the lone report of the one holding the battle up does not count');
+  tick(50000); a.msg('"ping"'); r.watch();
+  await sleep(20);
+  const ab = a.of('abandon')[0], m = a.of('rated')[0];
+  ok(ab && ab.side === 1 && m && m.winner === 0, `the referee rules the reporter out and the honest player wins: ${JSON.stringify(ab)} ${JSON.stringify(m && m.d)}`);
   clearInterval(r.watchT);
 }
 
