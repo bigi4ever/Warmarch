@@ -641,7 +641,13 @@
     newPreview(); // the battle behind the start screen is fought by your people
     syncFaction(); buildCards();
   });
-  $('startBtn').addEventListener('click', () => start());
+  // a saved battle is not overwritten by surprise: the first tap says so, a second one goes ahead
+  function overSave(btn, go) {
+    if (!loadSave() || btn.dataset.sure) { delete btn.dataset.sure; clearTimeout(btn._sureT); if (btn.dataset.t) btn.textContent = WM.t(btn.dataset.t); go(); return; }
+    btn.dataset.sure = '1'; btn.textContent = WM.t('overSave');
+    btn._sureT = setTimeout(() => { delete btn.dataset.sure; if (btn.dataset.t) btn.textContent = WM.t(btn.dataset.t); }, 3500);
+  }
+  $('startBtn').addEventListener('click', () => overSave($('startBtn'), () => start()));
   $('rematchBtn').addEventListener('click', () => {
     // the same two peoples again, the same difficulty
     if (!game || online) return;
@@ -662,7 +668,7 @@
     finale = null;
     game = new WM.Game({ difficulty: opts.difficulty || difficulty, factions: opts.factions || [WM.playerFaction, foe], seed: opts.seed, me: opts.me || 0, pvp: !!online });
     daily = opts.daily || null;
-    if (!daily) ownLook();
+    if (!daily && !opts.replay) ownLook();
     if (WM.R3 && !daily && !opts.replay && !opts.resume) WM.R3.pickWeather();
     replay = opts.replay ? { cmds: opts.replay.cmds, ci: 0, step: 0, hold: 0, camW: NaN } : null;
     rec = online || replay ? null : { steps: 0, cmds: [] }; // the player's commands, so the battle can be replayed later
@@ -697,7 +703,7 @@
     if (!game || online || !rec || game.over || restoring || game.phase === 'setup') return;
     try {
       localStorage.setItem(SAVE_KEY, JSON.stringify({ v: codeVer(), seed: game.seed, diff: game.difficulty, fac: game.factions,
-        steps: rec.steps, cmds: rec.cmds, sum: WM.checksum(game), t: Math.floor(game.time), daily }));
+        steps: rec.steps, cmds: rec.cmds, sum: WM.checksum(game), t: Math.floor(game.time), daily, wx: WM.R3 ? WM.R3.weather : 'clear' }));
     } catch (e) { /* storage full or unavailable */ }
   }
   function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ignore */ } }
@@ -725,7 +731,7 @@
     WM.Sound.play('click');
     restoring = true;
     start({ factions: s.fac, seed: s.seed, difficulty: s.diff, resume: true, daily: s.daily && s.daily === today() ? s.daily : null });
-    if (daily) dailyLook(dailyInfo(daily));
+    if (daily) dailyLook(dailyInfo(daily)); else if (WM.R3 && s.wx && WM.R3.WEATHER.includes(s.wx)) WM.R3.weather = s.wx;
     running = false; ui.placing = null;
     const g = game, a = ai, cmds = s.cmds;
     let i = 0, ci = 0;
@@ -820,13 +826,13 @@
   // back to the player's own map and clear skies (the menu, or any battle that is not the daily one)
   function ownLook() { if (WM.R3) { WM.R3.setTheme(WM.R3.ownTheme, false); WM.R3.weather = 'clear'; } }
   $('dailyClose').addEventListener('click', () => $('dailyPanel').classList.add('hidden'));
-  $('dailyGo').addEventListener('click', () => {
+  $('dailyGo').addEventListener('click', () => overSave($('dailyGo'), () => {
     const n = $('dailyName').value.replace(/[\u0000-\u001f]/g, '').trim().slice(0, 16);
     try { if (n) localStorage.setItem('wm-name', n); } catch (e) { /* ignore */ }
     WM.Sound.play('click');
     $('dailyPanel').classList.add('hidden');
     startDaily();
-  });
+  }));
   const dailyBtn = document.createElement('button');
   dailyBtn.className = 'st-daily-btn'; dailyBtn.id = 'dailyBtn'; dailyBtn.dataset.t = 'dailyBtn';
   dailyBtn.addEventListener('click', openDaily);
@@ -1029,7 +1035,7 @@
     if (!online && !replay) { const sv = loadSave(); if (sv && sv.seed === g.seed) clearSave(); } // this battle cannot be continued; another saved one stays
     running = false;
     // kept so the end screen can play the battle again
-    if (!online && rec && !replay) lastBattle = { seed: g.seed, diff: g.difficulty, fac: g.factions.slice(), me: g.me, cmds: rec.cmds.slice(), daily };
+    if (!online && rec && !replay) lastBattle = { seed: g.seed, diff: g.difficulty, fac: g.factions.slice(), me: g.me, cmds: rec.cmds.slice(), daily, wx: WM.R3 ? WM.R3.weather : 'clear' };
     $('replayBtn').style.display = !online && lastBattle ? '' : 'none';
     WM.Sound.play(won ? 'victory' : 'defeat');
     if (WM.Music.duck) WM.Music.duck(won ? 7 : 12);
@@ -1075,6 +1081,7 @@
     WM.Sound.play('click');
     const b = lastBattle;
     start({ factions: b.fac, seed: b.seed, difficulty: b.diff, me: b.me, replay: b, daily: b.daily });
+    if (WM.R3 && b.wx) WM.R3.weather = b.wx; // the same sky as the battle itself
     toast(WM.t('replayOn'));
   }
   function endReplay() {
