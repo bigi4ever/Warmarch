@@ -75,6 +75,11 @@ const proxy = process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY, bypas
   // quick chat: A opens the menu and sends "Well played!", B sees the bubble
   await A.click('#chatBtn');
   await A.screenshot({ path: SHOTS + '/5b-chat-menu-he.png' });
+  await B.click('#chatBtn');
+  await B.screenshot({ path: SHOTS + '/5b-chat-menu-right-en.png' });
+  await B.mouse.click(400, 200); // a tap on the map closes the menu
+  const closed = await B.evaluate(() => document.getElementById('chatMenu').classList.contains('hidden'));
+  console.log('chat menu closes on a tap elsewhere:', closed);
   await A.click('#chatMenu [data-chat="6"]');
   await B.waitForSelector('#chatBubble:not(.hidden)', { timeout: 10000 });
   const bubble = await B.textContent('#chatBubble');

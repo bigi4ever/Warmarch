@@ -83,6 +83,10 @@ An original browser lane-battle base-builder. Plain JavaScript, no build step. T
   - Fixed in v76 (client): 4 (the daily map no longer replaces the player's own: `R3.setTheme(name, false)`, `ownLook()` / `dailyLook()`), 5 (starting a battle no longer deletes a saved one; `finish` clears only its own save), 6 (client part: `steps` is a whole step count), 7, 8, 9, 15, 17.
   - Online and server findings 1, 2, 3, 10, 11, 12, 13, 14 went to the online session. The server check of daily times (6) is still open.
   - 16 (the 9-second SW timeout) is kept on purpose, as below.
+- The online findings of the v74 review (online chat, rating and server) were fixed by the online session. Server rules:
+  - A battle ends when both players report the same winner, or when the referee rules an abandon. A lone or mismatched report is never rated.
+  - Unrated: battles under 900 turns (about 60 s), and more than 3 a day for the same pair of players. A new player (fewer than 5 battles) does not move an established opponent's rating.
+  - `/daily` refuses a time that does not agree with the step count.
 - Finding 13's 9-second network timeout is kept on purpose. It stops a phone from mixing files from two versions.
 - The game loop books the next frame before it runs (`frame` → `frameStep`), so one error never freezes the game.
 
@@ -93,6 +97,7 @@ An original browser lane-battle base-builder. Plain JavaScript, no build step. T
 - `test/online-browser.js` and `test/online-e2e.js`: online play through the live server.
   - `NODE_USE_ENV_PROXY=1 node test/online-e2e.js` runs the quick cases. Add `--long` for the two 60-second absence rulings (about 3 minutes more).
   - `WM_URL='http://localhost:8765/?nosw=1' node test/online-browser.js` runs two browsers with the 3D view. Without `WM_URL` it opens `file://`, where Three.js cannot load.
+- `node test/server-room.mjs` and `node test/server-daily.mjs`: the server's room, rating and daily-table rules, run locally with fake sockets (no network).
 - Online players must run the same release: the version check uses the start-screen label (`<span class="ver">`), so bumping it each release is also what keeps different versions out of one room.
 - The online server (`server/`) is deployed with wrangler from that folder to `warmarch.liorbig.workers.dev`. Deploy it whenever `server/worker.js` changes.
 
