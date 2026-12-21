@@ -11,6 +11,10 @@ class_name = "Room"
 name = "PLAYERS"
 class_name = "Players"
 
+[[durable_objects.bindings]]
+name = "DAILY"
+class_name = "Daily"
+
 # the free plan supports SQLite-backed Durable Objects
 [[migrations]]
 tag = "v1"
@@ -19,3 +23,7 @@ new_sqlite_classes = ["Room"]
 [[migrations]]
 tag = "v2"
 new_sqlite_classes = ["Players"]
+
+[[migrations]]
+tag = "v3"
+new_sqlite_classes = ["Daily"]

@@ -9,6 +9,8 @@
 //   GET  /api/rooms/CODE/ws?v=&token=&last=&own=   WebSocket          join or rejoin
 //   GET  /api/players/PID            → { rating, games, wins }      a player's rating
 //   GET  /api/health                 → { ok }
+//   GET  /daily?d=YYYY-MM-DD         → { top: [{ name, time, pid }…20], n }   daily challenge table
+//   POST /daily { d, pid, name, time, steps, sum } → { rank, top }        a win time (best per player)
 //
 // Messages the server itself sends carry sys: 1 and are not counted. Every other
 // message is relayed and logged, so a player whose connection drops can rejoin with
@@ -33,7 +35,12 @@ const SILENT_MS = 6 * 1000;          // connected but sending no turns this long
 const RATE_BURST = 200, RATE_PER_S = 60; // per socket: a lockstep client sends ~15 messages a second
 const START_RATING = 1000, ELO_K = 32;
 const SOLO_REPORT_MS = 20 * 1000;    // only one player reported the result: trust it after this long
-const validPid = (p) => typeof p === 'string' && /^[A-Za-z0-9-]{16,64}$/.test(p);
+const validPid = (p) => typeof p === 'string' && /^[A-Za-z0-9-]{8,64}$/.test(p);
+const DAILY_KEEP_MS = 7 * 24 * 3600 * 1000; // a day's table is deleted a week later
+const DAILY_POSTS_PER_MIN = 10;             // per IP
+const dayStr = (t) => new Date(t).toISOString().slice(0, 10);
+// a display name: trimmed, no control or format characters, at most 16 characters
+const cleanName = (n) => [...String(n == null ? '' : n).replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, '').trim()].slice(0, 16).join('').trim();
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -55,6 +62,8 @@ export default {
     const url = new URL(req.url);
     if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
     const parts = url.pathname.split('/').filter(Boolean); // api, rooms, CODE, ws
+
+    if (parts[0] === 'daily' && parts.length === 1) return daily(req, env, url);
 
     if (parts[0] !== 'api') return json({ ok: true, name: 'warmarch' });
     if (parts[1] === 'health') return json({ ok: true });
@@ -88,6 +97,69 @@ export default {
     return json({ error: 'not-found' }, 404);
   },
 };
+
+// ---- daily challenge: one table per day, each player's best win time -----------
+async function daily(req, env, url) {
+  const now = Date.now(), today = dayStr(now), yesterday = dayStr(now - 86400000);
+  if (req.method === 'GET') {
+    const d = url.searchParams.get('d') || today;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return json({ error: 'bad-day' }, 400);
+    const r = await env.DAILY.get(env.DAILY.idFromName('daily-' + d)).fetch('https://daily/top');
+    return json(await r.json());
+  }
+  if (req.method !== 'POST') return json({ error: 'method' }, 405);
+  let b;
+  try { b = await req.json(); } catch (e) { return json({ error: 'bad-json' }, 400); }
+  if (!b || typeof b !== 'object') return json({ error: 'bad-json' }, 400);
+  const name = cleanName(b.name);
+  if (b.d !== today && b.d !== yesterday) return json({ error: 'bad-day' }, 400);
+  if (!validPid(b.pid)) return json({ error: 'bad-player' }, 400);
+  if (typeof b.time !== 'number' || !Number.isFinite(b.time) || b.time < 20 || b.time > 3600) return json({ error: 'bad-time' }, 400);
+  if (!name) return json({ error: 'bad-name' }, 400);
+  const entry = { pid: b.pid, name, time: Math.round(b.time * 10) / 10,
+    steps: Number.isInteger(b.steps) ? b.steps : null, sum: Number.isInteger(b.sum) ? b.sum : null };
+  const ip = req.headers.get('CF-Connecting-IP') || 'unknown';
+  const r = await env.DAILY.get(env.DAILY.idFromName('daily-' + b.d)).fetch('https://daily/post', { method: 'POST', body: JSON.stringify({ entry, ip }) });
+  return json(await r.json(), r.status);
+}
+
+// One day's table. Small: one entry per player, sorted in memory.
+export class Daily {
+  constructor(ctx) { this.ctx = ctx; this.best = null; this.posts = new Map(); }
+  async load() {
+    if (this.best) return;
+    this.best = new Map();
+    const all = await this.ctx.storage.list({ prefix: 'b:' });
+    for (const [, v] of all) this.best.set(v.pid, v);
+  }
+  sorted() { return [...this.best.values()].sort((a, b) => a.time - b.time || a.at - b.at); }
+  top() { return this.sorted().slice(0, 20).map((e) => ({ name: e.name, time: e.time, pid: e.pid })); }
+  async fetch(req) {
+    const url = new URL(req.url);
+    await this.load();
+    if (url.pathname === '/top') return Response.json({ top: this.top(), n: this.best.size });
+    if (url.pathname === '/post' && req.method === 'POST') {
+      const { entry, ip } = await req.json();
+      const now = Date.now();
+      // rate limit per IP: a few posts a minute
+      const times = (this.posts.get(ip) || []).filter((t) => now - t < 60000);
+      if (times.length >= DAILY_POSTS_PER_MIN) return Response.json({ error: 'slow-down' }, { status: 429 });
+      times.push(now); this.posts.set(ip, times);
+      const old = this.best.get(entry.pid);
+      if (!old || entry.time < old.time) {
+        const e = { ...entry, at: now };
+        this.best.set(e.pid, e);
+        await this.ctx.storage.put('b:' + e.pid, e);
+      } else if (old.name !== entry.name) { old.name = entry.name; await this.ctx.storage.put('b:' + old.pid, old); }
+      // the table is forgotten a week after its first entry
+      if (!(await this.ctx.storage.getAlarm())) await this.ctx.storage.setAlarm(now + DAILY_KEEP_MS);
+      const rank = this.sorted().findIndex((e) => e.pid === entry.pid) + 1;
+      return Response.json({ rank, top: this.top(), n: this.best.size });
+    }
+    return Response.json({ error: 'not-found' }, { status: 404 });
+  }
+  async alarm() { await this.ctx.storage.deleteAll(); this.best = new Map(); }
+}
 
 // One room: up to two players, plus everything they sent each other.
 export class Room {
