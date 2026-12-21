@@ -377,6 +377,12 @@
   for (const f of WM.FACTION_ORDER) for (const k in WM.FACTIONS[f].units) FAC_OF[WM.FACTIONS[f].units[k]] = f;
 
   // a person standing at the origin, facing +X; right hand is +Z (towards the camera)
+  // a capsule from point a to point b, w thick
+  function limb(geo, c, a, b, w, anim) {
+    const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], L = Math.hypot(dx, dy, dz);
+    const ux = -dx / L, uy = -dy / L, uz = -dz / L; // pointing up the limb
+    return P(geo, c, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, w, L + w * 0.6, w, Math.atan2(uz, uy), 0, -Math.asin(ux), anim);
+  }
   function person(o) {
     const pal = PAL[o.fac], k = o.bulk || 1, thin = o.skeleton ? 0.6 : 1;
     const skin = o.skin || pal.skin, body = o.body || pal.cloth, legs = o.legs || (o.skeleton ? skin : pal.leather);
@@ -391,8 +397,12 @@
       out.push(P('sph', o.boots || pal.dark, 0.06, 0.08, 0.14, 0.32, 0.16, 0.22, 0, 0, 0, 'legR'));
       if (!o.skeleton) out.push(P('sph', legs, 0, 0.84, 0, 0.34 * k, 0.24, 0.46 * k, 0, 0, 0, 'body')); // hips
     } else {
-      out.push(P('cap', legs, 0.1, 0.78, -0.3, 0.2, 0.46, 0.2, 0, 0, -1.0));
-      out.push(P('cap', legs, 0.1, 0.78, 0.3, 0.2, 0.46, 0.2, 0, 0, -1.0));
+      // astride the mount: the thighs spread over its flanks, the shins hang down its sides
+      for (const zs of [-1, 1]) {
+        const hip = [0.02, 0.8, 0.17 * zs], knee = [0.22, 0.44, 0.44 * zs], foot = [0.12, 0.04, 0.44 * zs];
+        out.push(limb('cap', legs, hip, knee, 0.21 * thin, 'body'), limb('cap', legs, knee, foot, 0.18 * thin, 'body'));
+        out.push(P('sph', o.boots || pal.dark, foot[0] + 0.07, foot[1] + 0.02, foot[2], 0.3, 0.15, 0.2, 0, 0, 0, 'body'));
+      }
     }
     // torso
     if (o.skeleton) {
@@ -518,22 +528,32 @@
   }
   // a wolf: long and low-slung, deep chest, the head thrust forward on a short neck,
   // a long snout, pointed ears and a bushy tail
+  // BK shortens the back half (haunch, hind legs, tail) towards the chest; the front stays put
+  R3.wolfBack = 0.72;
   function wolf(c, mane, eyes) {
+    const BK = R3.wolfBack, bx = (x) => (x < 0 ? x * BK : x);
+    const back = 0.6 + 0.7 * BK; // the body runs from the shoulders (0.6) back to -0.7 * BK
     const out = [
-      P('cap', c, -0.05, 1.0, 0, 0.5, 1.3, 0.48, 0, 0, Math.PI / 2 + 0.06, 'body'),       // body
+      P('cap', c, (0.6 - 0.7 * BK) / 2, 1.0, 0, 0.5, back, 0.48, 0, 0, Math.PI / 2 + 0.06, 'body'), // body
       P('sph', c, 0.42, 1.06, 0, 0.66, 0.66, 0.6, 0, 0, 0, 'body'),                         // chest
       P('sph', mane, 0.6, 1.18, 0, 0.5, 0.62, 0.66, 0, 0, -0.3, 'body'),                    // ruff
-      P('sph', c, -0.5, 1.02, 0, 0.5, 0.48, 0.48, 0, 0, 0, 'body'),                         // haunch
+      P('sph', c, bx(-0.5), 1.02, 0, 0.5, 0.48, 0.48, 0, 0, 0, 'body'),                     // haunch
       P('head', c, 0.9, 1.32, 0, 0.48, 0.44, 0.42, 0, 0, 0, 'body'),                        // skull
       P('cap', c, 1.22, 1.22, 0, 0.22, 0.5, 0.2, 0, 0, -Math.PI / 2 - 0.12, 'body'),        // snout
       P('sph', '#1a1414', 1.47, 1.2, 0, 0.09, 0.08, 0.1, 0, 0, 0, 'body'),                  // nose
       P('box', '#efe6d2', 1.24, 1.12, 0, 0.32, 0.03, 0.14, 0, 0, -0.1, 'body'),             // teeth
-      P('cap', mane, -0.98, 0.92, 0, 0.26, 0.74, 0.24, 0, 0, 2.2, 'tail'),                  // bushy tail
-      P('sph', '#d8d4cc', -1.22, 0.7, 0, 0.16, 0.18, 0.16, 0, 0, 0, 'tail'),                 // its pale tip
     ];
+    // the tail and hind legs move with the haunch, and so do the points they swing from
+    const tdx = -0.75 * BK + 0.75, ldx = -0.5 * BK + 0.5;
+    const moved = (p, dx) => { p[11] += '@'; p[13] = [dx, 0, 0, 1]; return p; };
+    out.push(moved(P('cap', mane, -0.98 + tdx, 0.92, 0, 0.26, 0.74, 0.24, 0, 0, 2.2, 'tail'), tdx));  // bushy tail
+    out.push(moved(P('sph', '#d8d4cc', -1.22 + tdx, 0.7, 0, 0.16, 0.18, 0.16, 0, 0, 0, 'tail'), tdx)); // its pale tip
     for (const z of [-0.12, 0.12]) out.push(P('cone', c, 0.84, 1.6, z, 0.15, 0.3, 0.1, z * 1.6, 0, -0.15, 'body'));
-    const leg = (x, z, a) => { out.push(P('cap', c, x, 0.46, z, 0.15, 0.84, 0.15, 0, 0, 0, a), P('sph', mane, x + 0.05, 0.06, z, 0.18, 0.1, 0.14, 0, 0, 0, a)); };
-    leg(0.5, -0.16, 'hlegF'); leg(0.5, 0.16, 'hlegF2'); leg(-0.5, -0.16, 'hlegB'); leg(-0.5, 0.16, 'hlegB2');
+    const leg = (x, z, a, dx) => {
+      const l = [P('cap', c, x, 0.46, z, 0.15, 0.84, 0.15, 0, 0, 0, a), P('sph', mane, x + 0.05, 0.06, z, 0.18, 0.1, 0.14, 0, 0, 0, a)];
+      for (const p of l) out.push(dx ? moved(p, dx) : p);
+    };
+    leg(0.5, -0.16, 'hlegF', 0); leg(0.5, 0.16, 'hlegF2', 0); leg(-0.5 + ldx, -0.16, 'hlegB', ldx); leg(-0.5 + ldx, 0.16, 'hlegB2', ldx);
     if (eyes) for (const z of [-0.1, 0.1]) out.push(P('box', eyes, 1.08, 1.38, z, 0.06, 0.05, 0.05, 0, 0, 0, 'body', 'glow'));
     else for (const z of [-0.1, 0.1]) out.push(P('sph', '#f2c440', 1.08, 1.38, z, 0.06, 0.05, 0.05, 0, 0, 0, 'body'));
     return out;
@@ -554,8 +574,14 @@
       P('cone', c, 0.92 * L, 1.94, 0.08, 0.08, 0.18, 0.06, 0, 0, 0.2, 'body'),
       P('cap', mane, 0.6 * L, 1.56, 0, 0.14, 0.8, 0.1, 0, 0, -0.55, 'body'),        // mane along the back of the neck
       P('sph', mane, 0.94 * L, 1.88, 0, 0.16, 0.1, 0.12, 0, 0, 0, 'body'),            // forelock
-      P('cap', mane, -0.82 * L, 0.98, 0, 0.16, 0.7, 0.14, 0, 0, 0.35, 'tail'),
     ];
+    // the tail: a short dock out of the rump, then long hair falling and flaring towards the hocks;
+    // it swings from the root
+    const R = [-0.66 * L, 1.28, 0], M = [-0.94 * L, 1.0, 0], E = [-1.0 * L, 0.5, 0]; // R sits inside the haunch
+    const tpiv = [R[0] + 0.75, R[1] - 1.1];
+    const tl = (p) => { p[11] += '@'; p[13] = [tpiv[0], tpiv[1], 0, 1]; return p; };
+    out.push(tl(limb('cap', mane, R, M, 0.16, 'tail')), tl(limb('cap', mane, M, E, 0.21, 'tail')));
+    out.push(tl(P('sph', mane, M[0], M[1], 0, 0.19, 0.19, 0.17, 0, 0, 0, 'tail')));
     for (const [x, z, a] of [[0.55, -0.18, 'hlegF'], [0.55, 0.18, 'hlegF2'], [-0.55, -0.18, 'hlegB'], [-0.55, 0.18, 'hlegB2']])
       out.push(P('cap', c, x * L, 0.46, z, 0.16, 0.86, 0.16, 0, 0, 0, a), P('cyl', mane, x * L, 0.07, z, 0.18, 0.12, 0.18, 0, 0, 0, a));
     if (eyes) for (const z of [-0.1, 0.1]) out.push(P('box', eyes, 1.2 * L, 1.7, z, 0.06, 0.06, 0.06, 0, 0, 0, 'body', 'glow'));
@@ -622,14 +648,14 @@
     bonearcher: { fac: 'undead', skeleton: true, weapon: 'bow', aim: true, head: 'hood', hoodCol: '#3b3552' },
     bonepike: { fac: 'undead', skeleton: true, body: '#5a5668', head: 'helm', helmCol: '#5a5668', weapon: 'pike' },
     ghoul: { fac: 'undead', skin: '#8f9c80', body: '#8f9c80', legs: '#4a4050', weapon: 'claws', lean: -0.5, eyes: '#ff5a3a' },
-    deathrider: { fac: 'undead', mount: ['#2a2830', '#141218', '#8dff6a', null, false, true], armor: '#3e3a48', body: '#2a2634', head: 'horns', helmCol: '#3e3a48', weapon: 'sword', eyes: '#8dff6a' },
+    deathrider: { fac: 'undead', mount: ['#2a2830', '#141218', '#8dff6a'], armor: '#3e3a48', body: '#2a2634', head: 'horns', helmCol: '#3e3a48', weapon: 'sword', eyes: '#8dff6a' },
     hexer: { fac: 'undead', robe: '#4c3a6e', body: '#4c3a6e', head: 'hood', hoodCol: '#4c3a6e', weapon: 'staff', eyes: '#8dff6a' },
     necro: { fac: 'undead', skeleton: true, robe: '#24202e', body: '#24202e', head: 'hood', hoodCol: '#24202e', weapon: 'skullstaff', eyes: '#8dff6a' },
     wraith: { fac: 'undead', ghost: true },
     bonecart: { fac: 'undead', siege: true },
   };
   const modelCache = new Map();
-  R3._model = (type) => unitModel(type, 1); R3._GEO = GEO; // for tests
+  R3._model = (type) => unitModel(type, 1); R3._GEO = GEO; R3._clearModels = () => modelCache.clear(); // for tests
   function unitModel(type, level) {
     const key = type + level;
     let m = modelCache.get(key);
@@ -657,7 +683,7 @@
       parts = flyer(sp.fly).concat(shift(person(Object.assign({}, sp, { mounted: true })), -0.05, 0.62, 0, 0.85));
     } else parts = person(sp);
     if (level >= 2 && !sp.siege) parts.push(P('gem', '#ffd76a', -0.1, 2.12 + (sp.mount ? 0.62 : 0) + (sp.fly ? 0.5 : 0), 0, 0.12, 0.12, 0.12, 0, 0, 0, 'bob', 'glow'));
-    m = { parts: compile(parts), fly: !!(sp.fly || sp.ghost), top: sp.siege ? 1.8 : sp.mount ? 2.7 : sp.fly ? 2.6 : 2.2 };
+    m = { parts: compile(parts), fly: !!(sp.fly || sp.ghost), ride: !!(sp.mount || sp.fly), top: sp.siege ? 1.8 : sp.mount ? 2.7 : sp.fly ? 2.6 : 2.2 };
     modelCache.set(key, m);
     return m;
   }
@@ -1071,6 +1097,8 @@
     const team = TEAM[side] || TEAM[0];
     const walk = st.walk || 0, ph = st.ph || 0, atk = st.atk || 0, t = st.t || 0;
     const sw = Math.sin(ph * 9) * walk;
+    // a rider holds the reins: the arms rest forward and only bounce with the gallop
+    const ride = model.ride, rein = ride ? 0.45 + 0.07 * Math.abs(Math.sin(ph * 9)) * walk : 0, asw = ride ? 0 : sw;
     for (const p of model.parts) {
       let m = p.m;
       if (p.anim) {
@@ -1079,12 +1107,12 @@
         switch (a) {
           case 'legL': rz = 0.6 * sw; break;
           case 'legR': rz = -0.6 * sw; break;
-          case 'armL': rz = -0.4 * sw + Math.sin(t * 2.2 + X) * 0.05 * (1 - walk); break;
-          case 'armR': rz = atk > 0 ? 2.0 * Math.sin(atk * Math.PI) + 0.2 : 0.4 * sw + (st.ready ? 0.5 : 0); break;
-          case 'spearArm': rz = atk > 0 ? 0.35 * Math.sin(atk * Math.PI) : 0.4 * sw + (st.ready ? 0.3 : 0); break;
+          case 'armL': rz = ride ? rein : -0.4 * sw + Math.sin(t * 2.2 + X) * 0.05 * (1 - walk); break;
+          case 'armR': rz = atk > 0 ? 2.0 * Math.sin(atk * Math.PI) + 0.2 : ride ? rein + (st.ready ? 0.2 : 0) : 0.4 * sw + (st.ready ? 0.5 : 0); break;
+          case 'spearArm': rz = atk > 0 ? 0.35 * Math.sin(atk * Math.PI) : 0.4 * asw + (st.ready ? 0.3 : 0); break;
           case 'spear': {
             // rides the arm, then pivots in the fist: the point drops forward into a thrust
-            const r1 = atk > 0 ? 0.35 * Math.sin(atk * Math.PI) : 0.4 * sw + (st.ready ? 0.3 : 0);
+            const r1 = atk > 0 ? 0.35 * Math.sin(atk * Math.PI) : 0.4 * asw + (st.ready ? 0.3 : 0);
             const r2 = atk > 0 ? -1.45 * Math.sin(atk * Math.PI) : st.ready ? -0.45 : 0;
             const L = 0.6 * p.hs, hx = L * Math.sin(r1), hy = -L * Math.cos(r1); // fist, from the shoulder
             const c2 = Math.cos(r2), s2 = Math.sin(r2);

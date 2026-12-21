@@ -37,7 +37,12 @@ An original browser lane-battle base-builder. Plain JavaScript, no build step. T
 - `PIVOT` gives each animation group's pivot. `drawModel` animates the groups.
 - `UNIT_SPEC` describes each unit's look.
 - Positive `rz` swings a hanging arm forward (+x).
-- `R3._model(type)` and `R3._GEO` are exposed for tests.
+- `R3._model(type)`, `R3._GEO` and `R3._clearModels()` are exposed for tests. Clear the cache after changing a model setting such as `R3.wolfBack`.
+- `limb(geo, colour, a, b, width, anim)` makes a capsule from point a to point b.
+- A part can swing from a moved pivot: append `'@'` to its anim and set `p[13] = [dx, dy, dz, scale]` (see the wolf's hind legs and the horse's tail).
+- Riders (`model.ride`): their arms hold the reins and only bounce with the gallop. Their legs straddle the mount (`person` with `mounted`).
+- The wolf's back half is shortened by `R3.wolfBack` (0.72, the owner's choice). The undead death rider's horse is plain black with green eyes: the owner turned down both the white ribs and a full skeleton horse.
+- `test/attach.js` skips tails. To check them too, run a copy without `'tail'` in `ALLOWED` (the gryphon's tail is the one loose part then).
 
 ## Battle feel
 - `R3.timeScale` slows the 3D effects (not the simulation). `R3.bigShake(k)` shakes the camera. `R3.lastFall` is the last building that fell.
@@ -46,6 +51,7 @@ An original browser lane-battle base-builder. Plain JavaScript, no build step. T
 - Buildings under construction show scaffolding, dust and hammer sparks. A dust ring bursts when they finish.
 
 ## Features added in v74
+- **Zoom:** touch screens may zoom in up to ×3 (`MAX_ZOOM`); the desktop stays at ×1.7.
 - **Speed:** one tap on the speed button flips ×1/×2 (the S key also reaches ×3). A pulsing badge on the battlefield shows the speed; tapping it goes back to ×1. Online is always ×1.
 - **Replay:** the end screen's "Replay" button replays the last offline battle from its seed and command log (`lastBattle`, `replay` in `src/main.js`), fast (×4), with no fog and no player input. The camera follows the fighting unless the player drags (then it waits 4 s). Skip returns to the end screen.
 - **Long press (480 ms)** on a soldier or building on the map, or on a build card in the dock, opens a card (`#infoCard`, `infoHtml`): numbers, what it is strong against (`WM.COUNTERS`) and weak against. Any next touch closes it.

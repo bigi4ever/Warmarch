@@ -85,7 +85,8 @@
     clampCam();
   }
   // pinch (or ctrl + wheel) zoom: from the normal view up to a moderate close-up
-  const MAX_ZOOM = 1.7, MIN_ZOOM_3D = 0.6;
+  // phones may zoom in further: their screens are small, and soldiers are easier to see up close
+  const MAX_ZOOM = matchMedia('(pointer: coarse)').matches ? 3 : 1.7, MIN_ZOOM_3D = 0.6;
   view.zoom = 1;
   function applyScale() {
     view.scale = view.base * view.zoom;
