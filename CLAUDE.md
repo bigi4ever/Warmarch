@@ -45,7 +45,7 @@ An original browser lane-battle base-builder. Plain JavaScript, no build step. T
 - `test/attach.js` checks tails too (since v80; the gryphon now has a lion's tail swinging from its root).
 - The gryphon (`flyer('gryphon')`, v81): an eagle's front (white head, plain yellow beak with no extra tip, which the owner turned down), a lion's body with tail, talons in front and clawed paws behind, and wings of overlapping feathers. Wing parts must sit at the shoulder's height (y 1.2): a wing flaps around each part's own y.
 - Flyers (v82): `featherWings(out, inner, f1, f2, k)` builds feathered wings for the gryphon and the orc vulture (bald pink head, white ruff, ragged dark wings). The undead wraith is a hooded robe with glowing eyes, tattered strips and bony fingers. No box-shaped flyers are left.
-- Hit flash (v82): a light red wash (`r*0.92+0.08`, g and b ×0.92), not white. The owner wanted the unit's own colours to show through.
+- Hit flash (v82): a red wash (`r*0.84+0.16`, g and b ×0.84; since v83), not white. The owner wanted the unit's own colours to show through; ×0.92 was too faint in play.
 
 ## Battle feel
 - `R3.timeScale` slows the 3D effects (not the simulation). `R3.bigShake(k)` shakes the camera. `R3.lastFall` is the last building that fell.

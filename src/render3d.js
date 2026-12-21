@@ -1219,7 +1219,7 @@
       if (typeof c === 'string') c = team[c];
       let r = c.r, g = c.g, b = c.b;
       if (st.tint) { r = r * 0.35 + st.tint.r * 0.65; g = g * 0.35 + st.tint.g * 0.65; b = b * 0.35 + st.tint.b * 0.65; }
-      if (st.flash) { r = r * 0.92 + 0.08; g *= 0.92; b *= 0.92; } // a light red wash, so the unit's own colours still show
+      if (st.flash) { r = r * 0.84 + 0.16; g *= 0.84; b *= 0.84; } // a light red wash, so the unit's own colours still show
       put(p.geo, p.kind, mOut, r, g, b);
     }
   }
