@@ -22,7 +22,7 @@
     if (typeof localStorage === 'undefined') return make();
     try {
       let id = localStorage.getItem('wm-pid');
-      if (!id || !/^[A-Za-z0-9-]{16,64}$/.test(id)) { id = make(); localStorage.setItem('wm-pid', id); }
+      if (!id || !/^[A-Za-z0-9-]{8,64}$/.test(id)) { id = make(); localStorage.setItem('wm-pid', id); }
       return id;
     } catch (e) { return make(); }
   })();
