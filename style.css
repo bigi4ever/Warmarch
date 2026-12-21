@@ -543,3 +543,4 @@ body.wm-right #chatBtn, body.wm-right #chatMenu { left: auto; right: 8px; }
   #chatBubble { bottom: 40px; font-size: 15px; }
   .end-rating { margin: 0 0 4px; font-size: 15px; }
 }
+#app.replay .toast { top: 52px; }

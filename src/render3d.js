@@ -1189,6 +1189,7 @@
   R3.THEMES = Object.keys(THEMES);
   R3.theme = 'autumn';
   try { const t = localStorage.getItem('wm-map'); if (t && THEMES[t]) R3.theme = t; } catch (e) { /* storage unavailable */ }
+  R3.ownTheme = R3.theme; // the player's own map, as against one battle's
   let terrain = null, hemi = null;
   // ---- graphics quality and post-processing -------------------------------------------------
   // The high setting renders twice: once with everything black except glowing parts (so walls
@@ -1390,10 +1391,12 @@
 
   const yardGrids = [];
   let yardFade = 0;
-  R3.setTheme = function (name) {
+  // persist false: a map for one battle only (the daily challenge); the player's own choice stays
+  R3.setTheme = function (name, persist) {
     if (!THEMES[name]) return;
+    if (persist !== false) { R3.ownTheme = name; try { localStorage.setItem('wm-map', name); } catch (e) { /* ignore */ } }
+    if (name === R3.theme) return;
     R3.theme = name;
-    try { localStorage.setItem('wm-map', name); } catch (e) { /* ignore */ }
     if (R3.ready) buildTerrain();
   };
   // the time of day follows the battle clock: a sunny afternoon, a golden sunset, a blue moonlit night,
