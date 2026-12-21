@@ -758,7 +758,7 @@
     let pid = '', name = '';
     try {
       pid = localStorage.getItem('wm-pid') || '';
-      if (!/^[a-z0-9]{8,24}$/.test(pid)) { pid = ''; for (let i = 0; i < 12; i++) pid += Math.floor(Math.random() * 36).toString(36); localStorage.setItem('wm-pid', pid); }
+      if (!/^[A-Za-z0-9-]{8,64}$/.test(pid)) { pid = ''; for (let i = 0; i < 12; i++) pid += Math.floor(Math.random() * 36).toString(36); localStorage.setItem('wm-pid', pid); }
       name = localStorage.getItem('wm-name') || '';
     } catch (e) { /* storage unavailable */ }
     return { pid, name };
