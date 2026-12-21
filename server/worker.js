@@ -41,6 +41,7 @@ const CHAT_GAP_MS = 1000;            // quick chat: at most one message a second
 const validPid = (p) => typeof p === 'string' && /^[A-Za-z0-9-]{8,64}$/.test(p);
 const DAILY_KEEP_MS = 7 * 24 * 3600 * 1000; // a day's table is deleted a week later
 const DAILY_POSTS_PER_MIN = 10;             // per IP
+const DAILY_SETUP_STEPS = 10 * 60 * 60;     // steps allowed before the battle clock starts (10 min)
 const dayStr = (t) => new Date(t).toISOString().slice(0, 10);
 // a display name: trimmed, no control or format characters, at most 16 characters
 const cleanName = (n) => [...String(n == null ? '' : n).replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, '').trim()].slice(0, 16).join('').trim();
@@ -119,6 +120,10 @@ async function daily(req, env, url) {
   if (!validPid(b.pid)) return json({ error: 'bad-player' }, 400);
   if (typeof b.time !== 'number' || !Number.isFinite(b.time) || b.time < 20 || b.time > 3600) return json({ error: 'bad-time' }, 400);
   if (!name) return json({ error: 'bad-name' }, 400);
+  // the time must agree with the simulation steps (60 a second). Steps also count the keep
+  // placement and countdown before the battle, so they may run up to 10 minutes over.
+  // (This stops careless fakes only; a real check would replay the battle.)
+  if (!Number.isInteger(b.steps) || b.steps < b.time * 60 - 60 || b.steps > b.time * 60 + DAILY_SETUP_STEPS) return json({ error: 'bad-steps' }, 400);
   const entry = { pid: b.pid, name, time: Math.round(b.time * 10) / 10,
     steps: Number.isInteger(b.steps) ? b.steps : null, sum: Number.isInteger(b.sum) ? b.sum : null };
   const ip = req.headers.get('CF-Connecting-IP') || 'unknown';
