@@ -34,7 +34,10 @@ const GRACE_MS = 60 * 1000;          // a player gone (or frozen) this long lose
 const SILENT_MS = 6 * 1000;          // connected but sending no turns this long counts as gone
 const RATE_BURST = 200, RATE_PER_S = 60; // per socket: a lockstep client sends ~15 messages a second
 const START_RATING = 1000, ELO_K = 32;
-const SOLO_REPORT_MS = 20 * 1000;    // only one player reported the result: trust it after this long
+const MIN_RATED_TURNS = 900;         // ≈ 60 s of battle (15 turns a second) before a result is rated
+const PAIR_RATED_PER_DAY = 3;        // rated battles per pair of players per day
+const PROVISIONAL_GAMES = 5;         // a new player's first battles don't move the opponent's rating
+const CHAT_GAP_MS = 1000;            // quick chat: at most one message a second per player
 const validPid = (p) => typeof p === 'string' && /^[A-Za-z0-9-]{8,64}$/.test(p);
 const DAILY_KEEP_MS = 7 * 24 * 3600 * 1000; // a day's table is deleted a week later
 const DAILY_POSTS_PER_MIN = 10;             // per IP
@@ -69,7 +72,7 @@ export default {
     if (parts[1] === 'health') return json({ ok: true });
     if (parts[1] === 'players' && parts.length === 3) {
       if (!validPid(parts[2])) return json({ error: 'bad-player' }, 400);
-      const r = await env.PLAYERS.get(env.PLAYERS.idFromName('all')).fetch('https://players/get?pid=' + parts[2]);
+      const r = await env.PLAYERS.get(env.PLAYERS.idFromName('p:' + parts[2])).fetch('https://players/get?pid=' + parts[2]);
       return json(await r.json());
     }
 
@@ -182,8 +185,8 @@ export class Room {
     this.bytes = 0;
     this.reports = [null, null]; // who each player says won
     this.rated = null;           // the rating result, once decided
+    this.ratings = null;         // [r0, r1], read once per room
     clearInterval(this.watchT); this.watchT = null;
-    clearTimeout(this.soloT); this.soloT = null;
   }
 
   async fetch(req) {
@@ -211,14 +214,6 @@ export class Room {
 
   sys(ws, msg) { try { ws.send(JSON.stringify({ sys: 1, ...msg })); } catch (e) { /* closed */ } }
   refuse(ws, e) { this.sys(ws, { k: 'error', e }); try { ws.close(1000, e); } catch (x) { /* gone */ } }
-
-  // log a message to a player and deliver it if they are connected
-  deliver(side, data) {
-    const to = this.slots[side];
-    if (!to) return;
-    if (to.log.length < MAX_LOG && this.bytes < MAX_ROOM_BYTES) { to.log.push(data); this.bytes += data.length; }
-    if (to.ws) { try { to.ws.send(data); } catch (e) { /* replayed on rejoin */ } }
-  }
 
   join(ws, token, last, own, version, pid) {
     const now = Date.now();
@@ -265,36 +260,28 @@ export class Room {
       slot.bucket = Math.min(RATE_BURST, slot.bucket + ((t - slot.bucketAt) / 1000) * RATE_PER_S); slot.bucketAt = t;
       if (--slot.bucket < 0) { this.refuse(ws, 'flood'); return; }
       const data = typeof ev.data === 'string' ? ev.data : '';
-      if (!data || data.length > MAX_MSG) return;
       if (data === '"ping"') { try { ws.send('"pong"'); } catch (e) { /* closed */ } return; }
-      let m;
-      try { m = JSON.parse(data); } catch (e) { return; }
-      if (!m || typeof m !== 'object' || typeof m.k !== 'string' || m.sys) return;
-      if (this.bytes >= MAX_ROOM_BYTES) { this.refuse(ws, 'too-big'); return; }
+      let m = null;
+      if (data && data.length <= MAX_MSG) { try { m = JSON.parse(data); } catch (e) { /* dropped below */ } }
+      // quick chat is sent outside the client's reliable stream: never counted
+      if (m && m.k === 'chat' && !m.sys) { this.chat(side, slot, m, t); return; }
+      // every other message counts, even one that is dropped, so the client's re-send
+      // after a reconnect (from recv on) lines up exactly
       slot.recv++;
+      if (!m || typeof m !== 'object' || typeof m.k !== 'string' || m.sys) return;
       if (m.k === 'turn') {
         if (this.ended) return;
         if (Number.isInteger(m.n) && m.n > slot.lastN) slot.lastN = m.n;
         slot.lastTurnAt = t;
         if (slot.away) { slot.away = false; const o = this.slots[1 - side]; if (o && o.ws) this.sys(o.ws, { k: 'peer', on: true }); }
       } else if (m.k === 'start' && side === 0 && this.slots[1]) {
-        this.started = true; this.startWatch();
-        for (const s of this.slots) { s.lastTurnAt = t; s.lastN = -1; }
+        if (!this.started) { this.started = true; this.startWatch(); for (const s of this.slots) { s.lastTurnAt = t; s.lastN = -1; } }
       } else if (m.k === 'end') {
-        // the battle is over on this screen; the winner each player reports decides the rating
-        this.ended = true;
+        // the battle is over on this screen. It does not stop the relay: only matching
+        // reports from both players (or the referee) end it.
         if (this.started && (m.winner === 0 || m.winner === 1)) this.report(side, m.winner);
         return;
-      } else if (m.k === 'chat') {
-        // quick chat: passed on as a server message, never logged or counted, so an old
-        // phrase is not replayed after a reconnect and the replay count stays exact
-        slot.recv--; // not part of the logged stream
-        if (!Number.isInteger(m.i) || m.i < 0 || m.i > 63) return;
-        const o = this.slots[1 - side];
-        if (o && o.ws) this.sys(o.ws, { k: 'chat', i: m.i });
-        return;
-      }
-      else if (m.k === 'bye') {
+      } else if (m.k === 'bye') {
         if (this.started && !this.ended) { this.abandon(side, 'left'); return; }
         if (!this.started) { this.leave(side); return; }
       }
@@ -308,10 +295,33 @@ export class Room {
       // before the battle a seat is freed at once, so the code still works for a new try
       if (!this.started && this.slots[side] === slot) { this.leave(side); return; }
       const o = this.slots[1 - side];
-      if (o && o.ws) this.sys(o.ws, { k: 'peer', on: false, left: Math.round(GRACE_MS / 1000) });
+      if (o && o.ws && !this.ended) this.sys(o.ws, { k: 'peer', on: false, left: Math.round(GRACE_MS / 1000) });
     };
     ws.addEventListener('close', gone);
     ws.addEventListener('error', gone);
+  }
+
+  // quick chat: passed on as a server message (not logged, not replayed), one a second
+  chat(side, slot, m, t) {
+    if (!Number.isInteger(m.i) || m.i < 0 || m.i > 63) return;
+    if (t - (slot.chatAt || 0) < CHAT_GAP_MS) return;
+    slot.chatAt = t;
+    const o = this.slots[1 - side];
+    if (o && o.ws) this.sys(o.ws, { k: 'chat', i: m.i });
+  }
+
+  // log a message to a player and deliver it. What cannot be logged is not sent either
+  // (the client's count must match the log for a rejoin), so a full room is closed.
+  deliver(side, data) {
+    const to = this.slots[side];
+    if (!to) return;
+    if (to.log.length >= MAX_LOG || this.bytes + data.length > MAX_ROOM_BYTES) { this.overflow(); return; }
+    to.log.push(data); this.bytes += data.length;
+    if (to.ws) { try { to.ws.send(data); } catch (e) { /* replayed on rejoin */ } }
+  }
+  overflow() {
+    this.ended = true;
+    for (const s of this.slots) if (s && s.ws) this.refuse(s.ws, 'too-big');
   }
 
   // a player leaves the room before the battle: free the seat
@@ -338,8 +348,10 @@ export class Room {
       if (!s || !o || !o.ws) continue; // nobody waiting for them
       let since = 0;
       if (!s.ws) since = s.goneAt;
-      // connected but silent (app in the background), while the other player is not behind
-      else if (now - s.lastTurnAt > SILENT_MS && s.lastN <= o.lastN) {
+      // connected but silent (app in the background) while the other player is waiting for
+      // them: the one waiting is always ahead (it sent its turns up to where it stopped).
+      // When both are silent at the same turn (both phones locked) nobody is blamed.
+      else if (now - s.lastTurnAt > SILENT_MS && s.lastN < o.lastN) {
         since = s.lastTurnAt;
         if (!s.away) { s.away = true; this.sys(o.ws, { k: 'peer', on: false, away: true, left: Math.max(0, Math.round((GRACE_MS - (now - since)) / 1000)) }); }
       }
@@ -354,76 +366,111 @@ export class Room {
     const s = this.slots[side];
     const data = JSON.stringify({ k: 'abandon', side, n: s ? s.lastN + 1 : 0, why });
     this.deliver(0, data); this.deliver(1, data);
-    this.rate(1 - side); // leaving or vanishing counts as a loss
+    // leaving or vanishing is a loss, unless that player's game had already ended (a
+    // desync or a false report: then nobody is rated)
+    if (this.reports[side] != null) this.noRating('reported'); else this.rate(1 - side);
   }
 
   // ---- ratings ---------------------------------------------------------------
-  players() { return this.env.PLAYERS.get(this.env.PLAYERS.idFromName('all')); }
+  // each player's rating lives in their own object (sharded by player id)
+  player(pid) { return this.env.PLAYERS.get(this.env.PLAYERS.idFromName('p:' + pid)); }
   bothPids() { const [a, b] = this.slots; return a && b && validPid(a.pid) && validPid(b.pid) && a.pid !== b.pid ? [a.pid, b.pid] : null; }
+  async getRating(pid) { const r = await this.player(pid).fetch('https://players/get?pid=' + pid); return r.json(); }
 
-  // both players see each other's rating once both are in the room
+  // both players see each other's rating once both are in the room (read once, then cached)
   async sendRatings() {
     const pids = this.bothPids();
     if (!pids || !this.env.PLAYERS) return;
     try {
-      const r = await this.players().fetch('https://players/pair?a=' + pids[0] + '&b=' + pids[1]);
-      const d = await r.json();
-      for (const s of this.slots) if (s && s.ws) this.sys(s.ws, { k: 'ratings', r: d.r });
+      if (!this.ratings) { const [a, b] = await Promise.all(pids.map((p) => this.getRating(p))); this.ratings = [a.rating, b.rating]; }
+      for (const s of this.slots) if (s && s.ws) this.sys(s.ws, { k: 'ratings', r: this.ratings });
     } catch (e) { /* ratings are optional */ }
   }
 
+  // the battle ends when both players report the same winner; a lone report waits (the
+  // referee still watches the other player), a mismatch ends it unrated
   report(side, winner) {
-    if (this.rated) return;
+    if (this.reports[side] != null) return;
     this.reports[side] = winner;
     const [a, b] = this.reports;
-    if (a != null && b != null) { clearTimeout(this.soloT); if (a === b) this.rate(a); else this.rated = { k: 'rated', none: true }; return; }
-    // the other player may have closed the game already: one report is trusted after a while
-    if (!this.soloT) this.soloT = setTimeout(() => { const w = this.reports[0] != null ? this.reports[0] : this.reports[1]; if (w != null) this.rate(w); }, SOLO_REPORT_MS);
+    if (a == null || b == null) return;
+    this.ended = true;
+    if (a === b) this.rate(a); else this.noRating('mismatch');
+  }
+
+  noRating(why) {
+    if (this.rated) return;
+    this.rated = { k: 'rated', none: true, why };
+    for (const s of this.slots) if (s && s.ws) this.sys(s.ws, this.rated);
   }
 
   async rate(winner) {
     if (this.rated || !this.started) return;
-    this.rated = { k: 'rated', pending: true };
-    clearTimeout(this.soloT);
     const pids = this.bothPids();
-    if (!pids || !this.env.PLAYERS) { this.rated = { k: 'rated', none: true }; return; }
+    if (!pids || !this.env.PLAYERS) { this.noRating('no-player'); return; }
+    // a short battle (an early quit, or a quick start-and-leave) is never rated
+    const turns = Math.min(this.slots[0].lastN, this.slots[1].lastN);
+    if (turns < MIN_RATED_TURNS) { this.noRating('short'); return; }
+    this.rated = { k: 'rated', pending: true };
     try {
-      const r = await this.players().fetch('https://players/result', { method: 'POST', body: JSON.stringify({ a: pids[0], b: pids[1], winner }) });
-      const d = await r.json();
-      this.rated = { k: 'rated', winner, r: d.r, d: d.d };
+      // a few rated battles per pair a day (kept by the player with the smaller id)
+      const lo = pids[0] < pids[1] ? pids[0] : pids[1], hi = lo === pids[0] ? pids[1] : pids[0];
+      const take = await (await this.player(lo).fetch('https://players/pair', { method: 'POST', body: JSON.stringify({ other: hi, day: new Date().toISOString().slice(0, 10), max: PAIR_RATED_PER_DAY }) })).json();
+      if (!take.ok) { this.rated = null; this.noRating('pair-limit'); return; }
+      const [pa, pb] = await Promise.all(pids.map((p) => this.getRating(p)));
+      const ea = 1 / (1 + Math.pow(10, (pb.rating - pa.rating) / 400));
+      let da = Math.round(ELO_K * ((winner === 0 ? 1 : 0) - ea)), db = -da;
+      // a new player's first battles count for them, but don't move an established
+      // opponent (so farming fresh ids gains nothing); two new players both move
+      const newA = pa.games < PROVISIONAL_GAMES, newB = pb.games < PROVISIONAL_GAMES;
+      if (newB && !newA) da = 0;
+      if (newA && !newB) db = 0;
+      const apply = (pid, d, win) => this.player(pid).fetch('https://players/apply', { method: 'POST', body: JSON.stringify({ pid, d, win }) }).then((r) => r.json());
+      const [na, nb] = await Promise.all([apply(pids[0], da, winner === 0), apply(pids[1], db, winner === 1)]);
+      this.rated = { k: 'rated', winner, r: [na.rating, nb.rating], d: [da, db] };
       for (const s of this.slots) if (s && s.ws) this.sys(s.ws, this.rated);
-    } catch (e) { this.rated = { k: 'rated', none: true }; }
+    } catch (e) { this.rated = null; this.noRating('error'); }
   }
 }
 
-// Every player's rating, Elo style (start 1000, K = 32). One object for all players:
-// a handful of reads and writes per battle.
+// One player's rating, Elo style (start 1000, K = 32): one object per player id. Ratings
+// from before the split are read once from the old shared object ('all').
 export class Players {
-  constructor(ctx) { this.ctx = ctx; }
-  async load(pid) { return (await this.ctx.storage.get('p:' + pid)) || { r: START_RATING, g: 0, w: 0 }; }
+  constructor(ctx, env) { this.ctx = ctx; this.env = env; }
+  async load(pid, legacy) {
+    let p = await this.ctx.storage.get('p:' + pid);
+    if (!p && !legacy && this.env && this.env.PLAYERS) {
+      try {
+        const r = await this.env.PLAYERS.get(this.env.PLAYERS.idFromName('all')).fetch('https://players/get?legacy=1&pid=' + pid);
+        const o = await r.json();
+        if (o && o.games) p = { r: o.rating, g: o.games, w: o.wins };
+      } catch (e) { /* start fresh */ }
+    }
+    return p || { r: START_RATING, g: 0, w: 0 };
+  }
   async fetch(req) {
     const url = new URL(req.url);
     if (url.pathname === '/get') {
       const pid = url.searchParams.get('pid');
       if (!validPid(pid)) return Response.json({ error: 'bad-player' }, { status: 400 });
-      const p = await this.load(pid);
+      const p = await this.load(pid, url.searchParams.get('legacy') === '1');
       return Response.json({ rating: p.r, games: p.g, wins: p.w });
     }
-    if (url.pathname === '/pair') {
-      const a = await this.load(url.searchParams.get('a')), b = await this.load(url.searchParams.get('b'));
-      return Response.json({ r: [a.r, b.r] });
+    if (url.pathname === '/apply' && req.method === 'POST') {
+      const { pid, d, win } = await req.json();
+      if (!validPid(pid) || !Number.isInteger(d) || Math.abs(d) > ELO_K) return Response.json({ error: 'bad' }, { status: 400 });
+      const p = await this.load(pid);
+      p.r += d; p.g++; if (win) p.w++;
+      await this.ctx.storage.put('p:' + pid, p);
+      return Response.json({ rating: p.r, games: p.g, wins: p.w });
     }
-    if (url.pathname === '/result' && req.method === 'POST') {
-      const { a, b, winner } = await req.json();
-      if (!validPid(a) || !validPid(b) || a === b || (winner !== 0 && winner !== 1)) return Response.json({ error: 'bad' }, { status: 400 });
-      const pa = await this.load(a), pb = await this.load(b);
-      const ea = 1 / (1 + Math.pow(10, (pb.r - pa.r) / 400));
-      const sa = winner === 0 ? 1 : 0;
-      const da = Math.round(ELO_K * (sa - ea)), db = -da;
-      pa.r += da; pb.r += db; pa.g++; pb.g++;
-      if (winner === 0) pa.w++; else pb.w++;
-      await this.ctx.storage.put({ ['p:' + a]: pa, ['p:' + b]: pb });
-      return Response.json({ r: [pa.r, pb.r], d: [da, db] });
+    if (url.pathname === '/pair' && req.method === 'POST') {
+      const { other, day, max } = await req.json();
+      const key = 'pair:' + day + ':' + other;
+      const n = (await this.ctx.storage.get(key)) || 0;
+      if (n >= max) return Response.json({ ok: false, n });
+      await this.ctx.storage.put(key, n + 1);
+      return Response.json({ ok: true, n: n + 1 });
     }
     return Response.json({ error: 'not-found' }, { status: 404 });
   }

@@ -23,6 +23,7 @@
       onRejoining: 'Returning to your battle…', onRejoinFail: 'Your online battle has ended', onFlood: 'Connection closed by the server',
       onMyRating: 'Your rating: {r}', onRecord: '{w} wins in {g} battles', onRatings: 'You {me} · Opponent {them}',
       onRated: 'Rating {r} ({d})', onRatedNone: 'Rating unchanged',
+      onRatedShort: 'Too short to count for the rating', onRatedLimit: 'Rating: only 3 battles a day count against the same player',
       chatBtn: 'Quick chat', chatYou: 'You', chatThem: 'Opponent',
       chat_gg: 'Well played!', chat_again: 'Another battle?', chat_nice: 'Nice!', chat_oops: 'Oops!',
       chat_hi: 'Hi!', chat_luck: 'Good luck!', chat_wait: 'One moment…', chat_wow: 'Wow!',
@@ -43,6 +44,7 @@
       onRejoining: 'חוזרים לקרב שלך...', onRejoinFail: 'הקרב המקוון שלך הסתיים', onFlood: 'השרת סגר את החיבור',
       onMyRating: 'הדירוג שלך: {r}', onRecord: '{w} ניצחונות ב-{g} קרבות', onRatings: 'אתם {me} · היריב {them}',
       onRated: 'דירוג {r} ({d})', onRatedNone: 'הדירוג לא השתנה',
+      onRatedShort: 'קרב קצר מדי בשביל הדירוג', onRatedLimit: 'דירוג: רק 3 קרבות ביום נגד אותו שחקן נספרים',
       chatBtn: 'צ׳אט מהיר', chatYou: 'אתם', chatThem: 'היריב',
       chat_gg: 'שיחקת טוב!', chat_again: 'עוד קרב?', chat_nice: 'יפה!', chat_oops: 'אופס!',
       chat_hi: 'היי!', chat_luck: 'בהצלחה!', chat_wait: 'רגע אחד...', chat_wow: 'וואו!',
@@ -118,8 +120,11 @@
   chatBubble.id = 'chatBubble'; chatBubble.className = 'hidden';
   stage.appendChild(chatBtn); stage.appendChild(chatMenu); stage.appendChild(chatBubble);
   let chatLast = 0, bubbleT = 0;
+  // two rows: the emoji, then the phrases (scrolling sideways when they don't fit)
   function renderChatMenu() {
-    chatMenu.innerHTML = CHAT.map((c, i) => `<button data-chat="${i}" class="${c.startsWith('chat_') ? 'phrase' : 'emoji'}">${esc(chatText(i))}</button>`).join('');
+    const btn = (c, i) => `<button data-chat="${i}" class="${c.startsWith('chat_') ? 'phrase' : 'emoji'}">${esc(chatText(i))}</button>`;
+    chatMenu.innerHTML = `<div class="chat-emoji">${CHAT.map((c, i) => (c.startsWith('chat_') ? '' : btn(c, i))).join('')}</div>` +
+      `<div class="chat-phrases">${CHAT.map((c, i) => (c.startsWith('chat_') ? btn(c, i) : '')).join('')}</div>`;
   }
   function showBubble(who, i) {
     const text = chatText(i);
@@ -138,6 +143,10 @@
     WM.Sound.play('click');
     if (chatMenu.classList.contains('hidden')) { renderChatMenu(); chatMenu.classList.remove('hidden'); } else chatMenu.classList.add('hidden');
   });
+  // a tap anywhere else (the map, a building, the panel) closes the menu
+  document.addEventListener('pointerdown', (e) => {
+    if (!chatMenu.classList.contains('hidden') && !chatMenu.contains(e.target) && e.target !== chatBtn) chatMenu.classList.add('hidden');
+  }, true);
   chatMenu.addEventListener('click', (e) => {
     const b = e.target.closest('[data-chat]'); if (!b) return;
     chatMenu.classList.add('hidden');
@@ -280,7 +289,8 @@
     };
     my.on.chat = (i) => {
       // not while a reloaded battle is still catching up, and not after it ended
-      if (!session || session.net !== my || !session.ls || session.ended) return;
+      // (after the battle it still works, until the connection closes: "Well played!")
+      if (!session || session.net !== my || !session.ls || session.done) return;
       showBubble('them', i); WM.Sound.play('click');
     };
   }
@@ -293,7 +303,7 @@
       const sub = document.getElementById('endSub');
       if (sub) sub.insertAdjacentElement('afterend', el); else return;
     }
-    if (m.none || !Array.isArray(m.r)) { el.textContent = WM.t('onRatedNone'); el.className = 'end-rating'; }
+    if (m.none || !Array.isArray(m.r)) { el.textContent = WM.t(m.why === 'short' ? 'onRatedShort' : m.why === 'pair-limit' ? 'onRatedLimit' : 'onRatedNone'); el.className = 'end-rating'; }
     else {
       const d = m.d[side];
       const iso = (x) => '\u2066' + x + '\u2069'; // numbers keep their direction inside Hebrew text
@@ -404,7 +414,7 @@
       if (m.k === 'turn') this.ls.receive(m);
       else if (m.k === 'abandon') {
         // the server's ruling: that player was gone too long (or left)
-        this.ls.abandon(m.side);
+        this.ls.abandon(m.side, m.n);
         if (m.side === this.side) this.youAway = true;
       }
     }

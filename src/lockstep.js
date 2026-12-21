@@ -72,13 +72,15 @@
       }
     }
 
-    // the server ruled that a player was gone too long: they quit at the first turn
-    // still missing from them (the other client stopped there too, so both agree)
-    abandon(side) {
+    // the server ruled that a player was gone too long: they quit at turn n, the first
+    // turn the server never got from them (the other client stopped there too)
+    abandon(side, n) {
       if (this.game.over || (side !== 0 && side !== 1)) return;
       if (side === this.side) { this.game.forfeit(side); return; } // we came back too late
       let T = this.turn;
       while (this.inbox[side].has(T)) T++;
+      // the server relays in order, so its n is that first gap; trust ours if they differ
+      if (Number.isInteger(n) && n !== T && typeof console !== 'undefined') console.warn('abandon: server turn', n, 'local gap', T);
       this.inbox[side].set(T, [{ t: 'quit' }]);
     }
 
@@ -93,7 +95,8 @@
     flush(n) {
       if (n <= this.sent) return;
       for (let m = this.sent + 1; m <= n; m++) {
-        const c = m === n ? this.outbox.splice(0) : [];
+        // at most MAX_CMDS per batch (the rest go next turn), so a message stays small
+        const c = m === n ? this.outbox.splice(0, MAX_CMDS) : [];
         const msg = { k: 'turn', n: m, c };
         const h = this.pendingHash;
         if (h && m === n) { msg.h = h; this.pendingHash = null; }

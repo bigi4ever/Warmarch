@@ -15,7 +15,7 @@ function client(code, opts) {
   const net = new WM.RoomClient(code, { token: opts.token, own: !!opts.token, pid: opts.pid });
   const c = { net, own: [], early: [], desync: null, err: null, chats: [], ratings: null, rated: null };
   net.on.chat = (i) => c.chats.push(i);
-  net.on.rating = (m) => { if (m.k === 'ratings') c.ratings = m.r; else if (m.r) c.rated = m; };
+  net.on.rating = (m) => { if (m.k === 'ratings') c.ratings = m.r; else if (!m.pending) { c.ratedMsg = m; if (m.r) c.rated = m; } };
   net.on.own = (list) => c.own.push(...list);
   net.on.hello = (m) => { if (!c.g) setup(c, m.side); };
   net.on.error = (e) => { c.err = e; };
@@ -138,25 +138,22 @@ async function pair(pids) {
     a.net.close(); b.net.close();
   }
 
-  console.log('8. quick chat and rating');
+  const uid = () => 'test-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+  console.log('8. quick chat, and a short battle is not rated');
   {
-    const uid = () => 'test-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
     const pa = uid(), pb = uid();
     const { a, b } = await pair([pa, pb]);
     await sleep(1500);
     a.net.sendVolatile({ k: 'chat', i: 7 });
     await run([a, b], 6);
     const gotBefore = b.net.got;
-    // b leaves: a wins; both report the winner, the server rates
     b.ls.local({ t: 'quit' }); b.ls.flush(b.ls.sent + 1);
     await run([a, b], 4);
     for (const c of [a, b]) c.net.send({ k: 'end', winner: c.g.over ? c.g.over.winner : -1 });
-    for (let k = 0; k < 40 && !(a.rated && b.rated); k++) await sleep(250);
-    const ra = await WM.RoomClient.rating(pa), rb = await WM.RoomClient.rating(pb);
+    for (let k = 0; k < 40 && !(a.ratedMsg && b.ratedMsg); k++) await sleep(250);
     ok(b.chats.join() === '7' && a.chats.length === 0, `chat arrived once (${b.chats.join()}), outside the counted stream (got ${gotBefore})`);
     ok(a.ratings && a.ratings[0] === 1000 && a.ratings[1] === 1000, `both start at 1000: ${a.ratings}`);
-    ok(a.rated && a.rated.d[0] === 16 && a.rated.d[1] === -16 && ra.rating === 1016 && rb.rating === 984 && ra.wins === 1 && rb.games === 1,
-      `winner +${a.rated && a.rated.d[0]}, loser ${b.rated && b.rated.d[1]}; stored ${ra.rating} / ${rb.rating}`);
+    ok(a.ratedMsg && a.ratedMsg.none && a.ratedMsg.why === 'short', `a 10-second battle is unrated (${a.ratedMsg && a.ratedMsg.why})`);
     a.net.close(); b.net.close();
   }
 
@@ -183,6 +180,21 @@ async function pair(pids) {
     b.stopped = true; // keeps its socket (pings go on) but sends no more turns
     await run([a], 75);
     ok(away != null && a.g.over && a.g.over.winner === 0, `told "not responding" (${away} s left), then won: ${a.g.over && a.g.over.winner}`);
+    a.net.close(); b.net.close();
+  }
+
+  if (LONG) {
+    console.log('9. a full battle (over 60 s) is rated');
+    const pa = uid(), pb = uid();
+    const { a, b } = await pair([pa, pb]);
+    await run([a, b], 64);
+    b.ls.local({ t: 'quit' }); b.ls.flush(b.ls.sent + 1);
+    await run([a, b], 4);
+    for (const c of [a, b]) c.net.send({ k: 'end', winner: c.g.over ? c.g.over.winner : -1 });
+    for (let k = 0; k < 40 && !(a.ratedMsg && b.ratedMsg); k++) await sleep(250);
+    const ra = await WM.RoomClient.rating(pa), rb = await WM.RoomClient.rating(pb);
+    ok(a.rated && a.rated.d[0] === 16 && a.rated.d[1] === -16 && ra.rating === 1016 && rb.rating === 984 && ra.wins === 1 && rb.games === 1,
+      `winner +${a.rated && a.rated.d[0]}, loser ${a.rated && a.rated.d[1]}; stored ${ra.rating} / ${rb.rating}`);
     a.net.close(); b.net.close();
   }
 

@@ -512,21 +512,25 @@ button, canvas { -webkit-tap-highlight-color: transparent; }
 #startScreen .st-pair { display: flex; gap: 12px; align-items: center; }
 
 /* online: quick chat and rating (added by the online session) */
-#chatBtn { position: absolute; left: 8px; bottom: 8px; z-index: 6; width: 46px; height: 46px; border-radius: 50%; font-size: 22px; line-height: 1;
+/* bottom corner, away from the top-centre badges and the panel; the right-side player gets the right corner */
+#chatBtn { position: absolute; left: 8px; bottom: 8px; z-index: 21; width: 46px; height: 46px; border-radius: 50%; font-size: 22px; line-height: 1;
   background: #fff; border: 3px solid #2b1650; box-shadow: 0 4px 0 #2b1650; cursor: pointer; padding: 0; }
 #chatBtn:active { transform: translateY(3px); box-shadow: 0 1px 0 #2b1650; }
-#chatMenu { position: absolute; left: 8px; bottom: 62px; z-index: 7; width: min(330px, calc(100% - 16px)); display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px;
-  background: #fff; border: 3px solid #2b1650; border-radius: 16px; box-shadow: 0 5px 0 #2b1650; padding: 7px; }
-#chatMenu button { font: 400 14px/1.1 "Secular One", "Assistant", sans-serif; color: #2b1650; background: #f4f0ff; border: 2px solid #2b1650; border-radius: 10px; padding: 5px 4px; cursor: pointer; min-height: 32px; }
+#chatMenu { position: absolute; left: 8px; bottom: 62px; z-index: 22; width: min(320px, calc(100% - 16px)); display: flex; flex-direction: column; gap: 5px;
+  background: #fff; border: 3px solid #2b1650; border-radius: 16px; box-shadow: 0 5px 0 #2b1650; padding: 6px; }
+body.wm-right #chatBtn, body.wm-right #chatMenu { left: auto; right: 8px; }
+#chatMenu .chat-emoji { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; }
+#chatMenu .chat-phrases { display: flex; gap: 5px; overflow-x: auto; scrollbar-width: none; }
+#chatMenu .chat-phrases::-webkit-scrollbar { display: none; }
+#chatMenu button { font: 400 14px/1.1 "Secular One", "Assistant", sans-serif; color: #2b1650; background: #f4f0ff; border: 2px solid #2b1650; border-radius: 10px; padding: 5px 9px; cursor: pointer; min-height: 32px; white-space: nowrap; flex: none; }
 #chatMenu button.emoji { font-size: 20px; padding: 2px; }
-#chatMenu button.phrase { grid-column: span 3; }
 #chatMenu button:active { background: #ffe066; }
-#chatBubble { position: absolute; left: 50%; top: 52px; transform: translateX(-50%); z-index: 6; pointer-events: none; max-width: calc(100% - 24px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+/* the bubble sits above the minimap, clear of the badges at the top */
+#chatBubble { position: absolute; left: 50%; bottom: 46px; transform: translateX(-50%); z-index: 21; pointer-events: none; max-width: calc(100% - 140px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   font: 400 17px/1.2 "Secular One", "Assistant", sans-serif; color: #2b1650; background: #fff; border: 3px solid #2b1650; border-radius: 16px; box-shadow: 0 4px 0 #2b1650; padding: 5px 14px; }
 #chatBubble b { font-weight: 400; color: #d9363e; }
 #chatBubble.mine b { color: #6a4bd6; }
 #chatBtn.hidden, #chatMenu.hidden, #chatBubble.hidden { display: none; }
-#app:has(#endScreen:not(.hidden)) #chatBtn, #app:has(#endScreen:not(.hidden)) #chatMenu { display: none; }
 #stage #onlineScreen .on-rating { color: #2b1650; font: 400 15px/1.2 "Secular One", "Assistant", sans-serif; margin: 6px 0 0; }
 .end-rating { margin: 2px 0 8px; font: 400 18px/1.2 "Secular One", "Assistant", sans-serif; color: #2b1650; }
 .end-rating.up { color: #1f9d55; }
@@ -534,7 +538,8 @@ button, canvas { -webkit-tap-highlight-color: transparent; }
 @media (max-height: 420px) {
   #chatBtn { width: 40px; height: 40px; font-size: 19px; bottom: 6px; }
   #chatMenu { bottom: 52px; gap: 4px; padding: 5px; }
-  #chatMenu button { min-height: 28px; font-size: 13px; padding: 3px; }
-  #chatBubble { top: 44px; font-size: 15px; }
+  #chatMenu button { min-height: 28px; font-size: 13px; padding: 3px 8px; }
+  #chatMenu button.emoji { font-size: 18px; padding: 1px; }
+  #chatBubble { bottom: 40px; font-size: 15px; }
   .end-rating { margin: 0 0 4px; font-size: 15px; }
 }
