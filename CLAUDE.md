@@ -79,6 +79,10 @@ An original browser lane-battle base-builder. Plain JavaScript, no build step. T
 - Fixed in v73 by the online session: findings 1, 3, 4, 5, 6, 12, 14, 20 and 22 (all the online ones).
   - Messages are delivered reliably across reconnects. The server is the referee for absence: 60 s gone or frozen ends the battle the same way on both screens.
   - An online battle survives a page reload (it rejoins from `sessionStorage`).
+- **v74 review** (`REVIEW.md` on `claude/code-review`, commit 602fde2, 17 findings):
+  - Fixed in v76 (client): 4 (the daily map no longer replaces the player's own: `R3.setTheme(name, false)`, `ownLook()` / `dailyLook()`), 5 (starting a battle no longer deletes a saved one; `finish` clears only its own save), 6 (client part: `steps` is a whole step count), 7, 8, 9, 15, 17.
+  - Online and server findings 1, 2, 3, 10, 11, 12, 13, 14 went to the online session. The server check of daily times (6) is still open.
+  - 16 (the 9-second SW timeout) is kept on purpose, as below.
 - Finding 13's 9-second network timeout is kept on purpose. It stops a phone from mixing files from two versions.
 - The game loop books the next frame before it runs (`frame` → `frameStep`), so one error never freezes the game.
 

@@ -538,3 +538,4 @@ button, canvas { -webkit-tap-highlight-color: transparent; }
   #chatBubble { top: 44px; font-size: 15px; }
   .end-rating { margin: 0 0 4px; font-size: 15px; }
 }
+#app.replay .toast { top: 52px; }
