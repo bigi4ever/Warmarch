@@ -83,6 +83,7 @@ An original browser lane-battle base-builder. Plain JavaScript, no build step. T
   - Fixed in v76 (client): 4 (the daily map no longer replaces the player's own: `R3.setTheme(name, false)`, `ownLook()` / `dailyLook()`), 5 (starting a battle no longer deletes a saved one; `finish` clears only its own save), 6 (client part: `steps` is a whole step count), 7, 8, 9, 15, 17.
   - Online and server findings 1, 2, 3, 10, 11, 12, 13, 14 went to the online session. The server check of daily times (6) is still open.
   - 16 (the 9-second SW timeout) is kept on purpose, as below.
+- **v77 review** (`REVIEW.md` on `claude/code-review`, commit c787c8d): fixed in v78 (client): 4 (starting a battle over a saved one asks first: the first tap on the start button or "Fight!" says the save will be lost, a second goes ahead: `overSave()`), 5 (a replay, and a resumed save, keep the battle's weather). Server findings 1, 2, 3, 6, 7 went to the online session.
 - The online findings of the v74 review (online chat, rating and server) were fixed by the online session. Server rules:
   - A battle ends when both players report the same winner, or when the referee rules an abandon. A lone or mismatched report is never rated.
   - Unrated: battles under 900 turns (about 60 s), and more than 3 a day for the same pair of players. A new player (fewer than 5 battles) does not move an established opponent's rating.
