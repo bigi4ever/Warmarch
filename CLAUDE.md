@@ -80,7 +80,7 @@ An original browser lane-battle base-builder.
 - **Player identity:** `WM.player()` returns `{pid, name}` from `localStorage['wm-pid']` / `['wm-name']`. The online rating (Elo, server side) uses the same `wm-pid`.
 - **Online quick chat and rating** were added by the online session (in `src/online.js` and `server/`).
 
-## Story campaign ("The Last Horn", being built on `claude/campaign`)
+## Story campaign ("The Last Horn"; chapter 1 released in v89, new chapters are built on `claude/campaign`)
 - The plan the owner approved: 15 battles in 3 chapters of 5 (Kingdom, Orcs, Undead), and at the end the player chooses to reunite the horn or destroy it. Only chapter 1 is built; chapters 2 and 3 show as locked until the owner has played it.
 - Everything in the story must be original: no names, characters or looks from other games. The orc warchief is Dorga (a woman), not the name first pitched.
 - **Look:** the owner turned down a cartoon map and cartoon portraits as childish. The campaign is realistic: painted portraits and a realistic landscape (`assets/campaign/*.webp`), dark leather and old gold (`.cp` in `style.css`).
