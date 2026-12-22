@@ -23,6 +23,8 @@ An original browser lane-battle base-builder.
   - Style the online screen from `style.css` instead.
   - Tell the owner when `src/game.js` changes, because online play depends on it.
 
+- The story campaign ("The Last Horn") is built by its own session on the branch `claude/campaign`. The main session merges it to `main` and releases it once the owner approves.
+
 ## Files
 | File | What it holds |
 |---|---|
