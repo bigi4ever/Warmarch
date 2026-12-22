@@ -652,3 +652,30 @@ body.wm-right #chatBtn, body.wm-right #chatMenu { left: auto; right: 8px; }
 @media (max-height: 420px) { .spell { width: 46px; height: 46px; } .spells { gap: 9px; right: 8px; bottom: 9px; } .spell .sp-n { font-size: 18px; } .spell .hk { display: none; } }
 #app.replay .spells, #app:has(#startScreen:not(.hidden)) .spells, #app:has(#endScreen:not(.hidden)) .spells { display: none; }
 @media (prefers-reduced-motion: reduce) { .spell.ready { animation: none; } }
+
+/* the end screen of a story mission: the campaign's dark leather and old gold (the class comes from finish() in main.js) */
+#stage #endScreen.mission { background: radial-gradient(ellipse at center, rgba(10,7,4,.45), rgba(8,5,3,.88)); }
+#stage #endScreen.mission.lost { background: radial-gradient(ellipse at center, rgba(40,8,4,.5), rgba(14,4,2,.92)); }
+#stage #endScreen.mission .card-pop { background: linear-gradient(#2c2017, #19120c); color: #f2e8d2; border: 1px solid #a57b38; outline: 1px solid rgba(165,123,56,.35); outline-offset: -7px; border-radius: 8px; box-shadow: 0 18px 50px rgba(0,0,0,.7); font-family: "Alegreya Sans", "Assistant", sans-serif; padding: 20px 28px 22px; }
+#stage #endScreen.mission h1 { font: 900 46px/1.1 Cinzel, "Frank Ruhl Libre", serif; margin: 0 0 2px; color: #f3d48a; -webkit-text-stroke: 0; text-shadow: 0 2px 8px #000; transform: none; animation: none; }
+[dir=rtl] #stage #endScreen.mission h1 { font-family: "Frank Ruhl Libre", serif; }
+#stage #endScreen.mission.lost h1 { color: #e0705a; }
+#stage #endScreen.mission .tag { font: 500 18px/1.25 "Alegreya Sans", "Assistant", sans-serif; color: #cbbd9f; background: none; box-shadow: none; transform: none; padding: 0; }
+#stage #endScreen.mission .stats { gap: 0; border-block: 1px solid #4d3b22; background: rgba(0,0,0,.25); }
+#stage #endScreen.mission .stats div { background: none; border: 0; border-radius: 0; box-shadow: none; }
+#stage #endScreen.mission .stats div + div { border-inline-start: 1px solid #4d3b22; }
+#stage #endScreen.mission .stats b { font: 700 23px/1.1 Cinzel, serif; color: #f3e3c0; }
+#stage #endScreen.mission .stats span { font-family: "Alegreya Sans", "Assistant", sans-serif; color: #a89a82; }
+#endScreen.mission .end-stars { font-size: 18px; }
+#endScreen.mission .end-stars div { color: #8d7f68; } #endScreen.mission .end-stars .on { color: #f2e8d2; }
+#endScreen.mission .end-stars i { color: #4a3d2b; -webkit-text-stroke: 0; } #endScreen.mission .end-stars .on i { color: #ffcf5a; text-shadow: 0 0 10px rgba(255,190,70,.65); }
+#stage #endScreen.mission .btn { font: 700 16px/1.2 "Alegreya Sans", "Assistant", sans-serif; color: #eadfc8; background: rgba(24,17,11,.82); border: 1px solid #a57b38; border-radius: 6px; box-shadow: none; }
+#stage #endScreen.mission .btn.big { font: 900 22px/1.2 Cinzel, "Frank Ruhl Libre", serif; color: #fff0cc; background: linear-gradient(#b5472a, #74200f); border: 1px solid #e0a860; box-shadow: 0 4px 14px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,220,170,.35); -webkit-text-stroke: 0; padding: 7px 38px 8px; animation: none; }
+[dir=rtl] #stage #endScreen.mission .btn.big { font-family: "Frank Ruhl Libre", serif; }
+@media (hover: hover) { #stage #endScreen.mission .btn:hover { background: #3a2a1a; } #stage #endScreen.mission .btn.big:hover { background: linear-gradient(#c8553a, #8a2a16); } }
+@media (max-height: 500px) {
+  #stage #endScreen.mission .card-pop { margin-top: 0; padding: 14px 22px 16px; max-height: calc(100dvh - 12px); }
+  #stage #endScreen.mission h1 { font-size: 34px; } #stage #endScreen.mission .tag { font-size: 15px; }
+  #stage #endScreen.mission .stats b { font-size: 18px; } #endScreen.mission .end-stars { font-size: 15px; }
+  #stage #endScreen.mission .btn { font-size: 15px; } #stage #endScreen.mission .btn.big { font-size: 19px; padding: 5px 30px 6px; }
+}
