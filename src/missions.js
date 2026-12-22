@@ -21,22 +21,22 @@
   //   keep: share of the keep's health left   time: win within so many seconds   fell: at most so many buildings lost
   WM.MISSIONS = [
     {
-      id: 'c1m1', ch: 1, at: [175, 400], fac: ['kingdom', 'orcs'], diff: 'easy', theme: 'autumn', wx: 'clear', tutorial: true,
+      id: 'c1m1', ch: 1, at: [134, 394], fac: ['kingdom', 'orcs'], diff: 'easy', theme: 'autumn', wx: 'clear', tutorial: true,
       unlock: M1, stars: [{ keep: 0.7 }, { time: 240 }],
       scn: { allow: [M1, M1], gold: [300, 200], income: [1.2, 0.65], keepHp: [1, 0.5] },
     },
     {
-      id: 'c1m2', ch: 1, at: [375, 270], fac: ['kingdom', 'orcs'], diff: 'easy', theme: 'autumn', wx: 'snow', noAI: true,
+      id: 'c1m2', ch: 1, at: [375, 303], fac: ['kingdom', 'orcs'], diff: 'easy', theme: 'autumn', wx: 'snow', noAI: true,
       unlock: ['pikeyard', 'tower'], stars: [{ keep: 0.8 }, { fell: 0 }],
       scn: { allow: [M2, []], gold: [350, 0], noBase: 1, waves: wolves, win: { hold: 300 }, lose: { keep: true } },
     },
     {
-      id: 'c1m3', ch: 1, at: [590, 405], fac: ['kingdom', 'orcs'], diff: 'easy', theme: 'forest', wx: 'fog',
+      id: 'c1m3', ch: 1, at: [606, 400], fac: ['kingdom', 'orcs'], diff: 'easy', theme: 'forest', wx: 'fog',
       unlock: ['warlodge', 'market'], ban: ['range'], stars: [{ keep: 0.7 }, { time: 300 }],
       scn: { allow: [M3.filter((k) => k !== 'range'), ['barracks', 'range', 'stable', 'market']], sight: 0.7, gold: [400, 200], income: [1.25, 0.75], keepHp: [1, 0.7] },
     },
     {
-      id: 'c1m4', ch: 1, at: [800, 270], fac: ['kingdom', 'orcs'], diff: 'easy', theme: 'autumn', wx: 'rain',
+      id: 'c1m4', ch: 1, at: [815, 303], fac: ['kingdom', 'orcs'], diff: 'easy', theme: 'autumn', wx: 'rain',
       unlock: ['workshop', 'stable'], stars: [{ fell: 1 }, { time: 330 }],
       scn: {
         allow: [M4, ['barracks', 'range', 'warlodge', 'market']], gold: [600, 50], income: [1.4, 0.65],
@@ -49,7 +49,7 @@
       },
     },
     {
-      id: 'c1m5', ch: 1, at: [1010, 390], fac: ['kingdom', 'orcs'], diff: 'normal', theme: 'autumn', wx: 'clear', boss: true,
+      id: 'c1m5', ch: 1, at: [1067, 381], fac: ['kingdom', 'orcs'], diff: 'normal', theme: 'autumn', wx: 'clear', boss: true,
       unlock: ['magetower', 'temple'], stars: [{ keep: 0.6 }, { time: 390 }],
       scn: {
         allow: [M5, M5], gold: [650, 0], income: [1.4, 0.8],

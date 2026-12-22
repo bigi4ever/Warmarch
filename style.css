@@ -549,73 +549,87 @@ body.wm-right #chatBtn, body.wm-right #chatMenu { left: auto; right: 8px; }
 }
 #app.replay .toast { top: 52px; }
 
-/* ===== story campaign (src/campaign.js): the map, a mission's card, the conversations ===== */
+/* ===== story campaign (src/campaign.js): a realistic painted map and portraits, dark leather and old gold ===== */
 #startScreen .st-camp-btn { color: #fff; background: linear-gradient(#5cc8ff, #2f8fe6); -webkit-text-stroke: 1px #1a4a8a; paint-order: stroke fill; }
-.cp { position: absolute; inset: 0; z-index: 25; overflow: hidden; background: #93d65c; font-family: "Secular One", "Assistant", sans-serif; color: #2b1650; }
+.cp { --line: #a57b38; position: absolute; inset: 0; z-index: 25; overflow: hidden; background: #14100c; color: #eadfc8; font: 500 16px/1.4 "Alegreya Sans", "Assistant", sans-serif; }
+[dir=rtl] .cp { font-family: "Assistant", sans-serif; }
 .cp.hidden, .cp .hidden { display: none; }
 .cp-map { position: absolute; inset: 0; width: 100%; height: 100%; direction: ltr; }
+.cp::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(rgba(10,7,4,.72), transparent 24%), radial-gradient(ellipse at center, transparent 55%, rgba(8,5,3,.6)); }
+.cp > div { z-index: 1; }
+.cp-road { fill: none; stroke: #1a0f06; stroke-opacity: .5; stroke-width: 4; stroke-dasharray: 9 9; }
+.cp-road.far { stroke: #ffd98a; stroke-opacity: .95; }
 .cp-node { cursor: pointer; outline: none; }
-.cp-node text { font: 400 38px "Lilita One", "Secular One", sans-serif; fill: #fff; stroke: #2b1650; stroke-width: 7px; paint-order: stroke fill; }
-.cp-node.locked text { font-size: 28px; stroke: none; }
-.cp-ring { opacity: 0; }
-.cp-node.now .cp-ring { opacity: 1; animation: cpPulse 1.3s ease-in-out infinite; }
+.cp-node .rim { fill: url(#cpGold); stroke: #1c1108; stroke-width: 2; }
+.cp-node .face { fill: url(#cpRed); stroke: #1c1108; stroke-width: 2; }
+.cp-node.done .face { fill: url(#cpBlue); }
+.cp-node.locked .face { fill: url(#cpGrey); } .cp-node.locked .rim { filter: grayscale(.8) brightness(.7); }
+.cp-node text { font: 700 29px Cinzel, serif; fill: #fbeec8; stroke: rgba(0,0,0,.55); stroke-width: 3px; paint-order: stroke fill; }
+.cp-node .lock { fill: #b5aa98; }
+.cp-node .st { fill: rgba(20,14,8,.75); stroke: #d3ab5e; stroke-width: 1.6; } .cp-node .st.on { fill: #ffcf5a; stroke: #4a2c08; }
+.cp-ring { fill: none; stroke: #ffdf9a; stroke-width: 3; opacity: 0; }
+.cp-node.now .cp-ring { opacity: 1; animation: cpPulse 1.8s ease-in-out infinite; }
 .cp-node:focus-visible .cp-ring { opacity: 1; }
-@keyframes cpPulse { 50% { opacity: .25; } }
-.cp-top { position: absolute; top: 10px; left: 12px; right: 12px; display: flex; align-items: center; gap: 12px; }
-.cp-top h2 { margin: 0; font: 400 36px/1.1 "Secular One", sans-serif; color: #ffcf3a; -webkit-text-stroke: 5px #2b1650; paint-order: stroke fill; text-shadow: 0 4px 0 #2b1650; white-space: nowrap; }
+@keyframes cpPulse { 50% { opacity: .15; } }
+.cp-top { position: absolute; top: 12px; left: 16px; right: 16px; display: flex; align-items: center; gap: 14px; }
+.cp-top h2, .cp-card h2 { margin: 0; font: 900 32px/1.1 Cinzel, "Frank Ruhl Libre", serif; color: #f3d48a; text-shadow: 0 2px 6px #000; white-space: nowrap; }
+[dir=rtl] .cp-top h2, [dir=rtl] .cp-card h2, [dir=rtl] .cp-say > b { font-family: "Frank Ruhl Libre", serif; }
 .cp-tabs { display: flex; gap: 6px; margin-inline-start: auto; }
-.cp-btn, .cp-tabs button, .cp-total { font: 400 16px/1.2 "Secular One", "Assistant", sans-serif; color: #2b1650; background: #fff; border: 3px solid #2b1650; border-radius: 13px; box-shadow: 0 4px 0 #2b1650; padding: 4px 13px; min-height: 38px; cursor: pointer; white-space: nowrap; }
-.cp-total { cursor: default; background: #ffe066; display: flex; align-items: center; direction: ltr; }
-.cp-tabs button:not(.on) { background: #cfc9de; color: #5b4f78; }
-.cp-tabs button.on { background: #3ad07a; color: #fff; }
-.cp-note { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); background: #2b1650; color: #fff; padding: 6px 18px; border-radius: 99px; font-size: 16px; opacity: 0; transition: opacity .2s; pointer-events: none; white-space: nowrap; }
+.cp-btn, .cp-tabs button, .cp-total { font: 700 15px/1.2 "Alegreya Sans", "Assistant", sans-serif; color: #eadfc8; background: rgba(24,17,11,.82); border: 1px solid var(--line); border-radius: 6px; padding: 4px 13px; min-height: 36px; cursor: pointer; white-space: nowrap; }
+.cp-total { cursor: default; color: #ffd76a; display: flex; align-items: center; direction: ltr; }
+.cp-tabs button:not(.on) { color: #a89a82; border-color: #5a4728; }
+.cp-tabs button.on { background: linear-gradient(#8a6428, #5a3d14); color: #fff0cc; }
+.cp-note { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); background: rgba(16,11,7,.92); border: 1px solid var(--line); color: #f3e3c0; padding: 6px 20px; border-radius: 6px; opacity: 0; transition: opacity .2s; pointer-events: none; white-space: nowrap; }
 .cp-note.show { opacity: 1; }
-.cp-over { position: absolute; inset: 0; z-index: 2; display: flex; align-items: center; justify-content: center; background: rgba(20, 10, 40, .5); }
-.cp-card { position: relative; width: min(560px, calc(100% - 20px)); max-height: calc(100% - 14px); background: #fff; border: 4px solid #2b1650; border-radius: 22px; box-shadow: 0 7px 0 #2b1650; padding: 14px 20px 18px; text-align: center; }
-.cp-card h2 { margin: 0 26px; font: 400 28px/1.15 "Secular One", sans-serif; color: #ff8a2a; -webkit-text-stroke: 3px #2b1650; paint-order: stroke fill; }
-.cp-goal { margin: 4px 0 10px; font-size: 18px; }
+.cp-over { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(8, 5, 3, .6); }
+.cp-card { position: relative; width: min(560px, calc(100% - 20px)); max-height: calc(100% - 14px); background: linear-gradient(#2c2017, #19120c); border: 1px solid var(--line); outline: 1px solid rgba(165,123,56,.35); outline-offset: -7px; border-radius: 8px; box-shadow: 0 18px 50px rgba(0,0,0,.7); padding: 18px 26px 20px; text-align: center; }
+.cp-card h2 { margin: 0 26px; font-size: 27px; white-space: normal; }
+.cp-card .dp-x { color: #d8c49a; z-index: 1; top: 10px; inset-inline-end: 12px; }
+.cp-goal { margin: 4px 0 10px; font-size: 18px; color: #f2e8d2; }
 .cp-stars, .end-stars { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; width: fit-content; margin: 0 auto 10px; font-size: 16px; text-align: start; }
-.cp-stars div, .end-stars div { display: flex; align-items: center; gap: 8px; color: #6b5c8a; }
-.cp-stars i, .end-stars i { font: 400 24px/1 sans-serif; color: #ddd6ec; -webkit-text-stroke: 3px #2b1650; paint-order: stroke fill; }
-.cp-stars .on, .end-stars .on { color: #2b1650; } .cp-stars .on i, .end-stars .on i { color: #ffcf3a; }
-.cp-new { display: flex; align-items: center; justify-content: center; gap: 0 8px; flex-wrap: wrap; background: #f4f0ff; border: 3px solid #2b1650; border-radius: 14px; padding: 4px 8px; margin-bottom: 12px; font-size: 14px; }
-.cp-new > b { font-weight: 400; color: #6b5c8a; }
-.cp-ic { display: flex; align-items: center; gap: 2px; } .cp-ic canvas { width: 46px; height: 46px; }
-.cp-ic.ban { color: #d9363e; text-decoration: line-through; } .cp-ic.ban canvas { filter: grayscale(1); opacity: .6; }
-.cp-go { font-size: 24px; padding: 4px 34px 7px; border-width: 4px; border-radius: 18px; }
-/* a conversation: who speaks stands at the bottom, your people on the left and the others on the right */
-.cp-talk { position: absolute; inset: 0; z-index: 3; cursor: pointer; background: linear-gradient(rgba(40, 20, 90, .25), rgba(20, 10, 45, .75)); }
-.cp-who { position: absolute; left: 3%; bottom: 0; width: min(36%, 58vh); aspect-ratio: 260 / 300; }
-.cp-who svg { display: block; width: 100%; height: 100%; filter: drop-shadow(0 0 0 #fff) drop-shadow(0 6px 14px rgba(0, 0, 0, .4)); }
-.cp-talk.right .cp-who { left: auto; right: 3%; } .cp-talk.right .cp-who svg { transform: scaleX(-1); }
-.cp-who.in { animation: cpIn .28s ease-out; }
-@keyframes cpIn { from { transform: translateY(24px); opacity: 0; } }
-.cp-say { position: absolute; bottom: 9%; left: calc(5% + min(36%, 58vh)); right: 4%; max-width: 760px; background: #fff; border: 4px solid #2b1650; border-radius: 22px; box-shadow: 0 7px 0 #2b1650; padding: 24px 22px 10px; }
-.cp-talk.right .cp-say { left: 4%; right: calc(5% + min(36%, 58vh)); margin-inline: auto 0; }
-.cp-say > b { position: absolute; top: -20px; inset-inline-start: 18px; font: 400 19px/1.2 "Secular One", sans-serif; color: #fff; background: #2f6fd6; border: 4px solid #2b1650; border-radius: 13px; padding: 2px 14px 4px; }
-.cp-talk.right .cp-say > b { background: #d9442e; }
-.cp-say p { margin: 0; font-size: 22px; line-height: 1.35; min-height: 2.7em; }
-.cp-say small { display: block; text-align: end; color: #7a6a92; font-size: 13px; }
-.cp-skip { position: absolute; top: 12px; inset-inline-end: 12px; }
+.cp-stars div, .end-stars div { display: flex; align-items: center; gap: 9px; }
+.cp-stars div { color: #bfb196; } .cp-stars .on { color: #f2e8d2; }
+.cp-stars i { font: 400 21px/1 sans-serif; color: #5b4c36; } .cp-stars .on i { color: #ffcf5a; text-shadow: 0 0 8px rgba(255,190,70,.6); }
+.end-stars div { color: #6b5c8a; } .end-stars .on { color: #2b1650; }
+.end-stars i { font: 400 24px/1 sans-serif; color: #ddd6ec; -webkit-text-stroke: 3px #2b1650; paint-order: stroke fill; } .end-stars .on i { color: #ffcf3a; }
+.cp-new { display: flex; align-items: center; justify-content: center; gap: 0 10px; flex-wrap: wrap; background: rgba(0,0,0,.28); border: 1px solid #4d3b22; border-radius: 6px; padding: 4px 8px; margin-bottom: 14px; font-size: 15px; }
+.cp-new > b { font-weight: 700; color: #c9a45c; }
+.cp-ic { display: flex; align-items: center; gap: 3px; } .cp-ic canvas { width: 46px; height: 46px; }
+.cp-ic.ban { color: #e0705a; text-decoration: line-through; } .cp-ic.ban canvas { filter: grayscale(1); opacity: .6; }
+.cp .cp-go { font: 900 21px/1.2 Cinzel, "Frank Ruhl Libre", serif; color: #fff0cc; background: linear-gradient(#b5472a, #74200f); border: 1px solid #e0a860; border-radius: 6px; box-shadow: 0 4px 14px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,220,170,.35); padding: 8px 40px 9px; }
+[dir=rtl] .cp .cp-go { font-family: "Frank Ruhl Libre", serif; }
+/* a conversation: the speaker's portrait fades into the dark, your people on the left and the others on the right */
+.cp-talk { position: absolute; inset: 0; cursor: pointer; background: linear-gradient(rgba(10, 7, 4, .55), rgba(10, 7, 4, .9)); }
+.cp-who { position: absolute; left: 0; bottom: 0; height: 100%; aspect-ratio: 832 / 960; max-width: 46%; }
+.cp-who img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; -webkit-mask-image: linear-gradient(90deg, #000 62%, transparent); mask-image: linear-gradient(90deg, #000 62%, transparent); }
+.cp-talk.right .cp-who { left: auto; right: 0; } .cp-talk.right .cp-who img { -webkit-mask-image: linear-gradient(270deg, #000 62%, transparent); mask-image: linear-gradient(270deg, #000 62%, transparent); }
+.cp-who.in { animation: cpIn .45s ease-out; }
+@keyframes cpIn { from { opacity: 0; } }
+.cp-say { position: absolute; bottom: 9%; left: min(43%, 82vh); right: 4%; max-width: 760px; background: linear-gradient(rgba(44,32,23,.94), rgba(22,15,10,.96)); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 12px 34px rgba(0,0,0,.6); padding: 14px 22px 10px; }
+.cp-talk.right .cp-say { left: 4%; right: min(43%, 82vh); margin-inline: auto 0; }
+[dir=rtl] .cp-talk.right .cp-say { margin-inline: 0 auto; }
+.cp-say > b { display: block; font: 700 20px/1.2 Cinzel, "Frank Ruhl Libre", serif; color: #8fb8f0; margin-bottom: 4px; }
+.cp-talk.right .cp-say > b { color: #ff9a70; }
+.cp-say p { margin: 0; font-size: 21px; line-height: 1.4; min-height: 2.8em; color: #f4ead4; }
+.cp-say small { display: block; text-align: end; color: #a08f70; font-size: 13px; }
+.cp-skip { position: absolute; top: 12px; inset-inline-end: 16px; }
+.cp:has(.cp-talk:not(.hidden)) .cp-top { visibility: hidden; }
 /* the goal of a mission, in the corner of the battlefield, clear of the minimap */
-.goal { display: none; position: absolute; right: 10px; bottom: 10px; z-index: 4; pointer-events: none; flex-direction: column; align-items: center; background: #fff; color: #2b1650; border: 3px solid #2b1650; border-radius: 13px; box-shadow: 0 3px 0 #2b1650; padding: 3px 12px 4px; font: 400 16px/1.2 "Secular One", "Assistant", sans-serif; }
+.goal { display: none; position: absolute; right: 10px; bottom: 10px; z-index: 4; pointer-events: none; flex-direction: column; align-items: center; background: rgba(24,17,11,.9); color: #f2e8d2; border: 1px solid #a57b38; border-radius: 6px; padding: 3px 12px 4px; font: 700 16px/1.25 "Alegreya Sans", "Assistant", sans-serif; }
 #app.mission .goal { display: flex; }
-.goal b { font-weight: 400; font-variant-numeric: tabular-nums; direction: ltr; } .goal b.hot { color: #d9363e; }
+.goal b { color: #ffd76a; font-variant-numeric: tabular-nums; direction: ltr; } .goal b.hot { color: #ff7a60; }
 #app:has(#startScreen:not(.hidden)) .goal, #app:has(#endScreen:not(.hidden)) .goal, #app.replay .goal { display: none; }
 #endScreen:not(.mission) .end-stars, #endScreen.mission .end-more { display: none; }
 @media (max-width: 900px) and (min-height: 501px) { .goal { bottom: 62px; } }
 @media (max-height: 500px) {
-  .cp-top { top: 6px; left: 8px; right: 8px; gap: 8px; }
-  .cp-top h2 { font-size: 25px; -webkit-text-stroke: 4px #2b1650; }
-  .cp-btn, .cp-tabs button, .cp-total { font-size: 13px; min-height: 32px; padding: 2px 10px; border-width: 2.5px; box-shadow: 0 3px 0 #2b1650; }
+  .cp-top { top: 7px; left: 10px; right: 10px; gap: 8px; } .cp-top h2 { font-size: 23px; }
+  .cp-btn, .cp-tabs button, .cp-total { font-size: 13px; min-height: 32px; padding: 2px 10px; }
   .cp-note { font-size: 14px; bottom: 10px; }
-  .cp-card { padding: 9px 16px 13px; } .cp-card h2 { font-size: 23px; } .cp-goal { font-size: 15.5px; margin: 2px 0 6px; }
-  .cp-stars, .end-stars { font-size: 14px; gap: 1px; margin-bottom: 7px; } .cp-stars i, .end-stars i { font-size: 20px; }
-  .cp-new { margin-bottom: 9px; padding: 1px 8px; font-size: 13px; } .cp-ic canvas { width: 38px; height: 38px; }
-  .cp-go { font-size: 20px; }
-  .cp-say { padding: 19px 18px 6px; } .cp-say > b { font-size: 16px; top: -18px; } .cp-say p { font-size: 18px; } .cp-say small { font-size: 12px; }
-  .cp-who { width: min(36%, 72vh); } .cp-say { left: calc(4% + min(36%, 72vh)); } .cp-talk.right .cp-say { right: calc(4% + min(36%, 72vh)); }
-  .goal { right: 6px; bottom: 4px; font-size: 12.5px; padding: 1px 9px 2px; border-width: 2.5px; max-width: 168px; }
+  .cp-card { padding: 12px 20px 14px; } .cp-card h2 { font-size: 22px; } .cp-goal { font-size: 15.5px; margin: 2px 0 6px; }
+  .cp-stars, .end-stars { font-size: 14px; gap: 1px; margin-bottom: 7px; } .cp-stars i { font-size: 18px; } .end-stars i { font-size: 20px; }
+  .cp-new { margin-bottom: 9px; padding: 1px 8px; font-size: 13.5px; } .cp-ic canvas { width: 36px; height: 36px; }
+  .cp .cp-go { font-size: 18px; padding: 6px 34px 7px; }
+  .cp-say { padding: 9px 16px 6px; } .cp-say > b { font-size: 17px; margin-bottom: 2px; } .cp-say p { font-size: 17px; } .cp-say small { font-size: 12px; }
+  .goal { right: 6px; bottom: 4px; font-size: 12.5px; padding: 1px 9px 2px; max-width: 168px; }
 }
 @media (prefers-reduced-motion: reduce) { .cp-node.now .cp-ring, .cp-who.in { animation: none; } }
-.cp:has(.cp-talk:not(.hidden)) .cp-top { visibility: hidden; }
