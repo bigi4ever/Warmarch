@@ -6,9 +6,9 @@
   const b = (s, k, c, r, o) => Object.assign({ s, k, c, r }, o);
   // wolf riders keep coming through the pass, a little stronger each time
   const wolves = [];
-  [[14, 1], [40, 2], [66, 2], [92, 3], [118, 4], [146, 5], [172, 6], [198, 7], [224, 9], [250, 11]].forEach(([t, n], i) => {
+  [[14, 2], [40, 4], [66, 5], [92, 7], [118, 9], [146, 11], [172, 13], [198, 16], [224, 20], [250, 24]].forEach(([t, n], i) => {
     wolves.push({ t, s: 1, u: 'wolfrider', n });
-    if (i % 2) wolves.push({ t: t + 8, s: 1, u: 'grunt', n: 1 + i });
+    if (i % 2) wolves.push({ t: t + 8, s: 1, u: 'grunt', n: 2 + 2 * i });
   });
 
   const M1 = ['barracks', 'range'];
@@ -17,13 +17,15 @@
   const M4 = M3.concat('workshop', 'stable');
   const M5 = M4.concat('magetower', 'temple');
 
+  // How hard they are: gold and income were tuned so that the 'hard' computer in the player's seat wins about two
+  // battles in three (the first one nearly always). Measure again with test/missions.js after any change.
   // stars: the first is for winning; the others are checked by WM.missionStars
   //   keep: share of the keep's health left   time: win within so many seconds   fell: at most so many buildings lost
   WM.MISSIONS = [
     {
-      id: 'c1m1', ch: 1, at: [134, 394], fac: ['kingdom', 'orcs'], diff: 'easy', theme: 'autumn', wx: 'clear', tutorial: true,
-      unlock: M1, stars: [{ keep: 0.7 }, { time: 240 }],
-      scn: { allow: [M1, M1], gold: [300, 200], income: [1.2, 0.65], keepHp: [1, 0.5] },
+      id: 'c1m1', ch: 1, at: [134, 394], fac: ['kingdom', 'orcs'], diff: 'normal', theme: 'autumn', wx: 'clear', tutorial: true,
+      unlock: M1, stars: [{ keep: 0.7 }, { time: 250 }],
+      scn: { allow: [M1, M1], gold: [300, 250], income: [1.15, 0.85], keepHp: [1, 0.8] },
     },
     {
       id: 'c1m2', ch: 1, at: [375, 303], fac: ['kingdom', 'orcs'], diff: 'easy', theme: 'autumn', wx: 'snow', noAI: true,
@@ -31,15 +33,15 @@
       scn: { allow: [M2, []], gold: [350, 0], noBase: 1, waves: wolves, win: { hold: 300 }, lose: { keep: true } },
     },
     {
-      id: 'c1m3', ch: 1, at: [606, 400], fac: ['kingdom', 'orcs'], diff: 'easy', theme: 'forest', wx: 'fog',
-      unlock: ['warlodge', 'market'], ban: ['range'], stars: [{ keep: 0.7 }, { time: 300 }],
-      scn: { allow: [M3.filter((k) => k !== 'range'), ['barracks', 'range', 'stable', 'market']], sight: 0.7, gold: [400, 200], income: [1.25, 0.75], keepHp: [1, 0.7] },
+      id: 'c1m3', ch: 1, at: [606, 400], fac: ['kingdom', 'orcs'], diff: 'normal', theme: 'forest', wx: 'fog',
+      unlock: ['warlodge', 'market'], ban: ['range'], stars: [{ keep: 0.7 }, { time: 420 }],
+      scn: { allow: [M3.filter((k) => k !== 'range'), ['barracks', 'range', 'stable', 'market']], sight: 0.7, gold: [350, 250], income: [1.15, 0.95] },
     },
     {
-      id: 'c1m4', ch: 1, at: [815, 303], fac: ['kingdom', 'orcs'], diff: 'easy', theme: 'autumn', wx: 'rain',
-      unlock: ['workshop', 'stable'], stars: [{ fell: 1 }, { time: 330 }],
+      id: 'c1m4', ch: 1, at: [815, 303], fac: ['kingdom', 'orcs'], diff: 'normal', theme: 'autumn', wx: 'rain',
+      unlock: ['workshop', 'stable'], stars: [{ fell: 1 }, { time: 360 }],
       scn: {
-        allow: [M4, ['barracks', 'range', 'warlodge', 'market']], gold: [600, 50], income: [1.4, 0.65],
+        allow: [M4, ['barracks', 'range', 'warlodge', 'market']], gold: [500, 150], income: [1.15, 1],
         pre: [
           keep(0, 1, 5, 0.45), b(0, 'barracks', 4, 4, { hp: 0.4 }), b(0, 'market', 0, 8, { hp: 0.35 }), b(0, 'tower', 5, 7, { hp: 0.3 }),
           keep(1, 4, 5), b(1, 'tower', 0, 2, { seen: true }), b(1, 'tower', 0, 5, { seen: true }), b(1, 'tower', 0, 9, { seen: true }),
@@ -49,10 +51,10 @@
       },
     },
     {
-      id: 'c1m5', ch: 1, at: [1067, 381], fac: ['kingdom', 'orcs'], diff: 'normal', theme: 'autumn', wx: 'clear', boss: true,
-      unlock: ['magetower', 'temple'], stars: [{ keep: 0.6 }, { time: 390 }],
+      id: 'c1m5', ch: 1, at: [1067, 381], fac: ['kingdom', 'orcs'], diff: 'hard', theme: 'autumn', wx: 'clear', boss: true,
+      unlock: ['magetower', 'temple'], stars: [{ keep: 0.6 }, { time: 480 }],
       scn: {
-        allow: [M5, M5], gold: [650, 0], income: [1.4, 0.8],
+        allow: [M5, M5], gold: [500, 120], income: [1.2, 1.08],
         pre: [
           keep(1, 4, 5), b(1, 'tower', 0, 3, { seen: true, lv: 2 }), b(1, 'tower', 0, 8, { seen: true, lv: 2 }),
           b(1, 'barracks', 2, 4), b(1, 'temple', 3, 9), b(1, 'market', 6, 2),

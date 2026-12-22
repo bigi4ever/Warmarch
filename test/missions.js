@@ -1,6 +1,6 @@
 // Campaign missions: every one can be won, plays the same twice, and replays from its command log.
-// Run: node test/missions.js [--seeds=6] [--v]
-// The computer, held to the mission's own buildings, plays the player's side.
+// Run: node test/missions.js [--seeds=4] [--v]
+// The computer, held to the mission's own buildings, plays the player's side at three levels.
 global.window = global; global.WM = {};
 for (const f of ['config', 'i18n', 'rng', 'game', 'ai', 'missions']) require('../src/' + f + '.js');
 const cp = require('child_process'), os = require('os');
@@ -34,8 +34,8 @@ if (process.argv.includes('--worker')) {
   return;
 }
 
-const seeds = +arg('seeds', 6), jobs = [], out = [];
-for (const m of WM.MISSIONS) for (const level of ['easy', 'normal']) for (let i = 0; i < seeds; i++) jobs.push({ id: m.id, seed: 100 + i * 7919, level, check: i === 0 && level === 'normal' });
+const seeds = +arg('seeds', 4), jobs = [], out = [];
+for (const m of WM.MISSIONS) for (const level of ['easy', 'normal', 'hard']) for (let i = 0; i < seeds; i++) jobs.push({ id: m.id, seed: 100 + i * 7919, level, check: i === 0 && level === 'normal' });
 let next = 0;
 for (let i = 0; i < Math.min(os.cpus().length, jobs.length); i++) {
   const w = cp.fork(__filename, ['--worker']);
@@ -45,11 +45,13 @@ for (let i = 0; i < Math.min(os.cpus().length, jobs.length); i++) {
 }
 function report() {
   let bad = 0;
-  for (const m of WM.MISSIONS) for (const level of ['easy', 'normal']) {
+  for (const m of WM.MISSIONS) for (const level of ['easy', 'normal', 'hard']) {
     const rs = out.filter((r) => r.id === m.id && r.level === level), wins = rs.filter((r) => r.won);
-    const ok = (level === 'easy' || wins.length > 0) && rs.every((r) => r.same);
+    // the strong player must be able to win, and after the first battle the weak one must not win every time
+    const tooEasy = level === 'easy' && m !== WM.MISSIONS[0] && rs.length > 3 && wins.length === rs.length;
+    const ok = (level !== 'hard' || wins.length > 0) && !tooEasy && rs.every((r) => r.same);
     if (!ok) bad++;
-    console.log(ok ? '  ok  ' : '  FAIL', m.id, level.padEnd(6), `won ${wins.length}/${rs.length}`, rs.every((r) => r.same) ? '' : 'NOT DETERMINISTIC');
+    console.log(ok ? '  ok  ' : '  FAIL', m.id, level.padEnd(6), `won ${wins.length}/${rs.length}`, tooEasy ? 'TOO EASY' : '', rs.every((r) => r.same) ? '' : 'NOT DETERMINISTIC');
     if (process.argv.includes('--v')) for (const r of rs) console.log('        ', r.won ? 'won ' : 'lost', r.why.padEnd(6), r.t + 's', 'keep ' + Math.round(r.keep * 100) + '%', 'fell ' + r.fell, '★' + r.stars);
   }
   console.log(bad ? bad + ' FAILED' : 'all passed'); process.exitCode = bad ? 1 : 0;

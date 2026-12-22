@@ -92,6 +92,8 @@ An original browser lane-battle base-builder.
 - `WM.startGame({ mission: id })` starts one. Saves (`mis`), replays and rematches carry the mission id, so the same rules are rebuilt from it.
 - The AI asks `can(type)` before it plans a building.
 - Progress is in `localStorage['wm-camp']`: `{ stars: { id: [won, second, third] } }`. A replay never counts.
+- **Hard, not easy** (the owner found v89's battles almost without challenge): the 'hard' computer in the player's seat should win about two battles in three, the first battle nearly always, and the 'easy' one should mostly lose from the fourth battle on. The knobs are `gold`, `income`, `diff` and the waves; income moves it most (0.1 is a lot).
+- **Conversations:** the owner likes them and asked for more of them. About 7 speeches before and after each battle, each at most two lines on the phone.
 - After changing a mission or the balance, run `node test/missions.js` (`--v` lists each battle, `--seeds=N`).
 
 ## Saved battles (vs the computer)
