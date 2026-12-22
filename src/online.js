@@ -10,7 +10,7 @@
     en: {
       friendBtn: '⚔ Battle a friend', onTitle: 'Battle a friend', onCreate: 'Create a room', onJoin: 'Join',
       onOr: 'or join a friend’s room', onCodePh: 'Room no.', onBack: 'Back', onYourCode: 'Room number',
-      onShare: 'Send to a friend', onShareText: 'Join my battle in Warmarch! Room {code}: {url}', onCopied: 'Link copied — paste it to your friend',
+      onShare: 'Send to a friend', onShareText: 'Join my battle in Spawn To Glory! Room {code}: {url}', onCopied: 'Link copied — paste it to your friend',
       onWaitFriend: 'Waiting for your friend to join…', onFriendHere: 'Your opponent is here · {fac}',
       onStart: 'Start the battle', onWaitHost: 'Waiting for the room creator to start…', onConnecting: 'Connecting…',
       onNoRoom: 'No room with that number', onFull: 'That room is full', onNetErr: 'Can’t reach the server. Check your internet connection.',
@@ -31,7 +31,7 @@
     he: {
       friendBtn: '⚔ קרב עם חבר', onTitle: 'קרב עם חבר', onCreate: 'צור חדר', onJoin: 'הצטרף',
       onOr: 'או הצטרפו לחדר של חבר', onCodePh: 'מספר חדר', onBack: 'חזרה', onYourCode: 'מספר החדר',
-      onShare: 'שלח לחבר', onShareText: 'בוא לקרב איתי ב-Warmarch! חדר {code}: {url}', onCopied: 'הקישור הועתק – הדביקו אותו לחבר',
+      onShare: 'שלח לחבר', onShareText: 'בוא לקרב איתי ב-Spawn To Glory! חדר {code}: {url}', onCopied: 'הקישור הועתק – הדביקו אותו לחבר',
       onWaitFriend: 'ממתין שהחבר יצטרף...', onFriendHere: 'היריב בחדר · {fac}',
       onStart: 'התחל את הקרב', onWaitHost: 'ממתין שיוצר החדר יתחיל...', onConnecting: 'מתחבר...',
       onNoRoom: 'אין חדר עם המספר הזה', onFull: 'החדר מלא', onNetErr: 'אין חיבור לשרת. בדקו את החיבור לאינטרנט.',
@@ -345,7 +345,7 @@
     const url = location.origin + location.pathname + '?room=' + net.code;
     const text = WM.t('onShareText', { code: net.code, url });
     try {
-      if (navigator.share) { await navigator.share({ title: 'Warmarch', text }); return; }
+      if (navigator.share) { await navigator.share({ title: 'Spawn To Glory', text }); return; }
     } catch (e) { if (e && e.name === 'AbortError') return; }
     try { await navigator.clipboard.writeText(text); toast(WM.t('onCopied')); }
     catch (e) { window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank'); }

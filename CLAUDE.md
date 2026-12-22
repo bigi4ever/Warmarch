@@ -1,6 +1,8 @@
 # Warmarch: notes for Claude
 
-An original browser lane-battle base-builder. Plain JavaScript, no build step. The global namespace is `WM`. The 3D view uses Three.js (`lib/three.min.js`). The game is also an installable PWA (`sw.js`, `manifest.webmanifest`).
+An original browser lane-battle base-builder.
+
+**The game's name is Spawn To Glory** (since v84; "Warmarch" was taken on Google Play). Players see it in the start-screen logo, the page title, the manifest (`short_name` "Spawn2Glory") and the share text in `src/online.js`. The code keeps the old name where players never see it: `WM`, file comments, the repo and its URL (`bigi4ever.github.io/Warmarch`, kept so installed apps keep working), the `warmarch-vNN` cache names, saved-data keys, and the daily seed `'warmarch-daily-'` (changing it would change every daily challenge). Plain JavaScript, no build step. The global namespace is `WM`. The 3D view uses Three.js (`lib/three.min.js`). The game is also an installable PWA (`sw.js`, `manifest.webmanifest`).
 
 ## Working with the owner
 - **Keep this file up to date.** Whenever the owner sets a new rule or preference, or a new tool, test, workflow or other lasting fact comes up, add it here in the same commit. Correct anything here that has gone stale.
