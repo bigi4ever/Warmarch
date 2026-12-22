@@ -356,6 +356,9 @@ button, canvas { -webkit-tap-highlight-color: transparent; }
   #startScreen .st-lang { top: 8px; inset-inline-start: 8px; }
   #startScreen .st-corner, #startScreen .st-lang { font-size: 12px; min-height: 32px; padding: 3px 9px; min-width: 0; max-width: calc(50% - 230px); }
   #startScreen .st-lang { max-width: none; }
+  /* the phone has no room for three buttons on the bottom line beside the daily challenge: the
+     scenery button stands on top of the music button, in the same corner */
+  #startScreen #mapBtn2 { position: absolute; bottom: calc(100% + 8px); inset-inline-start: 0; }
 }
 @media (min-height: 501px) and (max-height: 680px) {
   .st-wrap { padding: 12px 16px 48px; }
