@@ -1219,7 +1219,8 @@
       if (typeof c === 'string') c = team[c];
       let r = c.r, g = c.g, b = c.b;
       if (st.tint) { r = r * 0.35 + st.tint.r * 0.65; g = g * 0.35 + st.tint.g * 0.65; b = b * 0.35 + st.tint.b * 0.65; }
-      if (st.ice) { const l = 0.3 * r + 0.5 * g + 0.2 * b; r = 0.1 + l * 0.35; g = 0.34 + l * 0.6; b = 0.78 + l * 0.5; } // frozen: ice blue over its own colours
+      if (st.ice) { const l = 0.3 * r + 0.5 * g + 0.2 * b, k = st.ice; r += (0.16 + l * 0.45 - r) * k; g += (0.42 + l * 0.6 - g) * k; b += (0.8 + l * 0.5 - b) * k; } // frozen: ice blue, with a hint of its own colours
+      if (st.mend) { const l = 0.3 * r + 0.5 * g + 0.2 * b, k = st.mend; r += (0.1 + l * 0.5 - r) * k; g += (0.72 + l * 0.5 - g) * k; b += (0.26 + l * 0.45 - b) * k; } // healed: a green light washes over it
       if (st.flash) { r = r * 0.84 + 0.16; g *= 0.84; b *= 0.84; } // a light red wash, so the unit's own colours still show
       put(p.geo, p.kind, mOut, r, g, b);
     }
@@ -1396,9 +1397,11 @@
     const bg = scene.background, fogC = (fogKeep || (fogKeep = new T.Color())).copy(scene.fog.color);
     scene.traverse((o) => { if (o.isMesh && !(o.material && o.material.userData && o.material.userData.bloom)) { swapped.push(o, o.material); o.material = DARK; } });
     scene.background = col('#000000'); scene.fog.color.set(0, 0, 0);
+    if (soft) soft.mist.visible = soft.ground.visible = false; // painted light and mist do not bloom: they would wash out the soldiers
     const sh = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false;
     post.glowC.render();
     renderer.shadowMap.autoUpdate = sh;
+    if (soft) soft.mist.visible = soft.ground.visible = true;
     for (let i = 0; i < swapped.length; i += 2) swapped[i].material = swapped[i + 1];
     swapped.length = 0;
     scene.background = bg; scene.fog.color.copy(fogC);
@@ -1466,23 +1469,135 @@
     chips(x, 0.15, z, 9, col('#5a4a3a'), 2.6);
     chips(x, 0.15, z, 5, col('#e8e0cc'), 2.2);
   }
-  // the player's spells; r is the radius on the ground
-  function spellFx(k, x, z, r) {
-    if (k === 'bolt') {
-      const c = col('#bfe4ff');
-      shake = Math.max(shake, 0.55);
-      spawn('sph', 'add', x, 0.6, z, 0, 0, 0, 0.3, 1.2, col('#ffffff'), 0, 2.2);
-      spawn('ring', 'add', x, 0.14, z, 0, 0, 0, 0.45, 0.5, c, 0, (2 * r + 0.8) / 0.5 - 1);
-      sparks(x, 0.8, z, 26, c, 6); chips(x, 0.3, z, 12, col('#5a4a3a'), 4.5);
-      for (let i = 0; i < Math.round(5 * FXK); i++) spawn('sph', 'amb', x + (Math.random() - 0.5) * r, 0.4, z + (Math.random() - 0.5) * r, 0, 1 + Math.random(), 0, 1.3, 0.5, col('#6a6470'), -0.5, 1);
+  // ---- the player's spells: soft painted light on the ground, drifting mist, and real-looking lightning
+  // Decals lie on the ground, puffs face the camera. Both are handed out anew each frame.
+  let soft = null;
+  function softInit() {
+    const tex = (draw) => { const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d'); x.translate(256, 256); draw(x); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; };
+    const radial = (x, stops, r) => { const g = x.createRadialGradient(0, 0, 0, 0, 0, r || 254); for (const [o, a] of stops) g.addColorStop(o, `rgba(255,255,255,${a})`); x.fillStyle = g; x.fillRect(-256, -256, 512, 512); };
+    const R = (a, b) => a + Math.random() * (b - a);
+    soft = { mist: new T.Group(), ground: new T.Group(), puffs: [], decals: [], np: 0, nd: 0, tex: {
+      glow: tex((x) => radial(x, [[0, 1], [0.25, 0.62], [0.55, 0.2], [1, 0]])),
+      puff: tex((x) => { for (let i = 0; i < 26; i++) { const a = R(0, TAU), d = R(0, 105); x.save(); x.translate(Math.cos(a) * d, Math.sin(a) * d); const r = R(60, 130), g = x.createRadialGradient(0, 0, 0, 0, 0, r); g.addColorStop(0, 'rgba(255,255,255,.17)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(-r, -r, 2 * r, 2 * r); x.restore(); } }),
+      // a wave front: bright at the rim, trailing off inwards in uneven streaks
+      wave: tex((x) => {
+        radial(x, [[0, 0], [0.45, 0.02], [0.72, 0.16], [0.88, 0.5], [0.94, 0.95], [0.965, 0.7], [1, 0]]);
+        x.globalCompositeOperation = 'destination-out'; x.filter = 'blur(7px)';
+        for (let i = 0; i < 90; i++) { const a = R(0, TAU), w = R(0.01, 0.06); x.fillStyle = `rgba(0,0,0,${R(0.1, 0.55)})`; x.beginPath(); x.moveTo(0, 0); x.arc(0, 0, R(190, 238), a, a + w); x.fill(); }
+      }),
+      // rime: feathers of ice growing out from the middle
+      frost: tex((x) => {
+        radial(x, [[0, 0.5], [0.5, 0.4], [0.8, 0.2], [1, 0]]);
+        x.lineCap = 'round';
+        const fern = (px, py, a, L, w, d) => {
+          let X = px, Y = py;
+          for (let i = 0; i < 7; i++) {
+            const nx = X + Math.cos(a) * L / 7, ny = Y + Math.sin(a) * L / 7, fade = Math.max(0, 1 - Math.hypot(nx, ny) / 250);
+            x.strokeStyle = `rgba(255,255,255,${0.75 * Math.min(1, fade * 2.2)})`; x.lineWidth = w * (1 - i / 9); x.beginPath(); x.moveTo(X, Y); x.lineTo(nx, ny); x.stroke();
+            X = nx; Y = ny; a += R(-0.09, 0.09);
+            if (d && i) for (const q of [-1, 1]) fern(X, Y, a + q * R(0.75, 1.05), L * 0.3 * (1 - i / 9), w * 0.55, d - 1);
+          }
+        };
+        for (let i = 0; i < 15; i++) { const a = i / 15 * TAU + R(-0.12, 0.12), d = R(5, 60); fern(Math.cos(a) * d, Math.sin(a) * d, a, R(130, 190), 4, 2); }
+      }),
+      scorch: tex((x) => { radial(x, [[0, 0.95], [0.3, 0.7], [0.6, 0.22], [1, 0]], 200); for (let i = 0; i < 40; i++) { const a = R(0, TAU), L = R(110, 245); x.strokeStyle = `rgba(255,255,255,${R(0.1, 0.4)})`; x.lineWidth = R(2, 9); x.beginPath(); x.moveTo(Math.cos(a) * 40, Math.sin(a) * 40); x.lineTo(Math.cos(a) * L, Math.sin(a) * L); x.stroke(); } }),
+    } };
+    soft.geo = new T.PlaneGeometry(2, 2); soft.geo.rotateX(-Math.PI / 2);
+    scene.add(soft.ground, soft.mist);
+  }
+  const mq = {}, ma = {}, mb = {};
+  // a painted patch around a battlefield point, following the bend of the road
+  function decal(tex, gx, gy, r, c, alpha, add, turn, lift) {
+    if (alpha <= 0.004 || r <= 0) return;
+    let m = soft.decals[soft.nd];
+    if (!m) { m = new T.Mesh(soft.geo, new T.MeshBasicMaterial({ transparent: true, depthWrite: false, fog: false, toneMapped: false })); m.matrixAutoUpdate = false; m.frustumCulled = false; soft.decals.push(m); soft.ground.add(m); }
+    m.renderOrder = 5 + soft.nd++; m.visible = true;
+    const M = m.material, bl = add ? T.AdditiveBlending : T.NormalBlending;
+    if (M.map !== soft.tex[tex] || M.blending !== bl) { M.map = soft.tex[tex]; M.blending = bl; M.needsUpdate = true; }
+    M.color.copy(col(c)); M.opacity = Math.min(1, alpha);
+    map(gx, gy, mq); map(gx + 30, gy, ma); map(gx, gy + 30, mb);
+    const k = r / 30, cs = Math.cos(turn || 0), sn = Math.sin(turn || 0);
+    const ax = (ma.x - mq.x) * k, az = (ma.z - mq.z) * k, bx = (mb.x - mq.x) * k, bz = (mb.z - mq.z) * k;
+    m.matrix.set(ax * cs + bx * sn, 0, bx * cs - ax * sn, mq.x, 0, 1, 0, 0.09 + (lift || 0) + soft.nd * 0.004, az * cs + bz * sn, 0, bz * cs - az * sn, mq.z, 0, 0, 0, 1);
+    m.matrixWorldNeedsUpdate = true;
+  }
+  function puff(tex, x, y, z, size, c, alpha, add, turn) {
+    if (alpha <= 0.004 || soft.np > 150) return;
+    let m = soft.puffs[soft.np];
+    if (!m) { m = new T.Sprite(new T.SpriteMaterial({ transparent: true, depthWrite: false, fog: false, toneMapped: false })); soft.puffs.push(m); soft.mist.add(m); }
+    soft.np++; m.visible = true; m.renderOrder = 40;
+    const M = m.material, bl = add ? T.AdditiveBlending : T.NormalBlending;
+    if (M.map !== soft.tex[tex] || M.blending !== bl) { M.map = soft.tex[tex]; M.blending = bl; M.needsUpdate = true; }
+    M.color.copy(col(c)); M.opacity = Math.min(1, alpha); M.rotation = turn || 0;
+    m.position.set(x, y, z); m.scale.set(size, size, 1);
+  }
+  const puffs = []; // wisps the soldiers ask for, drawn with the effects
+  const mended = new WeakMap(); // soldiers a healing spell has just reached: when, in battle time
+  const hash = (i) => { const v = Math.sin(i * 127.1 + 11.7) * 43758.5453; return v - Math.floor(v); };
+  function spellStart(e, x, z, r, now) {
+    if (e.k === 'heal') { for (const u of e.who || []) mended.set(u, now); return; }
+    if (e.k !== 'bolt') return;
+    shake = Math.max(shake, 0.6);
+    const c = col('#cfe0ff');
+    sparks(x, 0.5, z, 34, c, 7); chips(x, 0.3, z, 16, col('#4a3c30'), 5);
+    e.path = boltPath(e.x + e.y * 3);
+  }
+  // each frame while a spell lasts
+  function spellGround(e, x, z, r) {
+    const t = e.t, ease = (v) => 1 - (1 - Math.min(1, v)) ** 3, out = (a, b) => Math.max(0, Math.min(1, (b - t) / (b - a)));
+    if (e.k === 'bolt') {
+      const f = boltLight(t);
+      decal('scorch', e.x, e.y, 62, '#120c0a', 0.75 * out(1.6, e.life), false, e.x);
+      decal('glow', e.x, e.y, 210, '#7f98ff', f * 0.5, true);
+      decal('glow', e.x, e.y, 60, '#ffffff', f * 0.8, true);
+      puff('glow', x, 1.1, z, 4.5 * (0.7 + f * 0.5), '#a9bcff', f * 0.7, true);
+      for (let i = 0; i < 9; i++) { const k = Math.min(1, t / (1.5 + hash(i) * 1.1)), a = hash(i + 40) * TAU, d = hash(i + 9) * 0.9; puff('puff', x + Math.cos(a) * d * (1 + k), 0.4 + k * (1.8 + hash(i + 3) * 1.6), z + Math.sin(a) * d * (1 + k), 1.5 + k * 2.6, i % 3 ? '#4c4650' : '#77707c', 0.6 * Math.sin(Math.min(1, k * 1.15) * Math.PI) ** 0.7 * (1 - k * 0.5), false, a + k); }
       return;
     }
-    const c = col('#2fe07a'); // the circle itself is drawn on the overlay: glowing light washes out to white on sand
-    for (let i = 0; i < Math.round(40 * FXK); i++) {
-      const a = Math.random() * TAU, q = Math.sqrt(Math.random()) * r;
-      if (k === 'heal') spawn('gem', 'glow', x + Math.cos(a) * q, 0.2, z + Math.sin(a) * q, 0, 1.4 + Math.random() * 1.6, 0, 0.9 + Math.random() * 0.5, 0.1 + Math.random() * 0.06, c, -0.8);
-      else spawn('gem', 'glow', x + Math.cos(a) * q, 1.5 + Math.random() * 3, z + Math.sin(a) * q, (Math.random() - 0.5) * 0.8, -0.6, (Math.random() - 0.5) * 0.8, 1 + Math.random() * 0.8, 0.09 + Math.random() * 0.07, col(i % 3 ? '#f2fbff' : '#4fb8ff'), 0.6);
+    const heal = e.k === 'heal', deep = heal ? '#19c765' : '#2f9cf0', pale = heal ? '#c4ffd2' : '#dcf4ff';
+    // the wave: like a mage's blast, a front that sweeps out to the edge, a second fainter one behind it
+    for (const [d0, a] of [[0, 1], [0.16, 0.5]]) {
+      const w = t - d0; if (w < 0 || w > 0.85) continue;
+      const R0 = e.r * 1.06 * ease(w / 0.6), fade = Math.min(1, w * 14) * (1 - Math.max(0, (w - 0.4) / 0.45));
+      decal('wave', e.x, e.y, R0, deep, a * 0.95 * fade, false, e.x + d0 * 9);
+      decal('wave', e.x, e.y, R0, pale, a * 0.3 * fade, true, e.y);
     }
+    decal('glow', e.x, e.y, e.r * 0.7, pale, Math.max(0, 1 - t / 0.3) * 0.5, true);
+    if (heal) {
+      decal('glow', e.x, e.y, e.r * 1.15, '#1fd36c', 0.5 * Math.min(1, t * 6) * out(0.7, e.life), false);
+      const n = Math.round(26 * FXK);
+      for (let i = 0; i < n; i++) { // motes of light rising through the group, one after another
+        const st = hash(i) * 0.8, k = (t - st) / 1.1; if (k <= 0 || k >= 1) continue;
+        const a = hash(i + 60) * TAU + k * 1.6, d = Math.sqrt(hash(i + 30)) * r * 0.92, s = 0.32 + hash(i + 90) * 0.4;
+        const mx = x + Math.cos(a) * d, mz = z + Math.sin(a) * d, my = 0.2 + k * (2 + hash(i + 7) * 1.6), al = Math.sin(k * Math.PI);
+        puff('glow', mx, my, mz, s * 2.4, '#27dd74', al * 0.75, false); puff('glow', mx, my, mz, s, '#f0ffe8', al, true);
+      }
+    } else {
+      const grow = ease(t / 0.55), melt = out(e.life - 0.8, e.life);
+      decal('glow', e.x, e.y, e.r * 1.12 * grow, '#5fb4ee', 0.5 * melt, false);
+      decal('frost', e.x, e.y, e.r * 1.1 * grow, '#ffffff', 0.95 * melt, false, e.x);
+      const n = Math.round(24 * FXK);
+      for (let i = 0; i < n; i++) { // cold mist creeping over the ground
+        const a = hash(i) * TAU + t * (hash(i + 5) - 0.5) * 0.5, d = (0.25 + 0.8 * Math.sqrt(hash(i + 30))) * r * ease(t / 0.8);
+        puff('puff', x + Math.cos(a) * d, 0.35 + hash(i + 70) * 0.6 + t * 0.1, z + Math.sin(a) * d, 2.2 + hash(i + 12) * 1.8 + t * 0.3, i % 2 ? '#eaf8ff' : '#bfe4fb', (0.2 + 0.28 * hash(i + 21)) * Math.min(1, t * 4) * melt, false, a + t * 0.15);
+      }
+      if (Math.random() < 0.35 * FXK && melt === 1) { const a = Math.random() * TAU, d = Math.sqrt(Math.random()) * r; spawn('gem', 'glow', x + Math.cos(a) * d, 1.6 + Math.random() * 1.6, z + Math.sin(a) * d, 0.2, -0.5, 0.1, 1.3, 0.06, col('#ffffff'), 0.3); }
+    }
+  }
+  // how bright the lightning is t seconds after it struck: a flash, a flicker, a second stroke, a dying glow
+  function boltLight(t) { return t < 0.05 ? 1 : t < 0.1 ? 0.3 : t < 0.17 ? 0.95 : t < 0.21 ? 0.35 : t < 0.27 ? 0.75 : Math.max(0, 0.6 * (1 - (t - 0.27) / 0.3)); }
+  // lightning's shape: a channel broken again and again at its midpoints, with branches that thin out.
+  // In its own space: x sideways, y from 0 (the cloud) to 1 (the ground), both in shares of its height.
+  function boltPath(sd) {
+    let q = Math.abs(sd) % 1000 + 1; const rnd2 = () => hash(q++ * 1.37);
+    const jag = (a, b, amp, n) => { let p = [a, b]; for (let i = 0; i < n; i++) { const o = [p[0]]; for (let j = 1; j < p.length; j++) { const A = p[j - 1], B = p[j], h = (rnd2() - 0.5) * amp; o.push([(A[0] + B[0]) / 2 + h * (B[1] - A[1] > 0 ? 1 : 0.6), (A[1] + B[1]) / 2 + (rnd2() - 0.5) * amp * 0.25], B); } p = o; amp *= 0.54; } return p; };
+    const main = jag([(rnd2() - 0.5) * 0.5, 0], [0, 1], 0.26, 6), arms = [];
+    for (let i = 0; i < 8; i++) {
+      const at = main[Math.floor((0.12 + 0.72 * (i + rnd2()) / 8) * (main.length - 1))], sg = i % 2 ? 1 : -1, L = (0.12 + rnd2() * 0.24) * (1.1 - at[1] * 0.5), an = 0.35 + rnd2() * 0.75;
+      const arm = jag(at, [at[0] + sg * Math.sin(an) * L, at[1] + Math.cos(an) * L], L * 0.4, 5); arms.push([arm, 0.45]);
+      if (i % 2) { const b = arm[Math.floor(arm.length * 0.5)]; arms.push([jag(b, [b[0] + sg * L * 0.5, b[1] + L * 0.25], L * 0.25, 4), 0.25]); }
+    }
+    return { main, arms };
   }
   function stepFx(dt) {
     for (let i = fx.length - 1; i >= 0; i--) {
@@ -2391,12 +2506,14 @@
         riseY = -(1 - e) * model.top * sc * 1.05; riseT = (1 - e) * 0.3 * Math.sin(u.anim * 11);
         if (Math.random() < fdt * 10 * FXK) chips(d.x, 0.12, d.z, 1, col(Math.random() < 0.6 ? '#5a4a3a' : '#e8e0cc'), 1.4);
       }
-      drawModel(model, d.x, lift + riseY, d.z, d.yaw + riseT, sc, u.side, { walk: d.walk, ph: d.ph, atk: u.attackAnim ? u.attackAnim / 0.18 : 0, t: u.anim, flash: u.hitFlash > 0, ice: u.frozen > 0, roll: d.ph * 6, fall: lean, bank: model.fly ? bank * 2.5 : bank });
+      drawModel(model, d.x, lift + riseY, d.z, d.yaw + riseT, sc, u.side, { walk: d.walk, ph: d.ph, atk: u.attackAnim ? u.attackAnim / 0.18 : 0, t: u.anim, flash: u.hitFlash > 0, ice: u.frozen > 0 ? 0.78 * Math.min(1, u.frozen * 3) : 0, mend: mended.has(u) ? 0.7 * Math.max(0, Math.sin(Math.min(1, (t - mended.get(u) + 0.12) / 1.5) * Math.PI)) : 0, roll: d.ph * 6, fall: lean, bank: model.fly ? bank * 2.5 : bank });
       // frozen: shards of ice around the feet, and a cold glint
       if (u.frozen > 0) {
-        const w = 0.42 * sc * (WM.UNITS[u.type].radius >= 16 ? 1.5 : 1), up = Math.min(1, (WM.SPELLS.freeze.time - u.frozen) * 6), gone = Math.min(1, u.frozen * 4), h = up * gone;
+        const w = 0.42 * sc * (WM.UNITS[u.type].radius >= 16 ? 1.5 : 1), up = Math.min(1, (WM.SPELLS.freeze.time - u.frozen) * 6), gone = Math.min(1, u.frozen * 4), h = up * gone * 0.8;
         for (let i = 0; i < 6; i++) { const a = i * TAU / 6 + u.id, q = 0.55 + ((u.id * 7 + i * 5) % 5) * 0.12; prim('cone', 'lit', d.x + Math.cos(a) * w, lift + q * h * 0.5, d.z + Math.sin(a) * w, 0.3, q * h * 1.2, 0.3, 0, null, 0.25, 0.68, 1.0, Math.sin(a) * 0.35, -Math.cos(a) * 0.35); }
         if (Math.random() < fdt * 3 * FXK) spawn('gem', 'glow', d.x + (Math.random() - 0.5) * w * 2, lift + Math.random() * model.top * sc, d.z + (Math.random() - 0.5) * w * 2, 0, 0.15, 0, 0.5, 0.07, col('#e8fbff'), 0);
+        // its breath of cold: wisps sinking off the body
+        if (soft) for (let i = 0; i < 2; i++) { const k = (t * 0.55 + i / 2 + (u.id % 7) / 7) % 1; puffs.push([d.x + Math.sin(u.id + i * 3 + k * 2) * w * 0.9, lift + model.top * sc * (0.95 - k * 0.75), d.z + Math.cos(u.id + i * 3) * w * 0.7, 1 + k * 1.1, 0.42 * Math.sin(k * Math.PI) * gone]); }
       }
       // dust kicked up by horses and wolves
       if (mnt && !model.fly && spd > 1.5 && Math.random() < fdt * 9 * FXK) {
@@ -2468,6 +2585,16 @@
       }
     }
     // effects
+    if (!soft) softInit();
+    soft.np = soft.nd = 0;
+    for (const q of puffs) puff('puff', q[0], q[1], q[2], q[3], '#e6f6ff', q[4], false, q[0]);
+    puffs.length = 0;
+    // a spell in the hand: a faint light on the ground where it would land
+    if (ui.spell && ui.hover && game.spells) {
+      const S = WM.SPELLS[ui.spell], hit = game.spellTargets(me, ui.spell, ui.hover.x, ui.hover.y), ok = hit.list.length && game.isVisible(ui.hover.x, ui.hover.y);
+      const c = !ok ? '#ffffff' : ui.spell === 'heal' ? '#19c765' : ui.spell === 'freeze' ? '#2f9cf0' : '#5a6cff', beat = 0.85 + 0.15 * Math.sin(rt * 5);
+      decal('glow', hit.x, hit.y, S.r * 1.25, c, (ok ? 0.7 : 0.25) * beat, false); // no outline: the owner found drawn circles childish
+    }
     for (const e of game.effects) {
       if (fogOn && !game.isVisible(e.x, e.y) && !(e.type === 'die' && e.side === me)) continue;
       const k = e.t / e.life;
@@ -2491,7 +2618,8 @@
         prim('oct', 'add', p.x, 1.3, p.z, s, s * 1.3, s, k * 5, null, 1.0 * f, 0.7 * f, 0.15 * f);
         for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + k * 2; prim('box', 'add', p.x + Math.cos(a) * s * 0.9, 1.3, p.z + Math.sin(a) * s * 0.9, s * 0.9, 0.06, 0.06, -a, null, 1.0 * f, 0.8 * f, 0.3 * f); }
       } else if (e.type === 'spell') {
-        if (!fxSeen.has(e)) { fxSeen.add(e); spellFx(e.k, p.x, p.z, e.r / U); }
+        if (!fxSeen.has(e)) { fxSeen.add(e); spellStart(e, p.x, p.z, e.r / U, t); }
+        spellGround(e, p.x, p.z, e.r / U);
       } else if (e.type === 'heal') {
         const f = 1 - k;
         for (let i = 0; i < 3; i++) {
@@ -2506,6 +2634,8 @@
         prim('box', 'lit', p.x, 0.4 + Math.sin(k * Math.PI) * 1.4, p.z, 0.22, 0.16, 0.22, e.t * 8, col('#8a7a62'), 0, 0, 0, e.t * 6);
       }
     }
+    for (let i = soft.nd; i < soft.decals.length; i++) soft.decals[i].visible = false;
+    for (let i = soft.np; i < soft.puffs.length; i++) soft.puffs[i].visible = false;
     stepFx(fdt0);
     if (!R3.noAmbience) ambience(rt);
     endPools();
@@ -2543,32 +2673,25 @@
       const cell = WM.cellAt(me, ui.hover.x, ui.hover.y);
       if (cell) { const cc = WM.cellCenter(me, cell.col, cell.row); circle(cc.x, cc.y, WM.BUILDINGS[ui.placing].defense.range, 'rgba(255,255,255,0.45)'); }
     }
-    // spells as they strike: a coloured circle sweeping out, or the bolt itself
+    // lightning: the sky darkens for a blink, and the bolt burns through it
     for (const e of game.effects) {
-      if (e.type !== 'spell' || (fogOn && !game.isVisible(e.x, e.y))) continue;
-      const k = e.t / e.life;
-      if (e.k === 'bolt') {
-        const f = (1 - k) * (k > 0.25 && k < 0.4 ? 0.35 : 1), n = 9, H = 17, sd = Math.floor(e.t / 0.09) * 7.3 + e.x;
-        const line = [], branch = [];
-        for (let i = 0; i <= n; i++) {
-          const w = i === n || !i ? 0 : 34, q = project(e.x + Math.sin(sd + i * 2.7) * w, e.y + Math.cos(sd * 1.7 + i * 3.9) * w * 0.5, H * (1 - i / n) + 0.1);
-          line.push(q);
-          if (i === 5) { branch.push(q); for (let b = 1; b < 4; b++) branch.push(project(e.x + 32 * b + Math.sin(sd * 3 + b * 5) * 14, e.y, H * (1 - (i + b * 0.75) / n))); }
-        }
-        const path = (pts, w, c) => { ctx.strokeStyle = c; ctx.lineWidth = w * dpr; ctx.beginPath(); pts.forEach((q, i) => (i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y))); ctx.stroke(); };
-        ctx.save(); ctx.lineJoin = 'miter'; ctx.lineCap = 'round'; ctx.globalAlpha = Math.max(0, f);
-        for (const [pts, m] of [[branch, 0.5], [line, 1]]) { path(pts, 17 * m, 'rgba(70,90,255,0.35)'); path(pts, 9 * m, '#5a7dff'); path(pts, 4 * m, '#ffffff'); }
-        ctx.restore();
-      } else {
-        const c = e.k === 'heal' ? '46,214,112' : '70,170,255', r = e.r * (1 - (1 - Math.min(1, k * 2.5)) ** 2);
-        circle(e.x, e.y, r, `rgba(${c},${(1 - k).toFixed(2)})`, null, 5);
-        ctx.fillStyle = `rgba(${c},${(0.38 * (1 - k)).toFixed(2)})`; ctx.fill();
+      if (e.type !== 'spell' || !e.path || e.t > 0.6 || (fogOn && !game.isVisible(e.x, e.y))) continue;
+      const f = boltLight(e.t), g0 = project(e.x, e.y, 0.1), top = project(e.x, e.y, 13), H = Math.max(120 * dpr, (g0.y - top.y) * 1.6);
+      ctx.fillStyle = `rgba(14,16,52,${(0.42 * Math.max(0, 1 - e.t / 0.6)).toFixed(3)})`; ctx.fillRect(0, 0, cv.width, cv.height);
+      if (e.t < 0.05) { ctx.fillStyle = 'rgba(200,214,255,0.16)'; ctx.fillRect(0, 0, cv.width, cv.height); }
+      const jit = Math.floor(e.t / 0.05) * 1.7, X = (q) => g0.x + (q[0] + Math.sin(q[1] * 40 + jit) * 0.004 * (1 - q[1])) * H, Y = (q) => g0.y - (1 - q[1]) * H;
+      const run = (pts, w, thin) => { // each stretch a little thinner than the last
+        const n = pts.length - 1, step = 4;
+        for (let i = 0; i < n; i += step) { ctx.lineWidth = Math.max(0.6, w * (thin ? 1 - 0.85 * i / n : 1 - 0.25 * i / n)) * dpr; ctx.beginPath(); ctx.moveTo(X(pts[i]), Y(pts[i])); for (let j = i + 1; j <= Math.min(n, i + step); j++) ctx.lineTo(X(pts[j]), Y(pts[j])); ctx.stroke(); }
+      };
+      ctx.save(); ctx.lineJoin = ctx.lineCap = 'round'; ctx.globalCompositeOperation = 'lighter';
+      const arms = e.t < 0.12 ? 1 : e.t < 0.3 ? 0.35 : 0; // the branches belong to the first stroke
+      for (const [w, c, a] of [[15, '#3a48ff', 0.13], [7.5, '#6f86ff', 0.3], [3.4, '#c3d0ff', 0.75], [1.8, '#ffffff', 1]]) {
+        ctx.strokeStyle = c;
+        ctx.globalAlpha = a * f; run(e.path.main, w);
+        if (arms) for (const [arm, k] of e.path.arms) { ctx.globalAlpha = a * f * arms; run(arm, w * k * 1.3, true); }
       }
-    }
-    // a spell in hand: the circle it will reach
-    if (ui.spell && ui.hover && game.spells) {
-      const S = WM.SPELLS[ui.spell], hit = game.spellTargets(me, ui.spell, ui.hover.x, ui.hover.y), ok = hit.list.length && game.isVisible(ui.hover.x, ui.hover.y);
-      circle(hit.x, hit.y, S.r, !ok ? 'rgba(255,255,255,0.5)' : ui.spell === 'heal' ? '#6dffa0' : ui.spell === 'freeze' ? '#a8e6ff' : '#ffe14a', ok ? null : [7, 7], ok ? 3.5 : 2);
+      ctx.restore();
     }
     const sel = ui.selected;
     if (sel && game.buildings.includes(sel)) {

@@ -142,7 +142,7 @@
       const S = WM.SPELLS[k], hit = this.spellTargets(side, k, x, y);
       if (!hit.list.length) return false; // nobody there: the charge is kept
       this.spells[k] = S.cd;
-      this.effects.push({ type: 'spell', k, x: hit.x, y: hit.y, r: S.r, t: 0, life: k === 'bolt' ? 0.45 : 1 });
+      this.effects.push({ type: 'spell', k, x: hit.x, y: hit.y, r: S.r, t: 0, life: k === 'bolt' ? 2.6 : k === 'freeze' ? S.time + 0.4 : 1.9, who: hit.list });
       this.sfx(k === 'bolt' ? 'zap' : k, hit.x);
       for (const o of hit.list) {
         if (k === 'bolt') this.damage(o, S.dmg, side, S.vsBuilding, { pierce: true });
