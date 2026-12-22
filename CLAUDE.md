@@ -33,7 +33,7 @@ An original browser lane-battle base-builder.
 | `src/main.js` | UI, the game loop, the start and end screens, the first-battle tutorial, and the live battle behind the start screen (`newPreview` / `tickPreview`). |
 | `src/render3d.js` | The Three.js renderer. |
 | `src/missions.js` | The story campaign's battles: data only (rules, stars, map position). Also loads in Node. |
-| `src/campaign.js` | The campaign's screens: map, mission card, conversations, portraits (inline SVG), stars, and all its text in both languages. |
+| `src/campaign.js` | The campaign's screens: map, mission card, conversations, portraits, stars, and all its text in both languages. |
 | `src/i18n.js` | All English and Hebrew text, as `data-t="key"` in HTML and `WM.t('key')` in JS. |
 | `style.css` | All styles. The start screen is under "start screen: a live battle…". |
 
@@ -83,6 +83,10 @@ An original browser lane-battle base-builder.
 ## Story campaign ("The Last Horn", being built on `claude/campaign`)
 - The plan the owner approved: 15 battles in 3 chapters of 5 (Kingdom, Orcs, Undead), and at the end the player chooses to reunite the horn or destroy it. Only chapter 1 is built; chapters 2 and 3 show as locked until the owner has played it.
 - Everything in the story must be original: no names, characters or looks from other games. The orc warchief is Dorga (a woman), not the name first pitched.
+- **Look:** the owner turned down a cartoon map and cartoon portraits as childish. The campaign is realistic: painted portraits and a realistic landscape (`assets/campaign/*.webp`), dark leather and old gold (`.cp` in `style.css`).
+  - The land is rendered with Blender (`tools/campaign-map.py`, `pip install bpy`), which also prints where the road and the battles stand on the picture. The paintings are made with `tools/campaign-art.py`, which holds the prompts; it runs an open image model on the CPU, about 90 s a picture.
+  - Check every portrait against known characters and actors. The first Elin looked like one from a TV series and was painted again.
+- Missions have no spells for now (the owner's choice): `start()` in `src/main.js` leaves them out.
 - A mission's rules are `scn` in the `Game` constructor (documented at `setupScn` in `src/game.js`): allowed buildings, gold, standing buildings, waves, a time to hold, a kind of building to raze, a time limit. It is `null` in every other battle and must then change nothing (same checksums, no extra random draws).
 - `WM.startGame({ mission: id })` starts one. Saves (`mis`), replays and rematches carry the mission id, so the same rules are rebuilt from it.
 - The AI asks `can(type)` before it plans a building.

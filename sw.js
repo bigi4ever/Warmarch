@@ -8,6 +8,7 @@ const FILES = [
   'src/sprites-buildings.js', 'src/sprites-units.js', 'src/render.js', 'src/render3d.js', 'src/main.js', 'src/campaign.js', 'src/online.js', 'lib/three.min.js',
   'lib/jsm/postprocessing/EffectComposer.js', 'lib/jsm/postprocessing/RenderPass.js', 'lib/jsm/postprocessing/ShaderPass.js', 'lib/jsm/postprocessing/UnrealBloomPass.js', 'lib/jsm/postprocessing/OutputPass.js', 'lib/jsm/postprocessing/Pass.js', 'lib/jsm/postprocessing/MaskPass.js', 'lib/jsm/shaders/CopyShader.js', 'lib/jsm/shaders/LuminosityHighPassShader.js', 'lib/jsm/shaders/OutputShader.js',
   'assets/sfx/sword1.mp3', 'assets/sfx/sword2.mp3', 'assets/sfx/sword3.mp3', 'assets/sfx/sword4.mp3', 'assets/sfx/sword5.mp3', 'assets/sfx/sword6.mp3', 'assets/sfx/axe1.mp3', 'assets/sfx/axe2.mp3', 'assets/sfx/bow1.mp3', 'assets/sfx/bow2.mp3', 'assets/sfx/bow3.mp3', 'assets/sfx/arrowhit.mp3', 'assets/sfx/magic.mp3', 'assets/sfx/boom.mp3', 'assets/sfx/wolf.mp3', 'assets/sfx/horse.mp3', 'assets/sfx/victory.mp3', 'assets/sfx/defeat.mp3',
+  'assets/campaign/map1.webp', 'assets/campaign/elin.webp', 'assets/campaign/tobin.webp', 'assets/campaign/dorga.webp', 'assets/campaign/voice.webp',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png',
 ];
 const NET_TIMEOUT = 9000; // long enough that a slow phone network still gets one consistent version

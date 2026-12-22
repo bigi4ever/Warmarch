@@ -1,6 +1,6 @@
 # Renders the campaign map of chapter 1 (assets/campaign/map1.jpg) with Blender's Python module (pip install bpy).
 # Run: python tools/campaign-map.py OUT.jpg [width] [samples]. It also prints where each battle stands on the 1200x600 map.
-import bpy, sys, math, random
+import bpy, sys, math, random # --clear leaves the mist out (it is then added after painting)
 import numpy as np
 from mathutils import Vector, noise
 from bpy_extras.object_utils import world_to_camera_view
@@ -179,7 +179,7 @@ def haze(loc, size, dens, col, soft=2.0, glow=.22):
     s = N.new('ShaderNodeTexGradient'); s.gradient_type = 'SPHERICAL'; mp = N.new('ShaderNodeVectorMath'); mp.operation = 'SCALE'; mp.inputs['Scale'].default_value = 2; L.new(g.outputs['Object'], mp.inputs[0]); L.new(mp.outputs[0], s.inputs[0])
     r = N.new('ShaderNodeMapRange'); r.inputs[1].default_value = .42; r.inputs[2].default_value = .68; L.new(t.outputs[0], r.inputs[0])
     a = N.new('ShaderNodeMath'); a.operation = 'MULTIPLY'; L.new(r.outputs[0], a.inputs[0]); L.new(s.outputs[0], a.inputs[1]); b = N.new('ShaderNodeMath'); b.operation = 'MULTIPLY'; b.inputs[1].default_value = dens; L.new(a.outputs[0], b.inputs[0]); L.new(b.outputs[0], v.inputs['Density']); e = N.new('ShaderNodeMath'); e.operation = 'MULTIPLY'; e.inputs[1].default_value = glow; L.new(b.outputs[0], e.inputs[0]); L.new(e.outputs[0], v.inputs['Emission Strength']); o.data.materials.append(m)
-haze((6, 1.6, .45), (4.4, 3.2, .8), 3.5, (.92, .95, 1)); haze((13, 3.5, .5), (4.5, 7, 1.3), 4, (.5, .45, .72)); haze((5.5, 7.2, 1.1), (15, 3.5, 1.6), .6, (.95, .9, .95)); haze((8.0, 4.0, .8), (.8, .8, 1.5), 9, (.12, .1, .1), 4, 0)
+if '--clear' not in sys.argv: haze((6, 1.6, .45), (4.4, 3.2, .8), 3.5, (.92, .95, 1)); haze((13, 3.5, .5), (4.5, 7, 1.3), 4, (.5, .45, .72)); haze((5.5, 7.2, 1.1), (15, 3.5, 1.6), .6, (.95, .9, .95)); haze((8.0, 4.0, .8), (.8, .8, 1.5), 9, (.12, .1, .1), 4, 0)
 cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); sc.collection.objects.link(cam); sc.camera = cam
 cam.data.lens = 50; cam.location = (5.95, -10.6, 9.0); tgt = Vector((5.95, 2.95, .25)); cam.rotation_euler = (tgt - cam.location).to_track_quat('-Z', 'Y').to_euler()
 sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'; sc.cycles.samples = SPP; sc.cycles.use_denoising = True; sc.cycles.max_bounces = 5; sc.cycles.volume_bounces = 0; sc.cycles.adaptive_threshold = .03
