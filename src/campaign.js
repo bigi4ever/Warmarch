@@ -24,49 +24,51 @@
   // ---- the story: [who, text] ----------------------------------------------------------------
   const WHO = {
     elin: { en: 'Elin', he: 'אלין' }, tobin: { en: 'Sergeant Tobin', he: 'סמל טובין' },
+    king: { en: 'King Adric', he: 'המלך אדריק' }, mira: { en: 'Mira the Scholar', he: 'מירה החוקרת' }, rowan: { en: 'Sir Rowan', he: 'האביר רואן' },
+    talia: { en: 'Talia the Archer', he: 'טליה הקשתית' }, halvar: { en: 'Halvar of the North', he: 'הלוואר מהצפון' }, kael: { en: 'Kael the Scout', he: 'קאל הסייר' },
     dorga: { en: 'Warchief Dorga', he: 'המצביאה דורגה' }, voice: { en: 'A voice in the wind', he: 'קול ברוח' },
   };
   const RIGHT = { dorga: 1, voice: 1 }; // these stand on the enemy's side of the picture
   const STORY = {
     c1m1: {
       en: { name: 'Smoke on the Border', goal: 'Destroy the orc camp', chip: '⚔️ Destroy the camp',
-        pre: [['tobin', 'Commander Elin! Villages are burning along the border. The orcs crossed the river last night.'], ['elin', 'Twenty quiet years, and now this. Why?'], ['tobin', 'They keep shouting about a broken horn. Let us stop them first and ask later.'], ['elin', 'Then we raise a keep and stand in the road. No one gets past us.']],
-        post: [['tobin', 'They are running! And look what their captain carried: a drawing of a horn, broken in three.'], ['elin', 'The Last Horn. Whoever sounds it calls an army that has no end.'], ['tobin', 'We found one piece ourselves. If the orcs hold another, they must be the ones who broke it.'], ['elin', 'Then we are going to take it back.']] },
+        pre: [['king', 'Elin, villages are burning along the border. The orcs crossed the river last night.'], ['elin', 'Twenty quiet years, and now this. Why?'], ['tobin', 'They keep shouting about a broken horn. Let us stop them first and ask later.'], ['elin', 'Then we raise a keep and stand in the road. No one gets past us.']],
+        post: [['tobin', 'They are running! And look what their captain carried: a drawing of a horn, broken in three.'], ['mira', 'The Last Horn. Whoever sounds it calls an army that has no end.'], ['mira', 'One piece is in our archive. If the orcs hold another, they must be the ones who broke it.'], ['elin', 'Then we are going to take it back.']] },
       he: { name: 'עשן בגבול', goal: 'השמידו את מחנה האורקים', chip: '⚔️ השמידו את המחנה',
-        pre: [['tobin', 'המפקדת אלין! כפרים בוערים לאורך הגבול. האורקים חצו את הנהר בלילה.'], ['elin', 'עשרים שנה של שקט, ופתאום זה. למה?'], ['tobin', 'הם צועקים משהו על קרן שבורה. קודם נעצור אותם, אחר כך נשאל.'], ['elin', 'אז נקים מבצר ונעמוד באמצע הדרך. אף אחד לא עובר.']],
-        post: [['tobin', 'הם בורחים! ותראי מה היה אצל המפקד שלהם: ציור של קרן, שבורה לשלושה חלקים.'], ['elin', 'הקרן האחרונה. מי שתוקע בה מזעיק צבא שאין לו סוף.'], ['tobin', 'חלק אחד מצאנו אנחנו. אם חלק שני אצל האורקים, בטח הם ששברו אותה.'], ['elin', 'אז נלך לקחת אותו.']] },
+        pre: [['king', 'אלין, כפרים בוערים לאורך הגבול. האורקים חצו את הנהר בלילה.'], ['elin', 'עשרים שנה של שקט, ופתאום זה. למה?'], ['tobin', 'הם צועקים משהו על קרן שבורה. קודם נעצור אותם, אחר כך נשאל.'], ['elin', 'אז נקים מבצר ונעמוד באמצע הדרך. אף אחד לא עובר.']],
+        post: [['tobin', 'הם בורחים! ותראי מה היה אצל המפקד שלהם: ציור של קרן, שבורה לשלושה חלקים.'], ['mira', 'הקרן האחרונה. מי שתוקע בה מזעיק צבא שאין לו סוף.'], ['mira', 'חלק אחד שמור אצלנו בארכיון. אם חלק שני אצל האורקים, בטח הם ששברו אותה.'], ['elin', 'אז נלך לקחת אותו.']] },
     },
     c1m2: {
       en: { name: 'The Wolves of the Pass', goal: 'Hold out for 5 minutes. Your keep must stand', chip: '🛡️ Hold out',
         pre: [['tobin', 'The pass is narrow and the snow is deep, but their wolves know every stone of it.'], ['elin', 'Our army is still on the road. How long until it gets here?'], ['tobin', 'Five minutes, if we keep the pass open. A long pike is the one thing a wolf fears.'], ['elin', 'Then we hold for five minutes.']],
-        post: [['tobin', 'Our army is here! The pass is ours.'], ['elin', 'Those riders did not come to rob us. They were guarding someone.'], ['tobin', 'Their warchief, Dorga. She is waiting on the far side of the forest.']] },
+        post: [['rowan', 'Sorry we are late, Commander. The snow slowed the horses.'], ['elin', 'You are just in time, Rowan. Those riders did not come to rob us. They were guarding someone.'], ['rowan', 'Their warchief, Dorga. She is waiting on the far side of the forest.']] },
       he: { name: 'הזאבים של המעבר', goal: 'החזיקו מעמד 5 דקות. המבצר חייב לעמוד', chip: '🛡️ החזיקו מעמד',
         pre: [['tobin', 'המעבר צר והשלג עמוק, אבל הזאבים שלהם מכירים כאן כל אבן.'], ['elin', 'הצבא שלנו עוד בדרך. כמה זמן עד שיגיע?'], ['tobin', 'חמש דקות, אם נשאיר את המעבר פתוח. רומח ארוך הוא הדבר היחיד שזאב מפחד ממנו.'], ['elin', 'אז נחזיק מעמד חמש דקות.']],
-        post: [['tobin', 'הצבא שלנו הגיע! המעבר בידיים שלנו.'], ['elin', 'הרוכבים האלה לא באו לשדוד. הם שמרו על מישהו.'], ['tobin', 'על המצביאה שלהם, דורגה. היא מחכה בצד השני של היער.']] },
+        post: [['rowan', 'סליחה על האיחור, המפקדת. השלג האט את הסוסים.'], ['elin', 'הגעתם בדיוק בזמן, רואן. הרוכבים האלה לא באו לשדוד. הם שמרו על מישהו.'], ['rowan', 'על המצביאה שלהם, דורגה. היא מחכה בצד השני של היער.']] },
     },
     c1m3: {
       en: { name: 'No Bows in the Fog', goal: 'Destroy the orc camp without archers', chip: '🚫🏹 No archers',
-        pre: [['tobin', 'I have never seen fog like this. Our archers cannot see the tips of their own arrows.'], ['elin', 'Then the bows stay in the wagon. We fight up close.'], ['tobin', 'I know some axe fighters in the north. They are not cheap, but a market will pay for them.']],
-        post: [['elin', 'Did you hear that? Something whispered in the fog.'], ['tobin', 'Only the wind, Commander.'], ['elin', 'The wind does not know my name.']] },
+        pre: [['talia', 'I have never seen fog like this. I cannot see the tip of my own arrow.'], ['elin', 'Then the bows stay in the wagon. We fight up close.'], ['halvar', 'Up close is where my axes work best. We are not cheap, but a good market will pay for us.']],
+        post: [['elin', 'Did you hear that? Something whispered in the fog.'], ['halvar', 'Only the wind, Commander.'], ['elin', 'The wind does not know my name.']] },
       he: { name: 'בלי קשתות בערפל', goal: 'השמידו את מחנה האורקים בלי קשתים', chip: '🚫🏹 בלי קשתים',
-        pre: [['tobin', 'ערפל כזה לא ראיתי מימיי. הקשתים שלנו לא רואים את קצה החץ.'], ['elin', 'אז הקשתות נשארות בעגלה. נילחם מקרוב.'], ['tobin', 'אני מכיר לוחמי גרזן מהצפון. הם לא זולים, אבל שוק טוב ישלם עליהם.']],
-        post: [['elin', 'שמעת את זה? משהו לחש בתוך הערפל.'], ['tobin', 'זו רק הרוח, המפקדת.'], ['elin', 'הרוח לא יודעת איך קוראים לי.']] },
+        pre: [['talia', 'ערפל כזה לא ראיתי מימיי. אני לא רואה את קצה החץ של עצמי.'], ['elin', 'אז הקשתות נשארות בעגלה. נילחם מקרוב.'], ['halvar', 'מקרוב הגרזנים שלי עובדים הכי טוב. אנחנו לא זולים, אבל שוק טוב ישלם עלינו.']],
+        post: [['elin', 'שמעת את זה? משהו לחש בתוך הערפל.'], ['halvar', 'זו רק הרוח, המפקדת.'], ['elin', 'הרוח לא יודעת איך קוראים לי.']] },
     },
     c1m4: {
       en: { name: 'The Broken Camp', goal: 'Bring down the 3 spike towers within 10 minutes', chip: '🗼 Towers {n}/3',
-        pre: [['tobin', 'Our forward camp… They got here before us. Half of it is ash.'], ['elin', 'What is still standing?'], ['tobin', 'A cracked keep, a barracks and a market. Three spike towers block the road, and more orcs will be here by nightfall.'], ['elin', 'Then the towers fall first. Bring up the catapults.']],
+        pre: [['kael', 'I just came from our forward camp. They got there before us. Half of it is ash.'], ['elin', 'What is still standing?'], ['kael', 'A cracked keep, a barracks and a market. Three spike towers block the road, and more orcs will be here by nightfall.'], ['elin', 'Then the towers fall first. Bring up the catapults.']],
         post: [['tobin', 'The last tower is down! The road to the gate is open.'], ['dorga', 'Little commander! You burned three of my towers. Come to the gate, and we will see how brave you are up close.'], ['elin', 'I am coming, Dorga. And I am coming for the horn.']] },
       he: { name: 'המחנה השבור', goal: 'הפילו את 3 מגדלי הקוצים תוך 10 דקות', chip: '🗼 מגדלים {n}/3',
-        pre: [['tobin', 'המחנה הקדמי שלנו… הם הגיעו לפנינו. חצי ממנו אפר.'], ['elin', 'מה עוד עומד?'], ['tobin', 'מבצר סדוק, מחנה ושוק. שלושה מגדלי קוצים חוסמים את הדרך, ועד הלילה יגיעו עוד אורקים.'], ['elin', 'אז המגדלים ייפלו קודם. תביאו את הקטפולטות.']],
+        pre: [['kael', 'חזרתי עכשיו מהמחנה הקדמי. הם הגיעו לשם לפנינו. חצי ממנו אפר.'], ['elin', 'מה עוד עומד?'], ['kael', 'מבצר סדוק, מחנה ושוק. שלושה מגדלי קוצים חוסמים את הדרך, ועד הלילה יגיעו עוד אורקים.'], ['elin', 'אז המגדלים ייפלו קודם. תביאו את הקטפולטות.']],
         post: [['tobin', 'המגדל האחרון נפל! הדרך אל השער פתוחה.'], ['dorga', 'מפקדת קטנה! שרפת לי שלושה מגדלים. בואי אל השער, ונראה כמה את אמיצה מקרוב.'], ['elin', 'אני באה, דורגה. ואני באה בשביל הקרן.']] },
     },
     c1m5: {
       en: { name: "The Warchief's Gate", goal: "Destroy Dorga's fortress", chip: '🏰 Destroy the fortress',
         pre: [['dorga', 'First that horn ruins my sleep, and now you ruin my gate.'], ['elin', 'Give back the piece you stole, and my army goes home.'], ['dorga', 'Stole? Orcs do not steal. We win things in battle. So come and win it.']],
-        post: [['dorga', 'Enough. You won fairly, so here is a fair answer: we found this piece lying in a field. We did not break the horn.'], ['elin', 'We found ours the same way. But if it was not you, and it was not us…'], ['voice', '…then who?'], ['dorga', 'That wind is too cold for the season. It blows from the land of graves.']] },
+        post: [['dorga', 'Enough. You won fairly, so here is a fair answer: we found this piece lying in a field. We did not break the horn.'], ['mira', 'Ours was found the same way. But if it was not them, and it was not us…'], ['voice', '…then who?'], ['dorga', 'That wind is too cold for the season. It blows from the land of graves.']] },
       he: { name: 'השער של המצביאה', goal: 'השמידו את המבצר של דורגה', chip: '🏰 השמידו את המבצר',
         pre: [['dorga', 'קודם הקרן הזאת הורסת לי את השינה, ועכשיו את הורסת לי את השער.'], ['elin', 'תחזירי את החלק שגנבת, והצבא שלי יחזור הביתה.'], ['dorga', 'גנבתי? אורקים לא גונבים. אנחנו זוכים בקרב. אז בואי תזכי בו.']],
-        post: [['dorga', 'מספיק. ניצחת ביושר, אז קבלי תשובה ישרה: מצאנו את החלק הזה זרוק בשדה. לא אנחנו שברנו את הקרן.'], ['elin', 'גם אנחנו מצאנו את שלנו ככה. אבל אם זה לא אתם, וזה לא אנחנו…'], ['voice', '…אז מי?'], ['dorga', 'הרוח הזאת קרה מדי לעונה. היא נושבת מארץ הקברים.']] },
+        post: [['dorga', 'מספיק. ניצחת ביושר, אז קבלי תשובה ישרה: מצאנו את החלק הזה זרוק בשדה. לא אנחנו שברנו את הקרן.'], ['mira', 'גם את החלק שלנו מצאו ככה. אבל אם זה לא הם, וזה לא אנחנו…'], ['voice', '…אז מי?'], ['dorga', 'הרוח הזאת קרה מדי לעונה. היא נושבת מארץ הקברים.']] },
     },
   };
   const txt = (m) => STORY[m.id][WM.lang()] || STORY[m.id].en;
@@ -149,6 +151,7 @@
   let say = null;
   function talk(lines, then) {
     let i = -1;
+    for (const [w] of lines) new Image().src = `assets/campaign/${w}.webp`; // fetched ahead, so nobody speaks from an empty frame
     const who = talkEl.querySelector('.cp-who'), box = talkEl.querySelector('.cp-say');
     const end = () => { say = null; talkEl.classList.add('hidden'); then(); };
     say = { end, next() {
