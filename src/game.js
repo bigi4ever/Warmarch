@@ -53,8 +53,68 @@
         incomeMult: id === 1 && !this.pvp ? WM.DIFFICULTY[this.difficulty].income : 1,
         faction: this.factions[id],
         builder: { x: -999, y: -999, tx: null, ty: null, task: null, swing: 0, hidden: true },
-        stats: { kills: 0, lost: 0, earned: 0, built: 0, spawned: 0, killsBy: {}, hist: [] },
+        stats: { kills: 0, lost: 0, earned: 0, built: 0, spawned: 0, killsBy: {}, hist: [], fell: 0 },
       }));
+      this.scn = opts.scn || null; // a campaign mission's own rules (src/missions.js); null in every other battle
+      if (this.scn) this.setupScn();
+    }
+
+    // ---- campaign missions --------------------------------------------------
+    // scn, every field optional; pairs are [side 0, side 1]:
+    //   allow: [[types], [types]]   the only buildings a side may build (null = all)
+    //   gold, income, keepHp        pairs: starting gold; multipliers of income and of the keep's health
+    //   pre: [{ s, k, c, r, lv, hp, seen }]   standing from the start; hp is a share of full health
+    //   waves: [{ t, s, u, n, lv }] soldiers that march in at a set time
+    //   noBase: side                a side with no buildings at all (it comes only in waves)
+    //   sight                       multiplier of how far the player sees
+    //   win: { hold: seconds } or { raze: type }, instead of razing everything
+    //   lose: { time: seconds, keep: true }   the time limit; the player's keep falling
+    setupScn() {
+      const sc = this.scn;
+      for (const s of this.sides) {
+        if (sc.gold) s.gold = sc.gold[s.id];
+        if (sc.income) s.incomeMult = sc.income[s.id];
+      }
+      this.waveAt = 0;
+      this.waves = (sc.waves || []).slice().sort((a, b) => a.t - b.t);
+      (sc.pre || []).forEach((p, i) => {
+        let b;
+        if (p.k === 'keep') b = this.placeKeep(p.s, p.c, p.r);
+        else {
+          const def = WM.BUILDINGS[p.k], c = WM.cellCenter(p.s, p.c, p.r), lv = p.lv || 1;
+          const max = Math.round(def.hp * (1 + 0.35 * (lv - 1)));
+          b = {
+            id: this.nextId++, kind: 'building', type: p.k, side: p.s, col: p.c, row: p.r, x: c.x, y: c.y, fac: this.sides[p.s].faction,
+            size: WM.BUILDING_SIZE, radius: WM.BUILDING_SIZE / 2,
+            hp: max, maxHp: max, level: lv, state: 'active', progress: 1, cd: 0, invested: def.cost,
+          };
+          // timers start apart, so the soldiers do not all come out at once
+          if (def.every) { b.every = def.every; b.prod = def.every * (0.3 + 0.7 * ((i * 3) % 5) / 5); }
+          this.buildings.push(b);
+        }
+        if (p.hp) b.hp = b.maxHp * p.hp;
+        if (p.seen) b.seen = true;
+      });
+      this.effects.length = 0; this.sounds.length = 0;
+    }
+
+    canUse(side, type) { const a = this.scn && this.scn.allow && this.scn.allow[side]; return !a || a.includes(type); }
+
+    endScn(winner, why) {
+      if (this.over) return;
+      this.over = { winner, time: this.time, why };
+      this.events.push({ type: 'over', winner });
+    }
+
+    updateScn() {
+      const sc = this.scn;
+      while (this.waveAt < this.waves.length && this.waves[this.waveAt].t <= this.time) {
+        const w = this.waves[this.waveAt++];
+        for (let i = 0; i < w.n; i++) this.spawnUnit(w.s, w.u, w.lv || 1, this.rand(WM.LANE_TOP + 150, WM.LANE_BOTTOM - 150));
+        this.events.push({ type: 'wave', side: w.s });
+      }
+      if (sc.win && sc.win.hold && this.time >= sc.win.hold) this.endScn(0, 'held');
+      else if (sc.lose && sc.lose.time && this.time >= sc.lose.time) this.endScn(1, 'time');
     }
 
     // ---- setup phase: each side places its keep (2×2 tiles) -----------------
@@ -71,13 +131,14 @@
         x, y, size: WM.KEEP.size, radius: WM.KEEP.size / 2,
         hp: WM.KEEP.hp, maxHp: WM.KEEP.hp, level: 1, state: 'active', cd: 0, invested: 0,
       };
+      if (this.scn && this.scn.keepHp) k.hp = k.maxHp = Math.round(WM.KEEP.hp * this.scn.keepHp[side]);
       this.buildings.push(k);
       const bd = this.sides[side].builder;
       bd.x = x + (side === 0 ? 1 : -1) * 70; bd.y = y + 40; bd.hidden = false;
       bd.x = clamp(bd.x, WM.ZONE_X[side] + 10, WM.ZONE_X[side] + WM.COLS * WM.CELL - 10);
       this.effects.push({ type: 'ring', x, y, r: 20, max: 90, t: 0, life: 0.8, color: WM.SIDE_COLORS[side].light });
       this.sfx('build', x);
-      if (this.keep(0) && this.keep(1)) { this.phase = 'countdown'; this.countdown = WM.SETUP_COUNTDOWN; }
+      if ([0, 1].every((s) => this.keep(s) || (this.scn && this.scn.noBase === s))) { this.phase = 'countdown'; this.countdown = WM.SETUP_COUNTDOWN; }
       return k;
     }
 
@@ -116,9 +177,10 @@
 
     // ---- fog of war (for the local player, this.me) ----------------------
     updateFog() {
-      const f = this.fog, C = WM.FOG_CELL, me = this.me;
+      const f = this.fog, C = WM.FOG_CELL, me = this.me, sight = (this.scn && this.scn.sight) || 1;
       f.visible.fill(0);
       const reveal = (x, y, r) => {
+        r *= sight;
         const c0 = Math.max(0, Math.floor((x - r) / C)), c1 = Math.min(f.cols - 1, Math.floor((x + r) / C));
         const r0 = Math.max(0, Math.floor((y - r) / C)), r1 = Math.min(f.rows - 1, Math.floor((y + r) / C));
         const rr = (r + C * 0.5) * (r + C * 0.5);
@@ -163,7 +225,7 @@
     // ---- player / AI commands -------------------------------------------
     canPlace(side, type, col, row) {
       const def = WM.BUILDINGS[type];
-      if (!def || this.over || this.phase === 'setup') return false;
+      if (!def || this.over || this.phase === 'setup' || !this.canUse(side, type)) return false;
       if (col < 0 || col >= WM.COLS || row < 0 || row >= WM.ROWS) return false;
       if (this.buildingAtCell(side, col, row)) return false;
       return this.sides[side].gold >= def.cost;
@@ -271,6 +333,7 @@
       for (const p of this.projectiles) this.updateProjectile(p, dt);
       this.projectiles = this.projectiles.filter((p) => !p.done);
       this.units = this.units.filter((u) => u.hp > 0);
+      if (this.scn && !this.over) this.updateScn();
       this.updateFx(dt);
     }
 
@@ -479,7 +542,15 @@
         u.retarget = 0.3 + this.rng.next() * 0.2;
       }
       const t = u.target;
-      if (!t) return;
+      if (!t) {
+        // the enemy has no base to march on (a "hold out" mission): stand guard before your own
+        if (this.scn) {
+          const hx = u.side === 0 ? WM.ROAD[0] + 170 : WM.ROAD[1] - 170, dx = hx - u.x;
+          u.moving = Math.abs(dx) > 70;
+          if (u.moving) { u.face = dx > 0 ? 1 : -1; u.x += u.face * d.speed * dt; }
+        }
+        return;
+      }
       const dd = this.edgeDist(u, t);
       u.face = t.x >= u.x ? 1 : -1;
       if (dd <= d.range + u.radius * 0.3) {
@@ -638,6 +709,7 @@
         this.raiseDead(t);
       } else {
         bounty = t.type === 'keep' ? 0 : 30 + 20 * t.level;
+        this.sides[t.side].stats.fell++;
         this.removeBuilding(t);
       }
       if (bounty) {
@@ -676,7 +748,13 @@
 
     checkWin() {
       if (this.over || this.phase !== 'battle') return;
+      const sc = this.scn;
+      if (sc) {
+        if (sc.lose && sc.lose.keep && !this.keep(0)) { this.endScn(1, 'keep'); return; }
+        if (sc.win && sc.win.raze && !this.buildings.some((b) => b.side === 1 && b.type === sc.win.raze)) { this.endScn(0, 'razed'); return; }
+      }
       for (const s of [0, 1]) {
+        if (sc && sc.noBase === s) continue;
         const alive = this.buildings.some((b) => b.side === s && b.state !== 'planned');
         if (!alive) {
           this.over = { winner: 1 - s, time: this.time };

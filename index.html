@@ -49,6 +49,7 @@
     <canvas id="minimap" aria-label="Minimap: click to move the camera"></canvas>
     <div id="replayBar" class="replay-bar"><span data-t="replayLbl">Replay</span><button id="replaySpeed" class="rb-btn">4×</button><button id="replaySkip" class="rb-btn" data-t="replaySkip">Skip</button></div>
     <div id="infoCard" class="info-card hidden"></div>
+    <div id="goal" class="goal"></div>
     <button id="speedBadge" class="speed-badge hidden" data-t-title="speedNormal">⏩ ×2</button>
 
     <div class="overlay start-live" id="startScreen">
@@ -96,6 +97,7 @@
         <h1 id="endTitle">Victory</h1>
         <p class="tag" id="endSub"></p>
         <div class="stats" id="endStats"></div>
+        <div class="end-stars" id="endStars"></div>
         <div class="end-more">
           <div class="end-box"><h3 data-t="topUnits">Best soldiers</h3><div class="top-units" id="endTop"></div></div>
           <div class="end-box"><h3 data-t="goldRace">Gold over the battle</h3><canvas id="endChart" width="520" height="150"></canvas>
@@ -147,6 +149,7 @@
 <script src="src/rng.js"></script>
 <script src="src/game.js"></script>
 <script src="src/ai.js"></script>
+<script src="src/missions.js"></script>
 <script src="src/lockstep.js"></script>
 <script src="src/net.js"></script>
 <script src="src/audio.js"></script>
@@ -156,6 +159,7 @@
 <script src="src/render.js"></script>
 <script src="src/render3d.js"></script>
 <script src="src/main.js"></script>
+<script src="src/campaign.js"></script>
 <script src="src/online.js"></script>
 <script type="importmap">{ "imports": { "three": "./lib/three.min.js" } }</script>
 <script type="module">

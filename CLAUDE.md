@@ -30,6 +30,8 @@ An original browser lane-battle base-builder.
 | `src/ai.js` | The computer opponent, which issues the same commands as a player. |
 | `src/main.js` | UI, the game loop, the start and end screens, the first-battle tutorial, and the live battle behind the start screen (`newPreview` / `tickPreview`). |
 | `src/render3d.js` | The Three.js renderer. |
+| `src/missions.js` | The story campaign's battles: data only (rules, stars, map position). Also loads in Node. |
+| `src/campaign.js` | The campaign's screens: map, mission card, conversations, portraits (inline SVG), stars, and all its text in both languages. |
 | `src/i18n.js` | All English and Hebrew text, as `data-t="key"` in HTML and `WM.t('key')` in JS. |
 | `style.css` | All styles. The start screen is under "start screen: a live battle…". |
 
@@ -67,6 +69,15 @@ An original browser lane-battle base-builder.
 - **Daily challenge:** a gold button in its own row under "Battle a friend" (`.st-pair`, placed just above `#startScreen .keys`, so it does not depend on when online.js builds its row). The UTC date hashes to the seed, both peoples, difficulty, map theme and weather (`dailyInfo`), so everyone plays the same battle. Best time is kept in `localStorage['wm-daily']`. The shared table uses `GET/POST ${WM.SERVER}/daily` (live on the server since v75; test with `test/server-daily.mjs`). It falls back to the local time when the server cannot be reached.
 - **Player identity:** `WM.player()` returns `{pid, name}` from `localStorage['wm-pid']` / `['wm-name']`. The online rating (Elo, server side) uses the same `wm-pid`.
 - **Online quick chat and rating** were added by the online session (in `src/online.js` and `server/`).
+
+## Story campaign ("The Last Horn", being built on `claude/campaign`)
+- The plan the owner approved: 15 battles in 3 chapters of 5 (Kingdom, Orcs, Undead), and at the end the player chooses to reunite the horn or destroy it. Only chapter 1 is built; chapters 2 and 3 show as locked until the owner has played it.
+- Everything in the story must be original: no names, characters or looks from other games. The orc warchief is Dorga (a woman), not the name first pitched.
+- A mission's rules are `scn` in the `Game` constructor (documented at `setupScn` in `src/game.js`): allowed buildings, gold, standing buildings, waves, a time to hold, a kind of building to raze, a time limit. It is `null` in every other battle and must then change nothing (same checksums, no extra random draws).
+- `WM.startGame({ mission: id })` starts one. Saves (`mis`), replays and rematches carry the mission id, so the same rules are rebuilt from it.
+- The AI asks `can(type)` before it plans a building.
+- Progress is in `localStorage['wm-camp']`: `{ stars: { id: [won, second, third] } }`. A replay never counts.
+- After changing a mission or the balance, run `node test/missions.js` (`--v` lists each battle, `--seeds=N`).
 
 ## Saved battles (vs the computer)
 - A save is the seed plus the player's commands with the step each came at (`localStorage['wm-save']`). Resuming replays them all, because the simulation and the AI are deterministic.
@@ -108,6 +119,7 @@ An original browser lane-battle base-builder.
 ## Tests
 - `node test/determinism.js`: the same seed must give the same game. This is required for online lockstep.
 - `node test/attach.js`: no part of any unit model floats. Every part must touch a part that moves with it, or the body.
+- `node test/missions.js`: every campaign mission can be won by the computer held to its buildings, plays the same twice, and replays from its command log.
 - `node test/balance.js`: AI-versus-AI balance runs, written to `test/balance-report.md`.
 - `test/online-browser.js` and `test/online-e2e.js`: online play through the live server.
   - `NODE_USE_ENV_PROXY=1 node test/online-e2e.js` runs the quick cases. Add `--long` for the two 60-second absence rulings (about 3 minutes more).

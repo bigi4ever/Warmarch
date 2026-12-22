@@ -30,6 +30,8 @@
     issue(cmd) { return this.g.command(this.side, cmd); }
 
     mine() { return this.g.buildings.filter((b) => b.side === this.side && b.type !== 'keep'); }
+    // a campaign mission may allow only some buildings (always true elsewhere)
+    can(type) { return this.g.canUse(this.side, type); }
     count(type) { return this.mine().filter((b) => b.type === type).length; }
 
     // Build around the keep. front = towers, placed between the keep and the battlefield.
@@ -86,6 +88,7 @@
     counterPick(cheap) {
       const g = this.g, kinds = this.enemyKinds();
       const w = Object.assign({}, this.level.smart ? ARMY_SMART : ARMY);
+      for (const t of Object.keys(w)) if (!this.can(t)) delete w[t];
       // favour the soldiers that hit hardest what the enemy fields (WM.COUNTERS, the same for every people)
       for (const t of Object.keys(w)) {
         const vs = WM.COUNTERS[WM.ROLES[t]] || {};
@@ -101,7 +104,7 @@
       const late = Math.min(1, Math.max(0, (g.wave - 8) / 8));
       for (const t of Object.keys(w)) w[t] *= 1 + late * Math.max(0, WM.BUILDINGS[t].cost - 150) / 120;
       const enemyTowers = g.buildings.filter((b) => b.side !== this.side && b.type === 'tower').length;
-      w.workshop += enemyTowers * 0.8;
+      if (w.workshop) w.workshop += enemyTowers * 0.8;
       const army = this.mine().filter((b) => WM.BUILDINGS[b.type].unit).length;
       const opts = Object.entries(w).filter(([t]) =>
         !(t === 'workshop' && g.wave < 4) && !(t === 'aerie' && g.wave < 6) && !(t === 'temple' && army < 3) &&
@@ -109,7 +112,7 @@
       const total = opts.reduce((s, [, x]) => s + x, 0);
       let r = this.rng.next() * total;
       for (const [t, x] of opts) { r -= x; if (r <= 0) return t; }
-      return 'barracks';
+      return this.can('barracks') ? 'barracks' : Object.keys(w)[0] || null;
     }
 
     pickGoal() {
@@ -117,19 +120,20 @@
       const smart = this.level.smart;
       const army = this.mine().filter((b) => WM.BUILDINGS[b.type].unit);
       const opening = smart ? SMART_OPENING : OPENING;
+      while (this.openingStep < opening.length && !this.can(opening[this.openingStep])) this.openingStep++;
       if (this.openingStep < opening.length) return { kind: 'build', type: opening[this.openingStep++] };
       const towers = this.count('tower');
-      if (this.threatened() && towers < (smart ? 5 : 4) && this.rng.next() < 0.6) return { kind: 'build', type: 'tower', front: true };
+      if (this.can('tower') && this.threatened() && towers < (smart ? 5 : 4) && this.rng.next() < 0.6) return { kind: 'build', type: 'tower', front: true };
 
       if (smart) {
         const mine = this.power(this.side), theirs = this.power(1 - this.side);
         // behind on army: catch up with cheap counters first
         if (mine < theirs * (this.level.lead || 1)) return { kind: 'build', type: this.counterPick(true) };
         // a tower or two once the enemy army outgrows the defences
-        if (towers < Math.min(3, Math.floor(theirs / 700)) && this.rng.next() < 0.35) return { kind: 'build', type: 'tower', front: true };
+        if (this.can('tower') && towers < Math.min(3, Math.floor(theirs / 700)) && this.rng.next() < 0.35) return { kind: 'build', type: 'tower', front: true };
         // ahead: invest in the economy and global upgrades
         const markets = this.count('market');
-        if (markets < Math.min(5, 3 + Math.floor(g.wave / 4)) && this.rng.next() < 0.6) return { kind: 'build', type: 'market' };
+        if (this.can('market') && markets < Math.min(5, 3 + Math.floor(g.wave / 4)) && this.rng.next() < 0.6) return { kind: 'build', type: 'market' };
         if (army.length >= 4) {
           const s = side.upgrades;
           const key = s.weapons <= s.armor ? 'weapons' : 'armor';
@@ -144,7 +148,7 @@
         return { kind: 'build', type: this.counterPick(false) };
       }
 
-      if (this.count('market') < Math.min(3, 1 + Math.floor(g.wave / 5)) && this.rng.next() < 0.5) return { kind: 'build', type: 'market' };
+      if (this.can('market') && this.count('market') < Math.min(3, 1 + Math.floor(g.wave / 5)) && this.rng.next() < 0.5) return { kind: 'build', type: 'market' };
       const roll = this.rng.next();
       if (g.wave >= 5 && roll < 0.15) {
         const s = side.upgrades;
@@ -162,7 +166,7 @@
 
     goalCost(goal) {
       const g = this.g;
-      if (goal.kind === 'build') return WM.BUILDINGS[goal.type].cost;
+      if (goal.kind === 'build') return goal.type ? WM.BUILDINGS[goal.type].cost : null;
       if (goal.kind === 'upgrade') return g.upgradeCost(goal.b);
       if (goal.kind === 'research') return g.upgradeCostGlobal(this.side, goal.key);
       return null;
@@ -182,7 +186,7 @@
       if (this.timer > 0) return;
       this.timer = this.think * (0.7 + this.rng.next() * 0.6);
       // emergency: keep under heavy attack → tower now if affordable
-      if (this.threatened() && this.count('tower') < 2 && g.sides[this.side].gold >= WM.BUILDINGS.tower.cost) {
+      if (this.can('tower') && this.threatened() && this.count('tower') < 2 && g.sides[this.side].gold >= WM.BUILDINGS.tower.cost) {
         const c = this.freeCell(true);
         if (c) { this.issue({ t: 'build', k: 'tower', c: c.col, r: c.row }); return; }
       }
