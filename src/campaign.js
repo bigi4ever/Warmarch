@@ -124,7 +124,8 @@
     <div class="cp-top"><button class="cp-btn" id="cpBack">✕</button><h2 id="cpTitle"></h2><div class="cp-tabs" id="cpTabs"></div><span class="cp-total" id="cpTotal"></span></div>
     <div class="cp-note" id="cpNote"></div>
     <div class="cp-over hidden" id="cpCard"><div class="cp-card"></div></div>
-    <div class="cp-talk hidden" id="cpTalk"><div class="cp-who"></div><div class="cp-say"><b></b><p></p><small></small></div><button class="cp-btn cp-skip"></button></div>`;
+    <div class="cp-talk hidden" id="cpTalk"><div class="cp-who"></div><div class="cp-say"><b></b><p></p><small></small></div><button class="cp-btn cp-skip"></button></div>
+    <small class="cp-credit" dir="ltr">Voices: elevenlabs.io</small>`;
   document.getElementById('startScreen').appendChild(el);
   const $ = (id) => document.getElementById(id);
   const map = el.querySelector('.cp-map'), card = $('cpCard'), talkEl = $('cpTalk');
@@ -132,6 +133,8 @@
   function note(s) { const n = $('cpNote'); n.textContent = s; n.classList.add('show'); clearTimeout(noteT); noteT = setTimeout(() => n.classList.remove('show'), 2200); }
 
   function draw() {
+    // ElevenLabs' free plan asks for a visible credit wherever its voices are heard
+    el.querySelector('.cp-credit').hidden = !Object.keys(VOICED).some((k) => k.startsWith(WM.lang() + ':'));
     const L = WM.MISSIONS, now = L.findIndex((m) => !done(m));
     // a smooth line along the road, bright as far as the player has come
     const line = (R) => R.reduce((d, p, i) => (i ? d + ` Q${R[i - 1]} ${(R[i - 1][0] + p[0]) / 2} ${(R[i - 1][1] + p[1]) / 2}` : `M${p}`), '') + ` L${R[R.length - 1]}`;
