@@ -605,6 +605,8 @@ body.wm-right #chatBtn, body.wm-right #chatMenu { left: auto; right: 8px; }
 .cp-who { position: absolute; left: 0; bottom: 0; height: 100%; aspect-ratio: 832 / 960; max-width: 46%; }
 .cp-who img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; -webkit-mask-image: linear-gradient(90deg, #000 62%, transparent); mask-image: linear-gradient(90deg, #000 62%, transparent); }
 .cp-talk.right .cp-who { left: auto; right: 0; } .cp-talk.right .cp-who img { -webkit-mask-image: linear-gradient(270deg, #000 62%, transparent); mask-image: linear-gradient(270deg, #000 62%, transparent); }
+/* Halvar's axe hangs over the right of his picture: it fades later than the others */
+.cp-who img[src*="/halvar"] { -webkit-mask-image: linear-gradient(90deg, #000 86%, transparent); mask-image: linear-gradient(90deg, #000 86%, transparent); }
 .cp-who.in { animation: cpIn .45s ease-out; }
 @keyframes cpIn { from { opacity: 0; } }
 .cp-say { position: absolute; bottom: 9%; left: min(43%, 82vh); right: 4%; max-width: 760px; background: linear-gradient(rgba(44,32,23,.94), rgba(22,15,10,.96)); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 12px 34px rgba(0,0,0,.6); padding: 14px 22px 10px; }
