@@ -26,9 +26,10 @@
     elin: { en: 'Elin', he: 'אלין' }, tobin: { en: 'Sergeant Tobin', he: 'סמל טובין' },
     king: { en: 'King Adric', he: 'המלך אדריק' }, mira: { en: 'Mira the Scholar', he: 'מירה החוקרת' }, rowan: { en: 'Sir Rowan', he: 'האביר רואן' },
     talia: { en: 'Talia the Archer', he: 'טליה הקשתית' }, halvar: { en: 'Halvar of the North', he: 'הלוואר מהצפון' }, kael: { en: 'Kael the Scout', he: 'קאל הסייר' },
+    captain: { en: 'Captain Murgo', he: 'הקפטן מורגו' }, shaman: { en: 'Ushna the Seer', he: 'אושנה הרואה' },
     dorga: { en: 'Warchief Dorga', he: 'המצביאה דורגה' }, voice: { en: 'A voice in the wind', he: 'קול ברוח' },
   };
-  const RIGHT = { dorga: 1, voice: 1 }; // these stand on the enemy's side of the picture
+  const RIGHT = { dorga: 1, captain: 1, shaman: 1, voice: 1 }; // these stand on the enemy's side of the picture
   const STORY = {
     c1m1: {
       en: { name: 'Smoke on the Border', goal: 'Destroy the orc camp', chip: '⚔️ Destroy the camp',
@@ -56,19 +57,19 @@
     },
     c1m4: {
       en: { name: 'The Broken Camp', goal: 'Bring down the 3 spike towers within 10 minutes', chip: '🗼 Towers {n}/3',
-        pre: [['kael', 'I just came from our forward camp. They got there before us. Half of it is ash.'], ['elin', 'What is still standing?'], ['kael', 'A cracked keep, a barracks and a market. Three spike towers block the road, and more orcs will be here by nightfall.'], ['elin', 'Then the towers fall first. Bring up the catapults.']],
+        pre: [['kael', 'I just came from our forward camp. They got there before us. Half of it is ash.'], ['elin', 'What is still standing?'], ['kael', 'A cracked keep, a barracks and a market. Three spike towers block the road, and more orcs will be here by nightfall.'], ['captain', 'Three towers, little humans! Nobody gets past Murgo.'], ['elin', 'Then the towers fall first. Bring up the catapults.']],
         post: [['tobin', 'The last tower is down! The road to the gate is open.'], ['dorga', 'Little commander! You burned three of my towers. Come to the gate, and we will see how brave you are up close.'], ['elin', 'I am coming, Dorga. And I am coming for the horn.']] },
       he: { name: 'המחנה השבור', goal: 'הפילו את 3 מגדלי הקוצים תוך 10 דקות', chip: '🗼 מגדלים {n}/3',
-        pre: [['kael', 'חזרתי עכשיו מהמחנה הקדמי. הם הגיעו לשם לפנינו. חצי ממנו אפר.'], ['elin', 'מה עוד עומד?'], ['kael', 'מבצר סדוק, מחנה ושוק. שלושה מגדלי קוצים חוסמים את הדרך, ועד הלילה יגיעו עוד אורקים.'], ['elin', 'אז המגדלים ייפלו קודם. תביאו את הקטפולטות.']],
+        pre: [['kael', 'חזרתי עכשיו מהמחנה הקדמי. הם הגיעו לשם לפנינו. חצי ממנו אפר.'], ['elin', 'מה עוד עומד?'], ['kael', 'מבצר סדוק, מחנה ושוק. שלושה מגדלי קוצים חוסמים את הדרך, ועד הלילה יגיעו עוד אורקים.'], ['captain', 'שלושה מגדלים, בני אדם קטנים! אף אחד לא עובר את מורגו.'], ['elin', 'אז המגדלים ייפלו קודם. תביאו את הקטפולטות.']],
         post: [['tobin', 'המגדל האחרון נפל! הדרך אל השער פתוחה.'], ['dorga', 'מפקדת קטנה! שרפת לי שלושה מגדלים. בואי אל השער, ונראה כמה את אמיצה מקרוב.'], ['elin', 'אני באה, דורגה. ואני באה בשביל הקרן.']] },
     },
     c1m5: {
       en: { name: "The Warchief's Gate", goal: "Destroy Dorga's fortress", chip: '🏰 Destroy the fortress',
         pre: [['dorga', 'First that horn ruins my sleep, and now you ruin my gate.'], ['elin', 'Give back the piece you stole, and my army goes home.'], ['dorga', 'Stole? Orcs do not steal. We win things in battle. So come and win it.']],
-        post: [['dorga', 'Enough. You won fairly, so here is a fair answer: we found this piece lying in a field. We did not break the horn.'], ['mira', 'Ours was found the same way. But if it was not them, and it was not us…'], ['voice', '…then who?'], ['dorga', 'That wind is too cold for the season. It blows from the land of graves.']] },
+        post: [['dorga', 'Enough. You won fairly, so here is a fair answer: we found this piece lying in a field. We did not break the horn.'], ['mira', 'Ours was found the same way. But if it was not them, and it was not us…'], ['voice', '…then who?'], ['shaman', 'That wind is too cold for the season. It blows from the land of graves.']] },
       he: { name: 'השער של המצביאה', goal: 'השמידו את המבצר של דורגה', chip: '🏰 השמידו את המבצר',
         pre: [['dorga', 'קודם הקרן הזאת הורסת לי את השינה, ועכשיו את הורסת לי את השער.'], ['elin', 'תחזירי את החלק שגנבת, והצבא שלי יחזור הביתה.'], ['dorga', 'גנבתי? אורקים לא גונבים. אנחנו זוכים בקרב. אז בואי תזכי בו.']],
-        post: [['dorga', 'מספיק. ניצחת ביושר, אז קבלי תשובה ישרה: מצאנו את החלק הזה זרוק בשדה. לא אנחנו שברנו את הקרן.'], ['mira', 'גם את החלק שלנו מצאו ככה. אבל אם זה לא הם, וזה לא אנחנו…'], ['voice', '…אז מי?'], ['dorga', 'הרוח הזאת קרה מדי לעונה. היא נושבת מארץ הקברים.']] },
+        post: [['dorga', 'מספיק. ניצחת ביושר, אז קבלי תשובה ישרה: מצאנו את החלק הזה זרוק בשדה. לא אנחנו שברנו את הקרן.'], ['mira', 'גם את החלק שלנו מצאו ככה. אבל אם זה לא הם, וזה לא אנחנו…'], ['voice', '…אז מי?'], ['shaman', 'הרוח הזאת קרה מדי לעונה. היא נושבת מארץ הקברים.']] },
     },
   };
   const txt = (m) => STORY[m.id][WM.lang()] || STORY[m.id].en;
