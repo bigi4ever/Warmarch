@@ -11,3 +11,4 @@ Pixabay Content License (free for use in games, no attribution required).
 ## Story campaign pictures (`assets/campaign/`)
 - People: made by the project's owner with Google Gemini.
 - Map: rendered with Blender (`tools/campaign-map.py`), then painted over with the open image model Lykon/dreamshaper-xl-lightning, licence openrail++ (`tools/campaign-art.py`, `tools/campaign-compose.py`).
+- Voices (`assets/campaign/voice/`): made by the project's owner with ElevenLabs.

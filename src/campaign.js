@@ -33,7 +33,7 @@
   const STORY = {
     c1m1: {
       en: { name: 'Smoke on the Border', goal: 'Destroy the orc camp', chip: '⚔️ Destroy the camp',
-        pre: [['king', 'Elin, villages are burning along the border. The orcs crossed the river last night.'], ['elin', 'Twenty quiet years, and now this. Why?'], ['king', 'I do not know. My father made that peace, and I will not be the king who lost it in one night.'], ['tobin', 'They keep shouting about a broken horn. Let us stop them first and ask later.'], ['elin', 'How many of us are there, Sergeant?'], ['tobin', 'Enough to hold a road. Not enough to be careless.'], ['elin', 'Then we raise a keep and stand in the road. No one gets past us.']],
+        pre: [['king', 'Elin, villages are burning along the border. The orcs crossed the river in the night.'], ['elin', 'Twenty years of peace, and then this. Why?'], ['king', 'I don\'t know. My father made that peace. And I will not be the king who lost it in a single night.'], ['tobin', 'They\'re shouting something about a broken horn. We stop them first, ask questions later.'], ['elin', 'How many do we have, Sergeant?'], ['tobin', 'Enough to hold a road, not enough to be careless.'], ['elin', 'Then we raise a bastion and stand right across the road. No one passes.']],
         post: [['tobin', 'They are running! And look what their captain carried: a drawing of a horn, broken in three.'], ['mira', 'May I see? Careful, the ink is older than your grandfather, Sergeant.'], ['tobin', 'My grandfather was older than most ink.'], ['mira', 'This is the Last Horn. Whoever sounds it calls an army that has no end.'], ['mira', 'One piece is in our archive. If the orcs hold another, they must be the ones who broke it.'], ['elin', 'And the third piece?'], ['mira', 'No book says where it is. That is the part that worries me.'], ['elin', 'One piece at a time. We are going to take theirs.']] },
       he: { name: 'עשן בגבול', goal: 'השמידו את מחנה האורקים', chip: '⚔️ השמידו את המחנה',
         pre: [['king', 'אלין, כפרים בוערים לאורך הגבול. האורקים חצו את הנהר בלילה.'], ['elin', 'עשרים שנה של שקט, ופתאום זה. למה?'], ['king', 'אני לא יודע. אבא שלי עשה את השלום הזה, ואני לא אהיה המלך שאיבד אותו בלילה אחד.'], ['tobin', 'הם צועקים משהו על קרן שבורה. קודם נעצור אותם, אחר כך נשאל.'], ['elin', 'כמה אנחנו, סמל?'], ['tobin', 'מספיק כדי להחזיק דרך. לא מספיק כדי להיות רשלנים.'], ['elin', 'אז נקים מבצר ונעמוד באמצע הדרך. אף אחד לא עובר.']],
@@ -73,6 +73,31 @@
     },
   };
   const txt = (m) => STORY[m.id][WM.lang()] || STORY[m.id].en;
+
+  // ---- voices: assets/campaign/voice/<lang>/<mission>-<pre|post>-<speech, from 1>.mp3 ---------------------------------
+  // VOICED says how many speeches of a conversation are recorded in a language; the others are text only
+  const VOICED = { 'en:c1m1-pre': 7 };
+  const Voice = {
+    src: null, ask: 0, bufs: {},
+    load(url) {
+      const ac = WM.Sound.ctx();
+      return this.bufs[url] || (this.bufs[url] = fetch(url).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+        .then((b) => ac.decodeAudioData(b)).catch(() => { delete this.bufs[url]; return null; }));
+    },
+    urls(key) { const l = WM.lang(), n = (WM.Sound.ctx() && VOICED[l + ':' + key]) || 0; return Array.from({ length: n }, (_, i) => `assets/campaign/voice/${l}/${key}-${i + 1}.mp3`); },
+    stop() { this.ask++; if (this.src) { try { this.src.stop(); } catch (e) { /* already over */ } this.src = null; if (WM.Music && WM.Music.duck) WM.Music.duck(0.05); } },
+    say(url) {
+      this.stop(); if (!url) return;
+      const n = this.ask;
+      this.load(url).then((b) => {
+        if (!b || n !== this.ask) return; // the player has moved on meanwhile
+        const ac = WM.Sound.ctx(), s = ac.createBufferSource(), g = ac.createGain();
+        g.gain.value = 1.6; s.buffer = b; s.connect(g); g.connect(WM.Sound.out()); s.start(); this.src = s;
+        if (WM.Music && WM.Music.duck) WM.Music.duck(b.duration + 0.3);
+        s.onended = () => { if (this.src === s) this.src = null; };
+      });
+    },
+  };
 
   // ---- pictures (assets/campaign; how they were made: tools/campaign-map.py and the campaign notes in CLAUDE.md) ------
   const portrait = (who) => `<img src="assets/campaign/${who}.webp" alt="" draggable="false">`;
@@ -146,18 +171,21 @@
     go.addEventListener('click', () => WM.overSave(go, () => { WM.Sound.play('click'); fight(m); }));
     card.classList.remove('hidden');
   }
-  function fight(m) { card.classList.add('hidden'); talk(txt(m).pre, () => { close(); WM.startGame({ mission: m.id }); }); }
+  function fight(m) { card.classList.add('hidden'); talk(txt(m).pre, () => { close(); WM.startGame({ mission: m.id }); }, m.id + '-pre'); }
 
   // a conversation: one speech at a time, a tap goes on
   let say = null;
-  function talk(lines, then) {
+  function talk(lines, then, key) {
     let i = -1;
+    WM.Sound.init(); // a tap brought us here, so sound may start
+    const voices = Voice.urls(key); voices.forEach((u) => Voice.load(u));
     for (const [w] of lines) new Image().src = `assets/campaign/${w}.webp`; // fetched ahead, so nobody speaks from an empty frame
     const who = talkEl.querySelector('.cp-who'), box = talkEl.querySelector('.cp-say');
-    const end = () => { say = null; talkEl.classList.add('hidden'); then(); };
+    const end = () => { say = null; Voice.stop(); talkEl.classList.add('hidden'); then(); };
     say = { end, next() {
       if (++i >= lines.length) { end(); return; }
       const [w, t] = lines[i];
+      Voice.say(voices[i]);
       talkEl.classList.toggle('right', !!RIGHT[w]);
       if (who.dataset.w !== w) { who.dataset.w = w; who.innerHTML = portrait(w); who.classList.remove('in'); void who.offsetWidth; who.classList.add('in'); }
       box.querySelector('b').textContent = WHO[w][WM.lang()]; box.querySelector('p').textContent = t;
@@ -183,7 +211,7 @@
   // ---- during and after a battle ------------------------------------------------------------------------
   let last = null; // { m, won }: the mission battle that has just ended
   WM.Campaign = {
-    open,
+    open, VOICED, Voice,
     // the goal and its clock, in the corner of the battlefield
     goal(g, m) {
       const win = m.scn.win || {}, lose = m.scn.lose || {}, lim = win.hold || lose.time;
@@ -210,7 +238,7 @@
       if (!last) return;
       const { m, won } = last, i = WM.MISSIONS.indexOf(m), nx = WM.MISSIONS[i + 1];
       if (!won) { close(); WM.startGame({ mission: m.id }); return; }
-      talk(txt(m).post, () => { draw(); if (nx) showCard(nx); else note(WM.t('campEnd')); });
+      talk(txt(m).post, () => { draw(); if (nx) showCard(nx); else note(WM.t('campEnd')); }, m.id + '-post');
     },
   };
 
