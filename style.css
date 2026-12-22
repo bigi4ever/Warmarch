@@ -339,6 +339,8 @@ button, canvas { -webkit-tap-highlight-color: transparent; }
 #startScreen .st-lang { position: absolute; }
 @media (hover: hover) { #startScreen .st-corner:hover, #startScreen .st-lang:hover { background: rgba(60,36,110,.85); } }
 #startScreen .ver { color: #fff; left: 50%; right: auto; top: 6px; transform: translateX(-50%); }
+#startScreen .st-credit { position: absolute; bottom: calc(100% + 5px); right: 4px; font-size: 10px; line-height: 1; color: #fff; opacity: .6; text-shadow: 0 1px 2px #000; direction: ltr; pointer-events: none; }
+[dir=rtl] #startScreen .st-credit { right: auto; left: 4px; } /* above the graphics button, clear of the scenery one */
 @media (max-height: 500px) {
   .st-wrap { padding: 6px 10px 6px; }
   #startScreen .st-title { margin: 0; font-size: 50px; -webkit-text-stroke: 4px #2b1650; text-shadow: 0 5px 0 #2b1650, 0 10px 14px rgba(0,0,0,.45); }
@@ -612,8 +614,6 @@ body.wm-right #chatBtn, body.wm-right #chatMenu { left: auto; right: 8px; }
 .cp-talk.right .cp-say > b { color: #ff9a70; }
 .cp-say p { margin: 0; font-size: 21px; line-height: 1.4; min-height: 2.8em; color: #f4ead4; }
 .cp-say small { display: block; text-align: end; color: #a08f70; font-size: 13px; }
-.cp-credit { position: absolute; z-index: 2; right: 16px; bottom: 7px; font: 500 13px/1.2 "Alegreya Sans", "Assistant", sans-serif; color: #e6d7b4; text-shadow: 0 1px 3px #000, 0 0 6px #000; pointer-events: none; }
-.cp-credit[hidden] { display: none; }
 .cp-skip { position: absolute; top: 12px; inset-inline-end: 16px; }
 .cp:has(.cp-talk:not(.hidden)) .cp-top { visibility: hidden; }
 /* the goal of a mission, in the corner of the battlefield, clear of the minimap */
