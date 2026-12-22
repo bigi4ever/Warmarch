@@ -72,7 +72,7 @@ An original browser lane-battle base-builder.
   - The command is `{ t: 'spell', k, x, y }` (`castSpell` in `src/game.js`). A spell that reaches nobody keeps its charge.
   - `game.spells` holds the recharge timers, and is null in battles without spells: online, the daily challenge (equal terms for everyone) and, by the owner's choice, the campaign.
   - Saves and replays carry a `spells` flag. The checksum covers spells only when a battle has them.
-  - `test/spells.js` checks them. `--balance` (about 90 s) measures how much they help: they should help, not decide.
+  - `test/spells.js` checks them. `--balance` (about 90 s) measures how much they help: they should help, not decide. The owner set the bolt to 50 damage (it was 200): it softens a group and no longer kills a healthy soldier.
   - Looks, by the owner's choice: no drawn circles or outlines ("childish"). A tap sends out a soft wave like a mage's blast; then frozen soldiers turn icy blue with mist and rime on the ground, and healed ones glow green. Lightning must look real: a jagged, branching bolt that flickers while the sky darkens.
   - In `src/render3d.js`: `spellGround()` paints soft textures with `decal()` (on the ground) and `puff()` (facing the camera), both kept out of the bloom pass, where they would hide the soldiers. `boltPath()` shapes the lightning, which is drawn on the 2D overlay.
   - Planned next, agreed with the owner: collecting spells as cards after battles, levels from copies, then ads by choice and maybe a shop. None of it may give an edge online or in the daily challenge.

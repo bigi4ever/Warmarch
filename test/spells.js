@@ -39,7 +39,7 @@ function battle(seed, spells, log, difficulty, minutes) {
 if (!process.argv.includes('--balance')) {
   let g = field();
   const foe = put(g, 1, 'knight', 1500, 450), far = put(g, 1, 'archer', 1900, 450);
-  ok(g.command(0, { t: 'spell', k: 'bolt', x: 1560, y: 470 }) && foe.hp <= foe.maxHp - 200 && far.hp === far.maxHp, 'the bolt finds the nearest enemy, through armour, and spares the far one');
+  ok(g.command(0, { t: 'spell', k: 'bolt', x: 1560, y: 470 }) && foe.hp <= foe.maxHp - WM.SPELLS.bolt.dmg && far.hp === far.maxHp, 'the bolt finds the nearest enemy, through armour, and spares the far one');
   ok(!g.command(0, { t: 'spell', k: 'bolt', x: 1500, y: 450 }), 'it cannot be cast again before it recharges');
   g = field();
   ok(!g.command(0, { t: 'spell', k: 'bolt', x: 2400, y: 450 }) && g.spells.bolt === 0, 'a spell that reaches nobody keeps its charge');

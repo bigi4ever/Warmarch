@@ -170,7 +170,7 @@ WM.UPGRADES = {
 // Spells the player casts on the battlefield, each on its own recharge timer (cd, seconds).
 // r is the radius in world pixels. A battle has them only when the Game gets opts.spells.
 WM.SPELLS = {
-  bolt:   { cd: 35, r: 60,  dmg: 200, vsBuilding: 0.7 },  // strikes the enemy nearest the point, and those beside it
+  bolt:   { cd: 35, r: 60,  dmg: 50,  vsBuilding: 0.7 },  // strikes the enemy nearest the point, and those beside it
   heal:   { cd: 45, r: 130, heal: 0.35 },                 // gives back this share of full health, cures plague
   freeze: { cd: 50, r: 130, time: 3 },                    // enemy soldiers stand still
 };
