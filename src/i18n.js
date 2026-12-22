@@ -40,6 +40,9 @@
       tutSkip: 'Skip tutorial', tut1: 'Tap a tile in your blue territory to place your keep. It is your castle: if it falls, you lose.', tut2: 'Pick a building card below (try the Barracks), then tap a tile next to your keep.', tut3: 'Buildings send soldiers down the road on their own, every few seconds. More buildings, bigger army.', tut4: 'Each soldier is strong against one kind of enemy. Tap your building to see what it beats; in battle a gold “Strong” flash shows it.', tut5: 'Tap your keep to buy better weapons and armour for all your soldiers.', tutDone: 'You are ready. Destroy the enemy keep!', topUnits: 'Best soldiers', goldRace: 'Gold over the battle', rematch: 'Rematch', noKills: 'No kills this time', sKills: 'Enemies slain', sLost: 'Soldiers lost', sBuilt: 'Buildings raised', sGold: 'Gold earned', sWaves: 'Waves',
       timer: 'Timer', everySec: 'every {s}s', incomeIn: 'Keep income in', nextIn: 'Next in', secOf: '{n}s of {s}s', perCycle: '+{n} every {s}s', goldFloat: '+{n}', counterFloat: 'Strong ×{x}', sTime: 'Battle time',
       rotate: 'Turn your phone sideways for the best view', rotateOk: 'Continue anyway',
+      sp_bolt: 'Lightning', sp_heal: 'Healing', sp_freeze: 'Freeze',
+      spd_bolt: 'Strikes an enemy and those right beside it. Ignores armour.', spd_heal: 'Gives your soldiers in the circle {h}% of their health back and cures plague.', spd_freeze: 'Enemy soldiers in the circle stand still for {s} seconds.',
+      spAim: '{name}: tap where to cast it', spWait: '{name} is ready in {s}s', spFog: 'You can only cast where you can see', spNoFoe: 'No enemies there', spNoHurt: 'No wounded soldiers of yours there', spRecharge: 'Recharges in {s} seconds', spDmg: 'Damage',
       prepare: 'Prepare for battle', incomeFloat: '+{n} income',
     },
     he: {
@@ -81,6 +84,9 @@
       tutSkip: 'דלגו על ההדרכה', tut1: 'לחצו על משבצת בשטח הכחול שלכם כדי להציב את המבצר. זו הטירה שלכם: אם היא נופלת, הפסדתם.', tut2: 'בחרו כרטיס מבנה למטה (נסו את המחנה), ואז לחצו על משבצת ליד המבצר.', tut3: 'מבנים שולחים חיילים לאורך הדרך בעצמם, כל כמה שניות. יותר מבנים, צבא גדול יותר.', tut4: 'כל חייל חזק נגד סוג אחד של אויב. לחצו על המבנה שלכם כדי לראות נגד מי הוא חזק; בקרב יופיע הבזק זהב ״חזק״.', tut5: 'לחצו על המבצר כדי לקנות נשק ושריון טובים יותר לכל החיילים.', tutDone: 'אתם מוכנים. השמידו את מבצר האויב!', topUnits: 'הלוחמים המצטיינים', goldRace: 'הזהב לאורך הקרב', rematch: 'שוב מול אותו אויב', noKills: 'אין הריגות הפעם', sKills: 'אויבים שהובסו', sLost: 'חיילים שאבדו', sBuilt: 'מבנים שנבנו', sGold: 'זהב שהורווח', sWaves: 'גלים',
       timer: 'טיימר', everySec: 'כל {s} שנ׳', incomeIn: 'הכנסת המבצר בעוד', nextIn: 'הבא בעוד', secOf: '{n} מתוך {s} שנ׳', perCycle: '⁦+{n}⁩ כל {s} שנ׳', goldFloat: '+{n}', counterFloat: 'חזק ⁦×{x}⁩', sTime: 'זמן הקרב',
       rotate: 'סובבו את הטלפון לרוחב לתצוגה הכי טובה', rotateOk: 'להמשיך בכל זאת',
+      sp_bolt: 'ברק', sp_heal: 'ריפוי', sp_freeze: 'קיפאון',
+      spd_bolt: 'פוגע באויב ובמי שצמוד אליו. מתעלם משריון.', spd_heal: 'מחזיר לחיילים שלכם שבעיגול {h}% מהחיים ומרפא מגפה.', spd_freeze: 'חיילי האויב שבעיגול עומדים במקום {s} שניות.',
+      spAim: '{name}: הקישו איפה להטיל', spWait: '{name} יהיה מוכן בעוד {s} שנ׳', spFog: 'אפשר להטיל רק במקום שרואים', spNoFoe: 'אין שם אויבים', spNoHurt: 'אין שם חיילים פצועים שלכם', spRecharge: 'נטען תוך {s} שניות', spDmg: 'נזק',
       prepare: 'היכונו לקרב', incomeFloat: '⁦+{n}⁩ הכנסה',
     },
   };

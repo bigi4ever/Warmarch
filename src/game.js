@@ -55,6 +55,9 @@
         builder: { x: -999, y: -999, tx: null, ty: null, task: null, swing: 0, hidden: true },
         stats: { kills: 0, lost: 0, earned: 0, built: 0, spawned: 0, killsBy: {}, hist: [], fell: 0 },
       }));
+      // spells: seconds left until each is ready, for the player's side only; null in battles without them
+      this.spells = null;
+      if (opts.spells) { this.spells = {}; for (const k of WM.SPELL_ORDER) this.spells[k] = WM.SPELLS[k].cd * WM.SPELL_FIRST; }
       this.scn = opts.scn || null; // a campaign mission's own rules (src/missions.js); null in every other battle
       if (this.scn) this.setupScn();
     }
@@ -149,6 +152,7 @@
     // sent over the network and applied on the same tick by every client.
     //   { t: 'keep', c, r }   { t: 'build', k, c, r }   { t: 'up', id }   { t: 'sell', id }
     //   { t: 'res', k }       { t: 'move', x, y }       { t: 'quit' }
+    //   { t: 'spell', k, x, y }
     command(side, cmd) {
       if (!cmd || (side !== 0 && side !== 1)) return false;
       const byId = (id) => this.buildings.find((b) => b.id === id && b.side === side);
@@ -160,6 +164,7 @@
         case 'sell': return this.sellBuilding(side, byId(cmd.id));
         case 'res': return Object.prototype.hasOwnProperty.call(WM.UPGRADES, cmd.k) && this.research(side, cmd.k);
         case 'move': return Number.isFinite(cmd.x) && Number.isFinite(cmd.y) && (this.moveBuilder(side, cmd.x, cmd.y), true);
+        case 'spell': return Number.isFinite(cmd.x) && Number.isFinite(cmd.y) && this.castSpell(side, cmd.k, cmd.x, cmd.y);
         case 'quit': return this.forfeit(side);
       }
       return false;
@@ -170,6 +175,44 @@
       if (this.over) return false;
       this.over = { winner: 1 - side, time: this.time, forfeit: side };
       this.events.push({ type: 'over', winner: 1 - side, forfeit: side });
+      return true;
+    }
+
+    // ---- spells ----------------------------------------------------------
+    // who a spell cast at (x, y) would touch, and where its middle lands
+    spellTargets(side, k, x, y) {
+      const S = WM.SPELLS[k], foe = (o) => o.side !== side && o.hp > 0;
+      if (k === 'bolt') {
+        // a finger is not that exact: the bolt finds the enemy nearest the point
+        let best = null, bd = S.r + 80;
+        for (const o of this.units) if (foe(o)) { const d = hyp(o.x - x, o.y - y); if (d < bd) { bd = d; best = o; } }
+        if (!best) for (const o of this.buildings) if (foe(o) && this.isTargetable(o)) { const d = this.edgeDist({ x, y }, o); if (d < Math.min(bd, S.r)) { bd = d; best = o; } }
+        if (!best) return { x, y, list: [] };
+        x = best.x; y = best.y;
+        const list = this.units.filter((o) => foe(o) && hyp(o.x - x, o.y - y) < S.r + o.radius);
+        for (const o of this.buildings) if (foe(o) && this.isTargetable(o) && this.edgeDist({ x, y }, o) < S.r * 0.5) list.push(o);
+        return { x, y, list };
+      }
+      const mine = k === 'heal';
+      return { x, y, list: this.units.filter((o) => o.hp > 0 && (o.side === side) === mine && (!mine || o.hp < o.maxHp || o.plague > 0) && hyp(o.x - x, o.y - y) < S.r + o.radius) };
+    }
+
+    castSpell(side, k, x, y) {
+      if (!this.spells || side !== this.me || this.over || this.phase !== 'battle') return false;
+      if (!Object.prototype.hasOwnProperty.call(WM.SPELLS, k) || this.spells[k] > 0) return false;
+      const S = WM.SPELLS[k], hit = this.spellTargets(side, k, x, y);
+      if (!hit.list.length) return false; // nobody there: the charge is kept
+      this.spells[k] = S.cd;
+      this.effects.push({ type: 'spell', k, x: hit.x, y: hit.y, r: S.r, t: 0, life: k === 'bolt' ? 2.6 : k === 'freeze' ? S.time + 0.4 : 1.9, who: hit.list });
+      this.sfx(k === 'bolt' ? 'zap' : k, hit.x);
+      for (const o of hit.list) {
+        if (k === 'bolt') this.damage(o, S.dmg, side, S.vsBuilding, { pierce: true });
+        else if (k === 'freeze') o.frozen = S.time;
+        else {
+          o.hp = Math.min(o.maxHp, o.hp + o.maxHp * S.heal); o.plague = 0;
+          this.effects.push({ type: 'heal', x: o.x, y: o.y, sx: o.x, sy: o.y, t: 0, life: 0.7 });
+        }
+      }
       return true;
     }
 
@@ -324,6 +367,7 @@
         const near = this.units.find((u) => u.side !== me && (me === 0 ? u.x < front + 160 : u.x > front - 160));
         if (near) { this.events.push({ type: 'alert', x: near.x }); this.alertTimer = 15; }
       }
+      if (this.spells) for (const k of WM.SPELL_ORDER) if (this.spells[k] > 0) this.spells[k] = Math.max(0, this.spells[k] - dt);
       this.wave = Math.floor(this.time / WM.WAVE_TIME);
       for (const s of this.sides) this.updateBuilder(s, dt);
       for (const b of this.buildings) this.updateBuilding(b, dt);
@@ -501,6 +545,7 @@
     updateUnit(u, dt) {
       if (u.hp <= 0) return;
       const d = WM.UNITS[u.type];
+      if (u.frozen > 0) { u.frozen -= dt; u.moving = false; u.attackAnim = 0; u.hitFlash = Math.max(0, u.hitFlash - dt); return; } // in the ice: it can be hit, not act
       u.cd -= dt;
       u.anim += dt;
       if (u.raiseCd > 0) u.raiseCd -= dt;

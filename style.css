@@ -633,3 +633,22 @@ body.wm-right #chatBtn, body.wm-right #chatMenu { left: auto; right: 8px; }
   .goal { right: 6px; bottom: 4px; font-size: 12.5px; padding: 1px 9px 2px; max-width: 168px; }
 }
 @media (prefers-reduced-motion: reduce) { .cp-node.now .cp-ring, .cp-who.in { animation: none; } }
+/* spells: round buttons in the corner of the battlefield, each refilling like a clock */
+.spells { position: absolute; right: 12px; bottom: 12px; z-index: 5; display: flex; gap: 10px; direction: ltr; }
+.spells.hidden { display: none; }
+.spell { position: relative; width: 58px; height: 58px; padding: 0; border-radius: 50%; border: 3px solid #2b1650; box-shadow: 0 4px 0 #2b1650, inset 0 3px 0 rgba(255,255,255,.3); cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; overflow: visible; }
+.sp-bolt { background: radial-gradient(circle at 50% 35%, #7a5ae0, #3a2390); }
+.sp-heal { background: radial-gradient(circle at 50% 35%, #2f8a5c, #12492f); }
+.sp-freeze { background: radial-gradient(circle at 50% 35%, #3f9ad6, #17497e); }
+.spell svg { position: absolute; inset: 9px; width: auto; height: auto; pointer-events: none; }
+.spell .sp-cd { position: absolute; inset: 0; border-radius: 50%; pointer-events: none; background: conic-gradient(from 0deg, transparent calc(100% - var(--cd, 0%)), rgba(12,6,28,.74) 0); }
+.spell .sp-n { position: absolute; inset: 0; display: grid; place-items: center; font: 400 22px "Lilita One", sans-serif; color: #fff; text-shadow: 0 2px 0 #000, 0 0 5px #000; pointer-events: none; }
+.spell .hk { position: absolute; top: -5px; left: -5px; z-index: 1; font: 700 11px/16px sans-serif; width: 16px; text-align: center; color: #fff; background: #2b1650; border-radius: 6px; pointer-events: none; }
+.spell.ready { border-color: #ffd34a; animation: spReady .5s ease-out; }
+.spell.on { transform: translateY(-6px) scale(1.08); border-color: #fff; box-shadow: 0 8px 0 #2b1650, 0 0 0 4px rgba(255,211,74,.8); }
+@keyframes spReady { 0% { transform: scale(1); } 40% { transform: scale(1.22); box-shadow: 0 0 0 8px rgba(255,211,74,.5); } 100% { transform: scale(1); } }
+@media (max-width: 1100px) { .spell { width: 46px; height: 46px; } .spells { gap: 7px; right: 8px; } .spell svg { inset: 7px; } }
+@media (pointer: coarse) { .spell .hk { display: none; } }
+@media (max-height: 420px) { .spell { width: 46px; height: 46px; } .spells { gap: 9px; right: 8px; bottom: 9px; } .spell .sp-n { font-size: 18px; } .spell .hk { display: none; } }
+#app.replay .spells, #app:has(#startScreen:not(.hidden)) .spells, #app:has(#endScreen:not(.hidden)) .spells { display: none; }
+@media (prefers-reduced-motion: reduce) { .spell.ready { animation: none; } }
