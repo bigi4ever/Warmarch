@@ -20,7 +20,7 @@
   const mm = $('minimap'), mctx = mm.getContext('2d');
   const view = { scale: 1, ox: 0, oy: 0, camX: 0, camY: 0, vw: 1600, vh: 900, dpr: 1 };
   WM.view = view;
-  const ui = { placing: null, hover: null, selected: null };
+  const ui = { placing: null, hover: null, selected: null, spell: null };
   let game = null, ai = null, difficulty = 'normal';
   // [net] online battle (set by online.js through WM.startGame), and the side this client plays
   let online = null;
@@ -58,6 +58,7 @@
     else if (cmd.t === 'res') { if (r) { WM.Sound.play('build'); toast(WM.t('tUpgraded', { name: WM.upName(cmd.k) })); } }
     else if (cmd.t === 'up') { const b = game.buildings.find((x) => x.id === cmd.id); if (r && b) { WM.Sound.play('build'); toast(WM.t('tLevel', { name: WM.bName(b.type), n: b.level })); } }
     else if (cmd.t === 'sell') { if (r !== false) { WM.Sound.play('coin'); toast(WM.t('tGold', { n: r })); if (ui.selected && ui.selected.id === cmd.id) ui.selected = null; } }
+    else if (cmd.t === 'spell') { if (r) buzz(cmd.k === 'bolt' ? [20, 30, 60] : 30); else { WM.Sound.play('error'); toast(WM.t(cmd.k === 'heal' ? 'spNoHurt' : 'spNoFoe'), true); } }
     refreshPanel(true);
   }
   WM.afterCommand = afterCommand;
@@ -184,6 +185,10 @@
     const lvl = sub.u ? sub.u.level : b ? b.level || 1 : 1, m = WM.TIER_MULT[lvl - 1] || 1;
     const stat = (i, v) => `<span>${i} <b>${v}</b></span>`;
     let h = '';
+    if (sub.spell) {
+      const S = WM.SPELLS[sub.spell];
+      return `<h4>${WM.t('sp_' + sub.spell)}</h4>${S.dmg ? `<div class="ic-stats">${stat('⚔️', S.dmg)}</div>` : ''}<div class="ic-note">${spDesc(sub.spell)}<br>${WM.t('spRecharge', { s: S.cd })}</div>`;
+    }
     if (ut) {
       const u = WM.UNITS[ut], role = u.role;
       const hp = sub.u ? `${Math.ceil(sub.u.hp)}/${Math.round(sub.u.maxHp)}` : Math.round(u.hp * m);
@@ -239,13 +244,81 @@
   function choose(k) {
     if (!game || game.over || game.phase === 'setup') return;
     ui.placing = ui.placing === k ? null : k;
-    ui.selected = null;
+    ui.selected = null; ui.spell = null;
     if (ui.placing) {
       if (me() === 0) { if (view.camX > WM.ZONE_X[0] + 200) centerOn(WM.ZONE_X[0] + 300); }
       else { const zr = WM.ZONE_X[1] + WM.COLS * WM.CELL; if (view.camX + view.vw < zr - 200) centerOn(zr - 300); }
       toast(WM.t('tPlace', { name: WM.bName(k) }));
     }
     refreshPanel(true);
+  }
+
+  // ---- spells ---------------------------------------------------------------------
+  // three round buttons in the corner of the battlefield. Tap one, then tap the map; or drag it
+  // straight onto the map and let go. The circle shows who it will reach.
+  WM.SPELL_ICON = {
+    bolt: '<svg viewBox="0 0 48 48"><path d="M28 3 10 27h11l-4 18 21-27H26z" fill="#ffe14a" stroke="#7a4a00" stroke-width="2.5" stroke-linejoin="round"/></svg>',
+    heal: '<svg viewBox="0 0 48 48"><path d="M24 43C8 31 4 23 4 16 4 9 9 5 14.500 5 19 5 22.500 7.500 24 11 25.500 7.500 29 5 33.500 5 39 5 44 9 44 16c0 7-4 15-20 27z" fill="#4fe08a" stroke="#0e5a30" stroke-width="2.5" stroke-linejoin="round"/><path d="M20.500 14h7v6.500H34v7h-6.500V34h-7v-6.500H14v-7h6.500z" fill="#fff"/></svg>',
+    freeze: '<svg viewBox="0 0 48 48"><g fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke="#1b5a8a" stroke-width="8"><path d="M24 5v38M7.500 14.500l33 19M40.500 14.500l-33 19"/></g><g stroke="#d6f4ff" stroke-width="4"><path d="M24 5v38M7.500 14.500l33 19M40.500 14.500l-33 19M18.500 8.500 24 14l5.500-5.500M18.500 39.500 24 34l5.500 5.500M8 22l7.500-3L14 11M40 26l-7.500 3 1.500 8M40 22l-7.500-3L34 11M8 26l7.500 3-1.500 8"/></g></g></svg>',
+  };
+  const spBox = $('spells');
+  const spDesc = (k) => WM.t('spd_' + k, { s: WM.SPELLS[k].time, h: Math.round(100 * WM.SPELLS[k].heal) });
+  function buildSpells() {
+    spBox.innerHTML = WM.SPELL_ORDER.map((k, i) => `<button class="spell sp-${k}" data-s="${k}" title="${WM.t('sp_' + k)}: ${spDesc(k)}">${WM.SPELL_ICON[k]}<i class="sp-cd"></i><b class="sp-n"></b><span class="hk">${WM.SPELL_KEYS[i].toUpperCase()}</span></button>`).join('');
+    for (const btn of spBox.children) {
+      const k = btn.dataset.s;
+      let from = null; // the finger that is holding this button
+      btn.addEventListener('pointerdown', (e) => {
+        if (!game || paused || game.over || e.button === 2) return;
+        from = { id: e.pointerId, was: ui.spell === k, out: false, at: e.timeStamp };
+        btn.setPointerCapture(e.pointerId);
+        armLongPress(e, () => showInfo({ spell: k }, e));
+        if (game.spells[k] > 0) return;
+        armSpell(k);
+      });
+      btn.addEventListener('pointermove', (e) => {
+        if (!from || from.id !== e.pointerId || ui.spell !== k) return;
+        const r = btn.getBoundingClientRect(), m = 14;
+        from.out = e.clientX < r.left - m || e.clientX > r.right + m || e.clientY < r.top - m || e.clientY > r.bottom + m;
+        if (from.out) { cancelLongPress(); if (lpFired) { lpFired = false; hideInfo(); } ui.hover = toWorld(e); } else ui.hover = null;
+      });
+      btn.addEventListener('pointerup', (e) => {
+        if (!from || from.id !== e.pointerId) return;
+        const f = from; from = null; cancelLongPress();
+        // on a slow phone the long-press timer can beat a quick tap to it: go by the finger's own times
+        if (lpFired) { lpFired = false; if (e.timeStamp - f.at > 450) { armSpell(null); return; } hideInfo(); }
+        if (f.out) { if (ui.spell === k && document.elementFromPoint(e.clientX, e.clientY) === cv) castAt(toWorld(e)); else armSpell(null); return; }
+        if (game && game.spells && game.spells[k] > 0) { WM.Sound.play('error'); toast(WM.t('spWait', { name: WM.t('sp_' + k), s: Math.ceil(game.spells[k]) }), true); return; }
+        if (f.was) armSpell(null); else toast(WM.t('spAim', { name: WM.t('sp_' + k) })); // a second tap puts it away
+      });
+      btn.addEventListener('pointercancel', () => { from = null; cancelLongPress(); armSpell(null); });
+      btn.addEventListener('contextmenu', (e) => e.preventDefault());
+    }
+  }
+  function armSpell(k) {
+    if (ui.spell === k) return;
+    ui.spell = k; ui.hover = null;
+    if (k) { ui.placing = null; ui.selected = null; WM.Sound.play('click'); if (game) refreshPanel(true); }
+    syncSpells();
+  }
+  function castAt(p) {
+    const k = ui.spell;
+    if (!k || !game || !game.spells) return;
+    if (!game.isVisible(p.x, p.y)) { WM.Sound.play('error'); toast(WM.t('spFog'), true); return; }
+    act({ t: 'spell', k, x: Math.round(p.x), y: Math.round(p.y) });
+    if (game.spells[k] > 0) armSpell(null); // it stays in hand when it found nobody
+  }
+  function spellKey(k) { if (!game || !game.spells || game.phase !== 'battle') return; if (game.spells[k] > 0) toast(WM.t('spWait', { name: WM.t('sp_' + k), s: Math.ceil(game.spells[k]) }), true); else armSpell(ui.spell === k ? null : k); }
+  function syncSpells() {
+    const g = game, on = !!(g && g.spells && g.phase === 'battle' && !g.over && !replay && running);
+    spBox.classList.toggle('hidden', !on);
+    if (!on) { ui.spell = null; return; }
+    for (const btn of spBox.children) {
+      const k = btn.dataset.s, left = g.spells[k], n = left > 0 ? String(Math.ceil(left)) : '';
+      btn.classList.toggle('ready', !left); btn.classList.toggle('on', ui.spell === k);
+      btn.style.setProperty('--cd', (100 * left / WM.SPELLS[k].cd).toFixed(1) + '%');
+      const b = btn.querySelector('.sp-n'); if (b.textContent !== n) b.textContent = n;
+    }
   }
 
   // ---- panels -------------------------------------------------------------------
@@ -388,6 +461,7 @@
       refreshPanel(true);
       return;
     }
+    if (ui.spell) { castAt(p); return; }
     if (game.phase !== 'battle' && ui.placing) return;
     if (ui.placing) {
       const cell = WM.cellAt(me(), p.x, p.y);
@@ -432,7 +506,7 @@
     drag.id = e.pointerId; drag.sx = e.clientX; drag.sy = e.clientY; drag.cam = view.camX; drag.camY = view.camY; drag.moved = false;
     drag.free = is3d() ? WM.R3.grab(view) : null; drag.px = canvasPx(e);
     cv.setPointerCapture(e.pointerId);
-    if (!ui.placing) armLongPress(e, () => { const p = toWorld(e); if (is3d()) p.hi = toWorld(e, 1.0); const sub = infoAt(p); if (sub) showInfo(sub, e); else lpFired = false; });
+    if (!ui.placing && !ui.spell) armLongPress(e, () => { const p = toWorld(e); if (is3d()) p.hi = toWorld(e, 1.0); const sub = infoAt(p); if (sub) showInfo(sub, e); else lpFired = false; });
   });
   cv.addEventListener('pointermove', (e) => {
     if (!game) return;
@@ -474,7 +548,7 @@
   });
   cv.addEventListener('pointercancel', (e) => { endTouch(e); drag.id = null; cv.classList.remove('grabbing'); cancelLongPress(); });
   cv.addEventListener('pointerleave', () => { if (drag.id == null) ui.hover = null; });
-  cv.addEventListener('contextmenu', (e) => { e.preventDefault(); ui.placing = null; if (game) refreshPanel(true); });
+  cv.addEventListener('contextmenu', (e) => { e.preventDefault(); ui.placing = null; armSpell(null); if (game) refreshPanel(true); });
   cv.addEventListener('wheel', (e) => {
     if (!game) return;
     e.preventDefault();
@@ -499,7 +573,8 @@
     if (paused || game.over) return;
     const i = WM.HOTKEYS.indexOf(e.key);
     if (i >= 0 && i < WM.BUILD_ORDER.length) choose(WM.BUILD_ORDER[i]);
-    else if (e.key === 'Escape') { ui.placing = null; ui.selected = null; refreshPanel(true); }
+    else if (WM.SPELL_KEYS.includes(e.key.toLowerCase())) spellKey(WM.SPELL_ORDER[WM.SPELL_KEYS.indexOf(e.key.toLowerCase())]);
+    else if (e.key === 'Escape') { armSpell(null); ui.placing = null; ui.selected = null; refreshPanel(true); }
     else if (e.key === 'u' || e.key === 'U') doUpgrade();
     else if (e.key === 'x' || e.key === 'X' || e.key === 'Delete') doSell();
     else if (e.key === 'h' || e.key === 'H') goBase();
@@ -667,7 +742,8 @@
     online = opts.online || null;
     if (WM.R3) { WM.R3.dz = 1; WM.R3.timeScale = 1; } // the start screen's close-up camera, the finale's slow motion
     finale = null;
-    game = new WM.Game({ difficulty: opts.difficulty || difficulty, factions: opts.factions || [WM.playerFaction, foe], seed: opts.seed, me: opts.me || 0, pvp: !!online });
+    game = new WM.Game({ difficulty: opts.difficulty || difficulty, factions: opts.factions || [WM.playerFaction, foe], seed: opts.seed, me: opts.me || 0, pvp: !!online,
+      spells: opts.spells != null ? !!opts.spells : !online && !opts.daily }); // everyone fights the daily battle and online on equal terms
     daily = opts.daily || null;
     if (!daily && !opts.replay) ownLook();
     if (WM.R3 && !daily && !opts.replay && !opts.resume) WM.R3.pickWeather();
@@ -677,7 +753,7 @@
     ai = online ? null : new WM.AI(game, 1);
     useColors(game.me);
     setSpeed(replay ? 4 : 1);
-    ui.placing = null; ui.selected = null; ui.noFog = !!replay;
+    ui.placing = null; ui.selected = null; ui.spell = null; ui.noFog = !!replay;
     $('app').classList.toggle('replay', !!replay);
     WM.game = game; WM.ai = ai; WM.ui = ui; WM.view = view;
     running = true;
@@ -704,7 +780,7 @@
     if (!game || online || !rec || game.over || restoring || game.phase === 'setup') return;
     try {
       localStorage.setItem(SAVE_KEY, JSON.stringify({ v: codeVer(), seed: game.seed, diff: game.difficulty, fac: game.factions,
-        steps: rec.steps, cmds: rec.cmds, sum: WM.checksum(game), t: Math.floor(game.time), daily, wx: WM.R3 ? WM.R3.weather : 'clear' }));
+        steps: rec.steps, cmds: rec.cmds, sum: WM.checksum(game), t: Math.floor(game.time), daily, spells: !!game.spells, wx: WM.R3 ? WM.R3.weather : 'clear' }));
     } catch (e) { /* storage full or unavailable */ }
   }
   function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ignore */ } }
@@ -731,7 +807,7 @@
     const s = loadSave(); if (!s || restoring) return;
     WM.Sound.play('click');
     restoring = true;
-    start({ factions: s.fac, seed: s.seed, difficulty: s.diff, resume: true, daily: s.daily && s.daily === today() ? s.daily : null });
+    start({ factions: s.fac, seed: s.seed, difficulty: s.diff, resume: true, spells: s.spells, daily: s.daily && s.daily === today() ? s.daily : null });
     if (daily) dailyLook(dailyInfo(daily)); else if (WM.R3 && s.wx && WM.R3.WEATHER.includes(s.wx)) WM.R3.weather = s.wx;
     running = false; ui.placing = null;
     const g = game, a = ai, cmds = s.cmds;
@@ -881,6 +957,7 @@
       btn.classList.toggle('on', ui.placing === btn.dataset.k);
     }
     refreshPanel(false);
+    syncSpells();
   }
 
   let fogCv = null, fogImg = null, fogAt = 0;
@@ -1037,7 +1114,7 @@
     if (!online && !replay) { const sv = loadSave(); if (sv && sv.seed === g.seed) clearSave(); } // this battle cannot be continued; another saved one stays
     running = false;
     // kept so the end screen can play the battle again
-    if (!online && rec && !replay) lastBattle = { seed: g.seed, diff: g.difficulty, fac: g.factions.slice(), me: g.me, cmds: rec.cmds.slice(), daily, wx: WM.R3 ? WM.R3.weather : 'clear' };
+    if (!online && rec && !replay) lastBattle = { seed: g.seed, diff: g.difficulty, fac: g.factions.slice(), me: g.me, cmds: rec.cmds.slice(), daily, spells: !!g.spells, wx: WM.R3 ? WM.R3.weather : 'clear' };
     $('replayBtn').style.display = !online && lastBattle ? '' : 'none';
     WM.Sound.play(won ? 'victory' : 'defeat');
     if (WM.Music.duck) WM.Music.duck(won ? 7 : 12);
@@ -1082,7 +1159,7 @@
     if (!lastBattle || online) return;
     WM.Sound.play('click');
     const b = lastBattle;
-    start({ factions: b.fac, seed: b.seed, difficulty: b.diff, me: b.me, replay: b, daily: b.daily });
+    start({ factions: b.fac, seed: b.seed, difficulty: b.diff, me: b.me, replay: b, daily: b.daily, spells: b.spells });
     if (WM.R3 && b.wx) WM.R3.weather = b.wx; // the same sky as the battle itself
     toast(WM.t('replayOn'));
   }
@@ -1245,8 +1322,9 @@
   newPreview();
 
   // language switching
+  buildSpells();
   WM.onLang = function () {
-    buildCards(); syncFaction();
+    buildCards(); buildSpells(); syncFaction();
     syncMute(); syncMusic(); syncView();
     $('pauseBtn').textContent = paused ? WM.t('resume') : WM.t('pause');
     if (game) { refreshPanel(true); hud(); }

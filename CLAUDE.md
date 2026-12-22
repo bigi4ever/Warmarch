@@ -66,6 +66,13 @@ An original browser lane-battle base-builder.
 - **Dynamic music** (`src/music.js`): calm music is softer and muffled, a fierce battle opens it up and speeds it up slightly; synthesized war drums come in above a third of the heat. Heat comes from `musicHeat()` in `src/main.js`.
 - **Weather** (`R3.weather`: clear, rain, fog, snow) is drawn for each battle, for looks only. Force it with `?wx=rain` in the URL. The time of day was already there (a full day is 10 minutes).
 - **Start screen on the phone** (max-height 500px): the scenery button (`#mapBtn2`) stands above the music button in the same corner, so the daily challenge button in the middle has room (v86).
+- **Spells** (`WM.SPELLS` in `src/config.js`: bolt, heal, freeze). Three round buttons in the corner of the battlefield (`#spells`): tap one and then the map, or drag it onto the map. Keys Q, W, E.
+  - The command is `{ t: 'spell', k, x, y }` (`castSpell` in `src/game.js`). A spell that reaches nobody keeps its charge.
+  - `game.spells` holds the recharge timers, and is null in battles without spells: online, the daily challenge (equal terms for everyone) and, by the owner's choice, the campaign.
+  - Saves and replays carry a `spells` flag. The checksum covers spells only when a battle has them.
+  - `test/spells.js` checks them. `--balance` (about 90 s) measures how much they help: they should help, not decide.
+  - The coloured circles and the bolt are drawn on the 2D overlay, because additive light washes out to white on sand.
+  - Planned next, agreed with the owner: collecting spells as cards after battles, levels from copies, then ads by choice and maybe a shop. None of it may give an edge online or in the daily challenge.
 - **Daily challenge:** a gold button in its own row under "Battle a friend" (`.st-pair`, placed just above `#startScreen .keys`, so it does not depend on when online.js builds its row). The UTC date hashes to the seed, both peoples, difficulty, map theme and weather (`dailyInfo`), so everyone plays the same battle. Best time is kept in `localStorage['wm-daily']`. The shared table uses `GET/POST ${WM.SERVER}/daily` (live on the server since v75; test with `test/server-daily.mjs`). It falls back to the local time when the server cannot be reached.
 - **Player identity:** `WM.player()` returns `{pid, name}` from `localStorage['wm-pid']` / `['wm-name']`. The online rating (Elo, server side) uses the same `wm-pid`.
 - **Online quick chat and rating** were added by the online session (in `src/online.js` and `server/`).
@@ -80,6 +87,7 @@ An original browser lane-battle base-builder.
 1. Bump `VERSION` in `sw.js` (`'warmarch-vNN'`).
 2. Bump the start-screen label `<span class="ver">vNN</span>` in `index.html` to the same number.
 3. Run `node test/determinism.js`. It must print `all passed`.
+   If `src/game.js` or the spells changed, also run `node test/spells.js`.
 4. If unit models changed, run `node test/attach.js`. It must print `all parts attached`.
 5. Commit, then push the working branch and `HEAD:main`. Pushing `main` deploys GitHub Pages at https://bigi4ever.github.io/Warmarch/. The push prints "repository moved", but it works.
 6. If you have the artifact tools, update the Claude artifact copy as well.

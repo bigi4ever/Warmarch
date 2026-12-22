@@ -114,6 +114,8 @@
     boom(t, o) { noise(t, 0.5, 0.5, 'lowpass', 900, 80, o); tone('sine', 90, 40, t, 0.4, 0.4, o); },
     launch(t, o) { tone('sine', 140, 60, t, 0.2, 0.3, o); noise(t, 0.15, 0.15, 'lowpass', 600, 200, o); },
     screech(t, o) { tone('sawtooth', 1300, 700, t, 0.22, 0.05, o); tone('square', 1700, 900, t + 0.02, 0.18, 0.025, o); },
+    zap(t, o) { noise(t, 0.16, 0.5, 'highpass', 5200, 900, o); tone('sawtooth', 1500, 60, t, 0.2, 0.16, o); noise(t + 0.05, 0.9, 0.55, 'lowpass', 900, 60, o); tone('sine', 80, 35, t + 0.05, 0.7, 0.4, o); },
+    freeze(t, o) { [2093, 2637, 3136, 3951].forEach((f, i) => tone('sine', f, f * 0.94, t + i * 0.06, 0.5, 0.05, o)); noise(t, 0.6, 0.18, 'highpass', 3000, 7000, o); },
     heal(t, o) { tone('sine', 880, 1320, t, 0.25, 0.06, o); tone('sine', 1320, 1760, t + 0.08, 0.2, 0.04, o); },
     coin(t, o) { tone('square', 988, 0, t, 0.06, 0.04, o); tone('square', 1319, 0, t + 0.06, 0.12, 0.04, o); },
     build(t, o) { [523, 659, 784].forEach((f, i) => tone('triangle', f, 0, t + i * 0.08, 0.25, 0.12, o)); },

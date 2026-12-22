@@ -167,6 +167,17 @@ WM.UPGRADES = {
   armor:   { name: 'Armor',   cost: [150, 300, 500], desc: '+2 armor for all your units' },
 };
 
+// Spells the player casts on the battlefield, each on its own recharge timer (cd, seconds).
+// r is the radius in world pixels. A battle has them only when the Game gets opts.spells.
+WM.SPELLS = {
+  bolt:   { cd: 35, r: 60,  dmg: 200, vsBuilding: 0.7 },  // strikes the enemy nearest the point, and those beside it
+  heal:   { cd: 45, r: 130, heal: 0.35 },                 // gives back this share of full health, cures plague
+  freeze: { cd: 50, r: 130, time: 3 },                    // enemy soldiers stand still
+};
+WM.SPELL_ORDER = ['bolt', 'heal', 'freeze'];
+WM.SPELL_KEYS = ['q', 'w', 'e'];
+WM.SPELL_FIRST = 0.5; // the first charge takes this share of the recharge time
+
 WM.DIFFICULTY = {
   easy:   { income: 0.8,  think: 2.2, smart: false, label: 'Easy' },
   normal: { income: 1.1,  think: 1.0, smart: true,  lead: 1.0,  label: 'Normal' },

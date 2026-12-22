@@ -1219,6 +1219,7 @@
       if (typeof c === 'string') c = team[c];
       let r = c.r, g = c.g, b = c.b;
       if (st.tint) { r = r * 0.35 + st.tint.r * 0.65; g = g * 0.35 + st.tint.g * 0.65; b = b * 0.35 + st.tint.b * 0.65; }
+      if (st.ice) { const l = 0.3 * r + 0.5 * g + 0.2 * b; r = 0.1 + l * 0.35; g = 0.34 + l * 0.6; b = 0.78 + l * 0.5; } // frozen: ice blue over its own colours
       if (st.flash) { r = r * 0.84 + 0.16; g *= 0.84; b *= 0.84; } // a light red wash, so the unit's own colours still show
       put(p.geo, p.kind, mOut, r, g, b);
     }
@@ -1464,6 +1465,24 @@
     }
     chips(x, 0.15, z, 9, col('#5a4a3a'), 2.6);
     chips(x, 0.15, z, 5, col('#e8e0cc'), 2.2);
+  }
+  // the player's spells; r is the radius on the ground
+  function spellFx(k, x, z, r) {
+    if (k === 'bolt') {
+      const c = col('#bfe4ff');
+      shake = Math.max(shake, 0.55);
+      spawn('sph', 'add', x, 0.6, z, 0, 0, 0, 0.3, 1.2, col('#ffffff'), 0, 2.2);
+      spawn('ring', 'add', x, 0.14, z, 0, 0, 0, 0.45, 0.5, c, 0, (2 * r + 0.8) / 0.5 - 1);
+      sparks(x, 0.8, z, 26, c, 6); chips(x, 0.3, z, 12, col('#5a4a3a'), 4.5);
+      for (let i = 0; i < Math.round(5 * FXK); i++) spawn('sph', 'amb', x + (Math.random() - 0.5) * r, 0.4, z + (Math.random() - 0.5) * r, 0, 1 + Math.random(), 0, 1.3, 0.5, col('#6a6470'), -0.5, 1);
+      return;
+    }
+    const c = col('#2fe07a'); // the circle itself is drawn on the overlay: glowing light washes out to white on sand
+    for (let i = 0; i < Math.round(40 * FXK); i++) {
+      const a = Math.random() * TAU, q = Math.sqrt(Math.random()) * r;
+      if (k === 'heal') spawn('gem', 'glow', x + Math.cos(a) * q, 0.2, z + Math.sin(a) * q, 0, 1.4 + Math.random() * 1.6, 0, 0.9 + Math.random() * 0.5, 0.1 + Math.random() * 0.06, c, -0.8);
+      else spawn('gem', 'glow', x + Math.cos(a) * q, 1.5 + Math.random() * 3, z + Math.sin(a) * q, (Math.random() - 0.5) * 0.8, -0.6, (Math.random() - 0.5) * 0.8, 1 + Math.random() * 0.8, 0.09 + Math.random() * 0.07, col(i % 3 ? '#f2fbff' : '#4fb8ff'), 0.6);
+    }
   }
   function stepFx(dt) {
     for (let i = fx.length - 1; i >= 0; i--) {
@@ -2372,7 +2391,13 @@
         riseY = -(1 - e) * model.top * sc * 1.05; riseT = (1 - e) * 0.3 * Math.sin(u.anim * 11);
         if (Math.random() < fdt * 10 * FXK) chips(d.x, 0.12, d.z, 1, col(Math.random() < 0.6 ? '#5a4a3a' : '#e8e0cc'), 1.4);
       }
-      drawModel(model, d.x, lift + riseY, d.z, d.yaw + riseT, sc, u.side, { walk: d.walk, ph: d.ph, atk: u.attackAnim ? u.attackAnim / 0.18 : 0, t: u.anim, flash: u.hitFlash > 0, roll: d.ph * 6, fall: lean, bank: model.fly ? bank * 2.5 : bank });
+      drawModel(model, d.x, lift + riseY, d.z, d.yaw + riseT, sc, u.side, { walk: d.walk, ph: d.ph, atk: u.attackAnim ? u.attackAnim / 0.18 : 0, t: u.anim, flash: u.hitFlash > 0, ice: u.frozen > 0, roll: d.ph * 6, fall: lean, bank: model.fly ? bank * 2.5 : bank });
+      // frozen: shards of ice around the feet, and a cold glint
+      if (u.frozen > 0) {
+        const w = 0.42 * sc * (WM.UNITS[u.type].radius >= 16 ? 1.5 : 1), up = Math.min(1, (WM.SPELLS.freeze.time - u.frozen) * 6), gone = Math.min(1, u.frozen * 4), h = up * gone;
+        for (let i = 0; i < 6; i++) { const a = i * TAU / 6 + u.id, q = 0.55 + ((u.id * 7 + i * 5) % 5) * 0.12; prim('cone', 'lit', d.x + Math.cos(a) * w, lift + q * h * 0.5, d.z + Math.sin(a) * w, 0.3, q * h * 1.2, 0.3, 0, null, 0.25, 0.68, 1.0, Math.sin(a) * 0.35, -Math.cos(a) * 0.35); }
+        if (Math.random() < fdt * 3 * FXK) spawn('gem', 'glow', d.x + (Math.random() - 0.5) * w * 2, lift + Math.random() * model.top * sc, d.z + (Math.random() - 0.5) * w * 2, 0, 0.15, 0, 0.5, 0.07, col('#e8fbff'), 0);
+      }
       // dust kicked up by horses and wolves
       if (mnt && !model.fly && spd > 1.5 && Math.random() < fdt * 9 * FXK) {
         const bx = d.x - Math.cos(d.yaw) * 0.8, bz = d.z + Math.sin(d.yaw) * 0.8;
@@ -2465,6 +2490,8 @@
         const f = 1 - k, s = 0.35 + k * 0.9;
         prim('oct', 'add', p.x, 1.3, p.z, s, s * 1.3, s, k * 5, null, 1.0 * f, 0.7 * f, 0.15 * f);
         for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + k * 2; prim('box', 'add', p.x + Math.cos(a) * s * 0.9, 1.3, p.z + Math.sin(a) * s * 0.9, s * 0.9, 0.06, 0.06, -a, null, 1.0 * f, 0.8 * f, 0.3 * f); }
+      } else if (e.type === 'spell') {
+        if (!fxSeen.has(e)) { fxSeen.add(e); spellFx(e.k, p.x, p.z, e.r / U); }
       } else if (e.type === 'heal') {
         const f = 1 - k;
         for (let i = 0; i < 3; i++) {
@@ -2515,6 +2542,33 @@
     if (ui.placing && ui.placing !== 'keep' && ui.hover && WM.BUILDINGS[ui.placing].defense) {
       const cell = WM.cellAt(me, ui.hover.x, ui.hover.y);
       if (cell) { const cc = WM.cellCenter(me, cell.col, cell.row); circle(cc.x, cc.y, WM.BUILDINGS[ui.placing].defense.range, 'rgba(255,255,255,0.45)'); }
+    }
+    // spells as they strike: a coloured circle sweeping out, or the bolt itself
+    for (const e of game.effects) {
+      if (e.type !== 'spell' || (fogOn && !game.isVisible(e.x, e.y))) continue;
+      const k = e.t / e.life;
+      if (e.k === 'bolt') {
+        const f = (1 - k) * (k > 0.25 && k < 0.4 ? 0.35 : 1), n = 9, H = 17, sd = Math.floor(e.t / 0.09) * 7.3 + e.x;
+        const line = [], branch = [];
+        for (let i = 0; i <= n; i++) {
+          const w = i === n || !i ? 0 : 34, q = project(e.x + Math.sin(sd + i * 2.7) * w, e.y + Math.cos(sd * 1.7 + i * 3.9) * w * 0.5, H * (1 - i / n) + 0.1);
+          line.push(q);
+          if (i === 5) { branch.push(q); for (let b = 1; b < 4; b++) branch.push(project(e.x + 32 * b + Math.sin(sd * 3 + b * 5) * 14, e.y, H * (1 - (i + b * 0.75) / n))); }
+        }
+        const path = (pts, w, c) => { ctx.strokeStyle = c; ctx.lineWidth = w * dpr; ctx.beginPath(); pts.forEach((q, i) => (i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y))); ctx.stroke(); };
+        ctx.save(); ctx.lineJoin = 'miter'; ctx.lineCap = 'round'; ctx.globalAlpha = Math.max(0, f);
+        for (const [pts, m] of [[branch, 0.5], [line, 1]]) { path(pts, 17 * m, 'rgba(70,90,255,0.35)'); path(pts, 9 * m, '#5a7dff'); path(pts, 4 * m, '#ffffff'); }
+        ctx.restore();
+      } else {
+        const c = e.k === 'heal' ? '46,214,112' : '70,170,255', r = e.r * (1 - (1 - Math.min(1, k * 2.5)) ** 2);
+        circle(e.x, e.y, r, `rgba(${c},${(1 - k).toFixed(2)})`, null, 5);
+        ctx.fillStyle = `rgba(${c},${(0.38 * (1 - k)).toFixed(2)})`; ctx.fill();
+      }
+    }
+    // a spell in hand: the circle it will reach
+    if (ui.spell && ui.hover && game.spells) {
+      const S = WM.SPELLS[ui.spell], hit = game.spellTargets(me, ui.spell, ui.hover.x, ui.hover.y), ok = hit.list.length && game.isVisible(ui.hover.x, ui.hover.y);
+      circle(hit.x, hit.y, S.r, !ok ? 'rgba(255,255,255,0.5)' : ui.spell === 'heal' ? '#6dffa0' : ui.spell === 'freeze' ? '#a8e6ff' : '#ffe14a', ok ? null : [7, 7], ok ? 3.5 : 2);
     }
     const sel = ui.selected;
     if (sel && game.buildings.includes(sel)) {

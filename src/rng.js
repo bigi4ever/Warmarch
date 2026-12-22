@@ -62,6 +62,7 @@
       const kb = s.stats.killsBy || {};
       for (const k of Object.keys(kb).sort()) { H.str(k); H.num(kb[k]); }
     }
+    if (g.spells) for (const k of WM.SPELL_ORDER) H.num(g.spells[k]);
     for (const b of g.buildings) {
       H.num(b.id); H.str(b.type); H.num(b.side); H.num(b.hp); H.num(b.level); H.str(b.state);
       H.num(b.progress); H.num(b.prod); H.num(b.cd); H.num(b.every); H.num(b.invested); H.num(b.maxHp);
@@ -69,6 +70,7 @@
     for (const u of g.units) {
       H.num(u.id); H.str(u.type); H.num(u.x); H.num(u.y); H.num(u.hp); H.num(u.cd);
       H.num(u.retarget); H.num(u.target ? u.target.id : -1); H.num(u.plague); H.num(u.raiseCd);
+      if (u.frozen > 0) H.num(u.frozen); // only with spells, so battles without them keep their sums
       H.num(u.rising); H.num(u.plagueRate); H.num(u.plagueSide); H.num(u.level); H.num(u.radius); H.num(u.maxHp);
     }
     for (const p of g.projectiles) { H.num(p.x); H.num(p.y); H.num(p.target ? p.target.id : -1); H.num(p.dmg); }
