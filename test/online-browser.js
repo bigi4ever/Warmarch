@@ -1,5 +1,6 @@
 // Two real browsers play a battle through the live server. Run: node test/online-browser.js
 // Screenshots go to $SHOTS (default: test/shots).
+// For the 3D view serve the folder and set WM_URL (from a file the browser refuses the 3D library and the game falls back to 2D).
 const { chromium } = require('playwright');
 const path = require('path'), fs = require('fs');
 const SHOTS = process.env.SHOTS || path.join(__dirname, 'shots');

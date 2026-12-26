@@ -306,7 +306,15 @@
     scene.add(m);
     p.mesh = m; p.cap = cap;
   }
-  function beginPools() { for (const k in pools) pools[k].n = 0; if (WM.Detail) WM.Detail.begin(); if (WM.World) WM.World.begin(); }
+  // what the camera sees, for things drawn in bulk; near: close enough for the full detail
+  const FRU = { f: null, m: null, s: null };
+  R3.sees = (x, y, z, r) => { if (!FRU.f) return true; FRU.s.center.set(x, y, z); FRU.s.radius = r; return FRU.f.intersectsSphere(FRU.s); };
+  function look() {
+    if (!FRU.f) { FRU.f = new T.Frustum(); FRU.m = new T.Matrix4(); FRU.s = new T.Sphere(); }
+    camera.updateMatrixWorld(); FRU.f.setFromProjectionMatrix(FRU.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    R3.near = 2 / (2 * Math.tan(camera.fov * Math.PI / 360) * camD) * renderer.domElement.height > 125; // a man's height in pixels
+  }
+  function beginPools() { look(); for (const k in pools) pools[k].n = 0; if (WM.Detail) WM.Detail.begin(); if (WM.World) WM.World.begin(); }
   function endPools() {
     if (WM.Detail) WM.Detail.end(envRT && envRT.texture);
     if (WM.World && WM.World.ready) WM.World.end(envRT && envRT.texture, performance.now() / 1000);
@@ -1345,7 +1353,9 @@
     AMBK = q === 'low' ? 0.35 : 1; FXK = q === 'low' ? 0.5 : 1;
     if (q === 'high' && !post && !postBusy) loadPost();
     if (post) post.size(-1, -1);
+    if (terrain && !!terrain.userData.hd !== !!(WM.World && WM.World.on() && WM.World.want('scenery'))) buildTerrain(); // the detailed land comes and goes with the level
   }
+  R3._gl = () => renderer; // for measuring
   R3.setGfx = function (q) {
     if (!R3.GFX.includes(q)) return;
     R3.gfx = q;
@@ -1435,11 +1445,15 @@
     const bg = scene.background, fogC = (fogKeep || (fogKeep = new T.Color())).copy(scene.fog.color);
     scene.traverse((o) => { if (o.isMesh && !(o.material && o.material.userData && o.material.userData.bloom)) { swapped.push(o, o.material); o.material = DARK; } });
     scene.background = col('#000000'); scene.fog.color.set(0, 0, 0);
+    if (WM.World) WM.World.fxShow(false);
+    if (WM.Detail) WM.Detail.simple(true);
     if (soft) soft.mist.visible = soft.ground.visible = false; // painted light and mist do not bloom: they would wash out the soldiers
     const sh = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false;
     post.glowC.render();
     renderer.shadowMap.autoUpdate = sh;
     if (soft) soft.mist.visible = soft.ground.visible = true;
+    if (WM.World) WM.World.fxShow(true);
+    if (WM.Detail) WM.Detail.simple(false);
     for (let i = 0; i < swapped.length; i += 2) swapped[i].material = swapped[i + 1];
     swapped.length = 0;
     scene.background = bg; scene.fog.color.copy(fogC);
@@ -1802,6 +1816,7 @@
     buildEnv(th);
     seed = 7;
     const hd = WM.World && WM.World.on() && WM.World.want('scenery') ? WM.World : null; if (WM.World) WM.World.still.length = 0; // detailed land
+    terrain.userData.hd = !!hd;
     const add = (m) => { terrain.add(m); return m; };
     let geo = new T.PlaneGeometry(BOX.x1 - BOX.x0, BOX.z1 - BOX.z0, Math.round((BOX.x1 - BOX.x0) / (hd ? 1.5 : 2.2)), Math.round((BOX.z1 - BOX.z0) / (hd ? 1.5 : 2.2)));
     if (!hd) geo = geo.toNonIndexed(); // flat facets on the plain land, rounded hills on the detailed one

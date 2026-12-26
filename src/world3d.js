@@ -4,7 +4,7 @@
 (function () {
   const W = WM.World = { ready: false };
   let T, scene, fogify, tiles, seen = 0;
-  const TIME = { value: 0 }, SETS = {}, KIT = {};
+  const TIME = { value: 0 }, LIFT = { value: 1.95 }, SETS = {}, KIT = {};
   const DIR = 'assets/world/';
   // mean colour of each surface, so that a tint gives the colour asked for whatever the surface
   const MEAN = [0.62, 0.5, 0.78, 0.56, 0.56, 0.6, 0.52, 0.45, 0.76, 0.63, 0.78, 0.56, 0.42, 0.6, 0.6, 0.36];
@@ -19,7 +19,7 @@
   W.load = async function (THREE, sc, fog) {
     if (W.busy) return; W.busy = true; T = THREE; scene = sc; fogify = fog;
     const [c, n, m] = await Promise.all([sheet('color.webp', true), sheet('normal.webp'), sheet('mix.webp')]);
-    tiles = { uTC: { value: c }, uTN: { value: n }, uTM: { value: m }, uWt: TIME };
+    tiles = { uTC: { value: c }, uTN: { value: n }, uTM: { value: m }, uWt: TIME, uLift: LIFT };
     W.ready = true;
   };
   function want(set) {
@@ -68,15 +68,15 @@
           uniform float uWt, uSway; uniform vec3 uPivot; attribute vec2 aUv; attribute vec4 aTint, aInfo, iTeam, iTint; varying vec2 vTuv; varying vec4 vCol, vMix; varying vec3 vTeam; varying vec4 vWash;`)
         .replace('#include <begin_vertex>', `#include <begin_vertex>
           vTuv = aUv; vCol = vec4(aTint.rgb * aTint.rgb, aTint.a); vMix = vec4(aInfo.x >= 48.0 ? aInfo.x - 32.0 : mod(aInfo.x, 16.0), aInfo.yz / 255.0, iTeam.w); vTeam = iTeam.rgb; vWash = iTint;` + MOVE);
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vTuv; varying vec4 vCol, vMix; varying vec3 vTeam; varying vec4 vWash;' + SAMPLE)
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vTuv; varying vec4 vCol, vMix; varying vec3 vTeam; varying vec4 vWash; uniform float uLift;' + SAMPLE)
         .replace('#include <map_fragment>', `float lay = floor(vMix.x + 0.5); bool plant = lay > 15.5 || lay == 14.0; if (lay > 15.5) lay -= 16.0; vec4 tc = texture(uTC, vec3(vTuv, lay)); vec3 tm = texture(uTM, vec3(vTuv, lay)).rgb;
           if (lay == 14.0 && tc.a * (1.0 + 0.35 * max(0.0, log2(512.0 * max(length(dFdx(vTuv)), length(dFdy(vTuv)))))) < 0.42) discard; // far leaves would thin out otherwise
-          float hol = vCol.a * tm.r; vec3 wc = tc.rgb * vCol.rgb * 1.95 * mix(vec3(1.0), vTeam * 1.35, vMix.y);
+          float hol = vCol.a * tm.r; vec3 wc = tc.rgb * vCol.rgb * uLift * mix(vec3(1.0), vTeam * 1.35, vMix.y);
           wc *= 0.42 + 0.58 * vCol.a; float lum = dot(wc, vec3(0.3, 0.5, 0.2)); wc = mix(wc, vWash.rgb * (0.35 + lum), vWash.a);
-          vec3 gl = vCol.rgb * mix(vec3(1.0), vTeam, vMix.y); diffuseColor.rgb = mix(wc, gl, vMix.z);`)
+          vec3 gl = pow(vCol.rgb, vec3(2.2)) * mix(vec3(1.0), vTeam, vMix.y); diffuseColor.rgb = mix(wc, gl, vMix.z);`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(tm.g, 0.5, vMix.z);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = tm.b * (1.0 - vMix.z) * 0.85;')
         .replace('#include <normal_fragment_maps>', 'if (!plant) normal = bumped(normal, -vViewPosition, vTuv, texture(uTN, vec3(vTuv, lay)).xyz); else normal = normalize(vNormal);')
-        .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += gl * vMix.z * 1.5;')
+        .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += gl * vMix.z * 0.85;')
         .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= hol; reflectedLight.indirectSpecular *= hol * hol;');
     };
     const depth = new T.MeshDepthMaterial({ side: T.DoubleSide });
@@ -92,7 +92,18 @@
   function kit(set, name) {
     const key = set + '/' + name; if (KIT[key]) return KIT[key];
     const ms = want(set); if (!ms || !ms[name]) return null;
-    const geo = geometry(ms[name]), k = Object.assign({ geo, n: 0, cap: 0, mesh: null }, material(ms[name].pivot, 1)); grow(k, 4); return (KIT[key] = k);
+    const geo = geometry(ms[name]), k = Object.assign({ geo, lights: lights(ms[name]), n: 0, cap: 0, mesh: null }, material(ms[name].pivot, 1)); grow(k, 4); return (KIT[key] = k);
+  }
+  // where a model glows (windows, candles, crystals): there a soft light is laid over it
+  function lights(m) {
+    const L = [];
+    for (let i = 0; i < m.nv; i++) {
+      if (m.info[i * 4 + 2] < 128) continue; const x = m.pf[i * 3], y = m.pf[i * 3 + 1], z = m.pf[i * 3 + 2];
+      let q = L.find((o) => Math.hypot(o.x / o.n - x, o.y / o.n - y, o.z / o.n - z) < 0.45);
+      if (!q) L.push(q = { x: 0, y: 0, z: 0, n: 0, r: 0, c: { r: Math.pow(m.tint[i * 4] / 255, 3.6), g: Math.pow(m.tint[i * 4 + 1] / 255, 3.6), b: Math.pow(m.tint[i * 4 + 2] / 255, 3.6) } });
+      q.x += x; q.y += y; q.z += z; q.n++; q.r = Math.max(q.r, Math.hypot(q.x / q.n - x, q.y / q.n - y, q.z / q.n - z));
+    }
+    return L.sort((a, b) => b.r - a.r).slice(0, 16).map((q) => ({ x: q.x / q.n, y: q.y / q.n, z: q.z / q.n, s: 0.32 + q.r * 1.45, c: q.c }));
   }
   function grow(k, c) {
     const old = k.mesh, m = new T.InstancedMesh(k.geo, k.mat, c), team = new Float32Array(c * 4), tint = new Float32Array(c * 4);
@@ -104,12 +115,16 @@
   W.has = (set, name) => !!kit(set, name);
   W.put = function (set, name, m, team, wash) {
     const k = kit(set, name); if (!k) return false;
+    const e = m.elements; if (WM.R3.sees && !WM.R3.sees(e[12], 2, e[14], name === 'keep' ? 10 : 6)) return true; // out of sight
     if (k.n >= k.cap) grow(k, k.cap * 2);
     const n = k.n++; m.toArray(k.mesh.instanceMatrix.array, n * 16); k.team[n * 4] = team.r; k.team[n * 4 + 1] = team.g; k.team[n * 4 + 2] = team.b;
-    for (let i = 0; i < 4; i++) k.tint[n * 4 + i] = wash ? wash[i] : 0; return true;
+    for (let i = 0; i < 4; i++) k.tint[n * 4 + i] = wash ? wash[i] : 0;
+    const dim = WM.R3.theme === 'haunted' ? 0.5 : 0.3; // turned by the building's angle only (it never leans)
+    if (e[5] > 0.5) for (const q of k.lights) W.fx(0, e[0] * q.x + e[8] * q.z + e[12], e[5] * q.y + e[13], e[2] * q.x + e[10] * q.z + e[14], q.s, q.c, dim, 0, true);
+    return true;
   };
   W.end = function (env, time) {
-    TIME.value = time; seen = 0;
+    TIME.value = time; seen = 0; LIFT.value = WM.R3.theme === 'haunted' ? 2.7 : 1.95; // the dark land needs lighter walls
     for (const q in KIT) {
       const k = KIT[q]; if (env && k.mat.envMap !== env) { k.mat.envMap = env; k.mat.needsUpdate = true; }
       k.mesh.count = k.n; k.mesh.visible = k.n > 0; seen += k.n; if (!k.n) continue;
@@ -165,7 +180,7 @@
   };
   // ---- soft painted effects: fire, smoke, dust, sparks. Two draw calls in all, whatever their number ----
   // tiles: 0 glow, 1 2 smoke, 3 4 5 tongues of fire, 6 a flash with rays, 7 a ball of fire
-  const FX = {}; const FN = 700;
+  const FX = {}; const FN = 1000;
   function fxSheet() {
     const N = 128, cv = document.createElement('canvas'); cv.width = N * 4; cv.height = N * 2; const g = cv.getContext('2d'), im = g.createImageData(N * 4, N * 2);
     const h = (x, y) => { const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return v - Math.floor(v); }, sm = (f) => f * f * (3 - 2 * f), cl = (v) => Math.max(0, Math.min(1, v));
@@ -209,6 +224,7 @@
   };
   // something that burns: a solid coloured body, so that it keeps its colour over bright ground, and light on top
   W.burn = (tile, x, y, z, size, c, a, rot, tall, lift) => { W.fx(tile, x, y, z, size, c, a, rot, false, tall, lift); W.fx(tile, x, y, z, size * 0.85, c, a * 0.4, rot, true, tall, lift); };
+  W.fxShow = (v) => { for (const a in FX) FX[a].m.visible = v && FX[a].geo.instanceCount > 0; };
   W.fxEnd = function () { for (const a in FX) { const F = FX[a]; F.geo.instanceCount = F.n; F.m.visible = F.n > 0; if (F.n) for (const k in F.at) { F.at[k].clearUpdateRanges(); F.at[k].addUpdateRange(0, F.n * 4); F.at[k].needsUpdate = true; } F.n = 0; } };
   W._T = () => ({ tiles, SAMPLE, MEAN, TIME, geometry, material });
 })();

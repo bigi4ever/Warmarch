@@ -60,8 +60,8 @@
     geo.setAttribute('uv', new T.BufferAttribute(take(Uint16Array, nv * 2), 2, true));
     geo.setAttribute('bIdx', new T.BufferAttribute(take(Uint8Array, nv * 4), 4));
     geo.setAttribute('bWgt', new T.BufferAttribute(take(Uint8Array, nv * 4), 4, true));
-    const full = new T.BufferAttribute(take(Uint16Array, ni), 1), light = nl ? new T.BufferAttribute(take(Uint16Array, nl), 1) : full; // the light mesh: a quarter of the triangles, for the middle graphics level
-    geo.setIndex(full);
+    // two meshes in one list: the full one, then the light one with a quarter of the triangles (from afar, on the middle level, in shadows)
+    geo.setIndex(new T.BufferAttribute(take(Uint16Array, ni + nl), 1)); const full = [0, ni], light = nl ? [ni, nl] : full;
     const uB = { value: null };
     const HEAD_GLSL = `
       uniform sampler2D uBones; attribute vec4 bIdx, bWgt;
@@ -108,9 +108,12 @@
     const m = new T.InstancedMesh(geo, mat, c);
     if (old) { nb.set(old.b); nt.set(old.t); ni.set(old.i); m.instanceMatrix.array.set(old.m); }
     m.customDepthMaterial = depth; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.count = 0;
+    m.onBeforeShadow = () => geo.setDrawRange(...K.light); m.onAfterShadow = () => geo.setDrawRange(...K.now);
     scene.add(m);
     Object.assign(K, { cap: c, bones: nb, team: nt, tint: ni, mesh: m });
   }
+  // the glow pass needs only outlines
+  D.simple = (v) => { for (const k in KIT) { const K = KIT[k]; if (K.n) K.geo.setDrawRange(...(v ? K.light : K.now)); } };
   D.begin = () => { for (const k in KIT) KIT[k].n = 0; };
   // the trial's own readout: frames a second, the graphics level in use, detailed soldiers on screen
   let box = null, f0 = 0, fn = 0;
@@ -126,7 +129,7 @@
       const { mat, mesh, n, geo, uB } = KIT[k];
       if (env && mat.envMap !== env) { mat.envMap = env; mat.needsUpdate = true; }
       mesh.count = n; mesh.visible = n > 0; if (!n) continue;
-      const ix = !WM.R3 || WM.R3.q === 'high' ? KIT[k].full : KIT[k].light; if (geo.index !== ix) geo.setIndex(ix);
+      const K = KIT[k]; K.now = !WM.R3 || (WM.R3.q === 'high' && WM.R3.near) ? K.full : K.light; geo.setDrawRange(...K.now);
       mesh.instanceMatrix.needsUpdate = uB.value.needsUpdate = geo.attributes.iTeam.needsUpdate = geo.attributes.iTint.needsUpdate = true;
     }
   };
@@ -330,6 +333,7 @@
   // draw one soldier. m: its place (Matrix4); c: the army's colour; ti: [r, g, b, strength]
   D.put = function (type, m, c, ti, s) {
     const K = KIT[type], H = K.how; let seat = null;
+    const e = m.elements; if (WM.R3 && WM.R3.sees && !WM.R3.sees(e[12], e[13] + 1, e[14], 4)) return;
     if (H.on) { const k = beastOf(H), B = KIT[k]; joints = B.joints; seat = beast(s, k.endsWith('_beast')); store(B, m, c, ti); }
     joints = K.joints;
     if (H.engine) engine(s); else if (H.beast) beast(s, type.endsWith('_beast')); else pose(s, H, seat);

@@ -53,12 +53,18 @@ An original browser lane-battle base-builder.
 - Flyers (v82): `featherWings(out, inner, f1, f2, k)` builds feathered wings for the gryphon and the orc vulture (bald pink head, white ruff, ragged dark wings). The undead wraith is a hooded robe with glowing eyes, tattered strips and bony fingers. No box-shaped flyers are left.
 - Hit flash (v82): a red wash (`r*0.84+0.16`, g and b ×0.84; since v83), not white. The owner wanted the unit's own colours to show through; ×0.92 was too faint in play.
 
-## Detailed soldiers (a trial, off by default)
-- `?hd=1` draws every footman with the new detailed model, `?hd=2` every second pair (to compare). Without it nothing is loaded and nothing changes. Not drawn at low graphics quality. A small readout shows frames a second, graphics level and detailed soldiers on screen. On the site since v95, for the owner to try on a phone.
-- `src/detail3d.js`: one mesh per soldier type, 15 bones, all soldiers in one draw call (the bones go to the GPU in a float texture). `pose()` makes the walk, guard, blow, frozen and falling poses. `drawDetail()` in `src/render3d.js` places it.
-- `tools/footman.py` makes the model and its textures (`assets/models/footman/`, about 570 KB, 15,000 triangles). `mix.webp`: red = where the army's colour dyes, green = roughness, blue = metal.
-- Seen from above a soldier must still read as its army's colour: that is why he wears a dyed mantle.
-- Before it goes to all units: measure on real phones, and make a lighter mesh for shadows and distance.
+## The detailed look (a trial, off by default)
+- `?hd=1` draws everything in the detailed style: soldiers, beasts, engines, builders, buildings, land, scenery and effects. `?hd=2` does so for every second pair of soldiers, to compare. Without it nothing is loaded and the game looks as before. Not used at low graphics quality. A small readout shows frames a second, graphics level and soldiers on screen. The whole set is on the site since v96, for the owner to try on a phone. **Turning it on for everyone needs the owner's OK.**
+- Models and surfaces are made by Python scripts (numpy, Pillow; Blender's `bpy` 5.3 only bakes the soft shadows). They load on demand and are not in the service worker's list. Sizes: soldiers about 15 MB, world about 12 MB.
+- **Soldiers.** `tools/soldiers/`: `units.py` (all people), `beasts.py` (mounts and engines), `kit.py` (bodies, clothes, weapons), `paint.py` (surfaces), `common.py` (export). Run `OUT=folder python units.py NAME`; the result goes to `assets/models/NAME/`. Axes: x forward, y up, z right.
+  - `src/detail3d.js`: one mesh per type, all its soldiers in one draw call (the bones go to the GPU in a float texture). `TYPES` says how each one fights and what he rides. `pose()` makes the movements.
+  - `mix.webp`: red = where the army's colour dyes, green = roughness, blue = metal. The alpha of `color.webp` is glow (1 = none).
+  - Each file holds a full mesh and a light one (a quarter of the triangles). Full only on high and close up (`R3.near`); shadows and the glow pass always use the light one.
+- **Buildings and scenery.** `tools/world/`: `tiles.py` (16 surfaces shared by everything, in `color/normal/mix.webp`), `shapes.py` (building blocks and the file format), `buildings.py OUTDIR kingdom|orcs|undead`, `scenery.py OUTDIR`. Axes: x right, y up, z front (the door). Each point carries its surface, tint, soft shadow, dye, glow, and movement (1 spins, 2 bobs, 3 is a plant).
+  - `src/world3d.js` (`WM.World`): `put` (buildings, every frame), `scatter` (plants and rocks, placed once in strips), `land` (ground, road and yard materials), `fx` and `burn` (fire, smoke, sparks: two draw calls in all).
+  - `buildTerrain()` lays the land again when the surfaces arrive, and when the graphics level goes to or from low.
+- Things out of the camera's sight are skipped (`R3.sees`). `R3._gl()` gives the renderer, to count triangles: about 2.7 million on high for 120 soldiers and 34 buildings (1 million in the plain look).
+- Seen from above a soldier must still read as its army's colour: hence the dyed mantles. The road stays plain for the same reason.
 
 ## Battle feel
 - `R3.timeScale` slows the 3D effects (not the simulation). `R3.bigShake(k)` shakes the camera. `R3.lastFall` is the last building that fell.
