@@ -54,7 +54,7 @@ An original browser lane-battle base-builder.
 - Hit flash (v82): a red wash (`r*0.84+0.16`, g and b ×0.84; since v83), not white. The owner wanted the unit's own colours to show through; ×0.92 was too faint in play.
 
 ## Detailed soldiers (a trial, off by default)
-- `?hd=1` draws every footman with the new detailed model, `?hd=2` every second pair (to compare). Without it nothing is loaded and nothing changes. Not drawn at low graphics quality.
+- `?hd=1` draws every footman with the new detailed model, `?hd=2` every second pair (to compare). Without it nothing is loaded and nothing changes. Not drawn at low graphics quality. A small readout shows frames a second, graphics level and detailed soldiers on screen. On the site since v95, for the owner to try on a phone.
 - `src/detail3d.js`: one mesh per soldier type, 15 bones, all soldiers in one draw call (the bones go to the GPU in a float texture). `pose()` makes the walk, guard, blow, frozen and falling poses. `drawDetail()` in `src/render3d.js` places it.
 - `tools/footman.py` makes the model and its textures (`assets/models/footman/`, about 570 KB, 15,000 triangles). `mix.webp`: red = where the army's colour dyes, green = roughness, blue = metal.
 - Seen from above a soldier must still read as its army's colour: that is why he wears a dyed mantle.

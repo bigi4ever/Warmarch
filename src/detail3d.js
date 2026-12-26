@@ -76,8 +76,16 @@
     scene.add(mesh);
   }
   D.begin = () => { n = 0; };
+  // the trial's own readout: frames a second, the graphics level in use, detailed soldiers on screen
+  let box = null, f0 = 0, fn = 0;
+  function readout() {
+    const now = performance.now(); fn++;
+    if (!box) { box = document.createElement('div'); box.style.cssText = 'position:fixed;left:50%;top:44px;transform:translateX(-50%);z-index:50;padding:2px 8px;border-radius:6px;background:#000a;color:#fff;font:12px monospace;direction:ltr;pointer-events:none'; document.body.appendChild(box); f0 = now; fn = 0; }
+    if (now - f0 > 1000) { box.textContent = Math.round(fn * 1000 / (now - f0)) + ' fps | ' + WM.R3.q + ' | ' + n; f0 = now; fn = 0; }
+  }
   D.end = function (env) {
     if (!D.ready) return;
+    readout();
     if (env && mat.envMap !== env) { mat.envMap = env; mat.needsUpdate = true; }
     mesh.count = n; mesh.visible = n > 0; if (!n) return;
     mesh.instanceMatrix.needsUpdate = uB.value.needsUpdate = geo.attributes.iTeam.needsUpdate = geo.attributes.iTint.needsUpdate = true;
