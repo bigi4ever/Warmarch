@@ -1227,11 +1227,11 @@
     }
   }
   // a detailed soldier (src/detail3d.js): it bends by itself, so only its place and its fall are set here
-  function drawDetail(X, Y, Z, yaw, sc, side, tint, s, fall) {
+  function drawDetail(type, X, Y, Z, yaw, sc, side, tint, s, fall) {
     qY.setFromAxisAngle(vP.set(0, 1, 0), yaw);
     if (fall) qY.multiply(qF.setFromAxisAngle(vP.set(0, 0, 1), fall));
     mRoot.compose(vP.set(X, Y, Z), qY, vS.set(sc * 1.06, sc * 1.06, sc * 1.06));
-    WM.Detail.put(mRoot, (TEAM[side] || TEAM[0]).T, tint, s);
+    WM.Detail.put(type, mRoot, (TEAM[side] || TEAM[0]).T, tint, s);
   }
   // a single primitive at a world position
   function prim(geo, kind, X, Y, Z, sx, sy, sz, yaw, c, r, g, b, rx, rz) {
@@ -2520,7 +2520,7 @@
       if (R3.q !== 'low' && WM.Detail && WM.Detail.use(u.type, u.id)) {
         const mend = mended.has(u) ? 0.55 * Math.max(0, Math.sin(Math.min(1, (t - mended.get(u) + 0.12) / 1.5) * Math.PI)) : 0;
         const ti = u.frozen > 0 ? [0.3, 0.62, 1, 0.75 * Math.min(1, u.frozen * 3)] : mend ? [0.25, 1, 0.4, mend] : u.hitFlash > 0 ? [1, 0.25, 0.2, 0.3] : null;
-        drawDetail(d.x, lift + riseY, d.z, d.yaw, sc, u.side, ti, { walk: d.walk, ph: d.ph, t: u.anim, sw: d.hit, cd: u.cd, ready: !u.moving && !!u.target });
+        drawDetail(u.type, d.x, lift + riseY, d.z, d.yaw, sc, u.side, ti, { walk: d.walk, ph: d.ph, t: u.anim, sw: d.hit, cd: u.cd, ready: !u.moving && !!u.target });
       } else drawModel(model, d.x, lift + riseY, d.z, d.yaw + riseT, sc, u.side, { walk: d.walk, ph: d.ph, atk: u.attackAnim ? u.attackAnim / 0.18 : 0, t: u.anim, flash: u.hitFlash > 0, ice: u.frozen > 0 ? 0.78 * Math.min(1, u.frozen * 3) : 0, mend: mended.has(u) ? 0.7 * Math.max(0, Math.sin(Math.min(1, (t - mended.get(u) + 0.12) / 1.5) * Math.PI)) : 0, roll: d.ph * 6, fall: lean, bank: model.fly ? bank * 2.5 : bank });
       // frozen: shards of ice around the feet, and a cold glint
       if (u.frozen > 0) {
@@ -2549,7 +2549,7 @@
       if (c.y > 0) { c.vy -= 14 * fdt; c.y = Math.max(0, c.y + c.vy * fdt); }
       const k = Math.min(1, c.age / 0.45), fall = c.dir * (Math.PI / 2) * (1 - (1 - k) * (1 - k)) * (c.dir > 0 ? 1 : 0.92);
       const sink = c.age > 0.9 ? (c.age - 0.9) * 0.9 : 0;
-      if (R3.q !== 'low' && WM.Detail && WM.Detail.use(c.type, c.id)) drawDetail(c.x, c.y - sink, c.z, c.yaw, c.sc, c.side, null, { walk: 0, ph: 0, t: 0, sw: 9, cd: 9, dead: k }, fall);
+      if (R3.q !== 'low' && WM.Detail && WM.Detail.use(c.type, c.id)) drawDetail(c.type, c.x, c.y - sink, c.z, c.yaw, c.sc, c.side, null, { walk: 0, ph: 0, t: 0, sw: 9, cd: 9, dead: k }, fall);
       else drawModel(unitModel(c.type, c.level), c.x, c.y - sink, c.z, c.yaw, c.sc, c.side, { fall, t: 0 });
     }
     // builders
