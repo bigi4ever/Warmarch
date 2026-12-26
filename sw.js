@@ -5,7 +5,7 @@ const VERSION = 'warmarch-v94';
 const FILES = [
   './', 'index.html', 'style.css', 'manifest.webmanifest',
   'src/config.js', 'src/i18n.js', 'src/rng.js', 'src/game.js', 'src/ai.js', 'src/missions.js', 'src/lockstep.js', 'src/net.js', 'src/audio.js', 'src/music.js',
-  'src/sprites-buildings.js', 'src/sprites-units.js', 'src/render.js', 'src/render3d.js', 'src/main.js', 'src/campaign.js', 'src/online.js', 'lib/three.min.js',
+  'src/sprites-buildings.js', 'src/sprites-units.js', 'src/render.js', 'src/detail3d.js', 'src/render3d.js', 'src/main.js', 'src/campaign.js', 'src/online.js', 'lib/three.min.js',
   'lib/jsm/postprocessing/EffectComposer.js', 'lib/jsm/postprocessing/RenderPass.js', 'lib/jsm/postprocessing/ShaderPass.js', 'lib/jsm/postprocessing/UnrealBloomPass.js', 'lib/jsm/postprocessing/OutputPass.js', 'lib/jsm/postprocessing/Pass.js', 'lib/jsm/postprocessing/MaskPass.js', 'lib/jsm/shaders/CopyShader.js', 'lib/jsm/shaders/LuminosityHighPassShader.js', 'lib/jsm/shaders/OutputShader.js',
   'assets/sfx/sword1.mp3', 'assets/sfx/sword2.mp3', 'assets/sfx/sword3.mp3', 'assets/sfx/sword4.mp3', 'assets/sfx/sword5.mp3', 'assets/sfx/sword6.mp3', 'assets/sfx/axe1.mp3', 'assets/sfx/axe2.mp3', 'assets/sfx/bow1.mp3', 'assets/sfx/bow2.mp3', 'assets/sfx/bow3.mp3', 'assets/sfx/arrowhit.mp3', 'assets/sfx/magic.mp3', 'assets/sfx/boom.mp3', 'assets/sfx/wolf.mp3', 'assets/sfx/horse.mp3', 'assets/sfx/victory.mp3', 'assets/sfx/defeat.mp3',
   'assets/campaign/voice/en/c1m1-pre-1.mp3', 'assets/campaign/voice/en/c1m1-pre-2.mp3', 'assets/campaign/voice/en/c1m1-pre-3.mp3', 'assets/campaign/voice/en/c1m1-pre-4.mp3', 'assets/campaign/voice/en/c1m1-pre-5.mp3', 'assets/campaign/voice/en/c1m1-pre-6.mp3', 'assets/campaign/voice/en/c1m1-pre-7.mp3',

@@ -306,8 +306,9 @@
     scene.add(m);
     p.mesh = m; p.cap = cap;
   }
-  function beginPools() { for (const k in pools) pools[k].n = 0; }
+  function beginPools() { for (const k in pools) pools[k].n = 0; if (WM.Detail) WM.Detail.begin(); }
   function endPools() {
+    if (WM.Detail) WM.Detail.end(envRT && envRT.texture);
     for (const k in pools) {
       const p = pools[k], m = p.mesh;
       m.count = p.n;
@@ -1225,6 +1226,13 @@
       put(p.geo, p.kind, mOut, r, g, b);
     }
   }
+  // a detailed soldier (src/detail3d.js): it bends by itself, so only its place and its fall are set here
+  function drawDetail(X, Y, Z, yaw, sc, side, tint, s, fall) {
+    qY.setFromAxisAngle(vP.set(0, 1, 0), yaw);
+    if (fall) qY.multiply(qF.setFromAxisAngle(vP.set(0, 0, 1), fall));
+    mRoot.compose(vP.set(X, Y, Z), qY, vS.set(sc * 1.06, sc * 1.06, sc * 1.06));
+    WM.Detail.put(mRoot, (TEAM[side] || TEAM[0]).T, tint, s);
+  }
   // a single primitive at a world position
   function prim(geo, kind, X, Y, Z, sx, sy, sz, yaw, c, r, g, b, rx, rz) {
     eTmp.set(rx || 0, yaw || 0, rz || 0, 'YXZ');
@@ -2095,6 +2103,7 @@
     buildTerrain();
     R3.ready = true;
     applyGfx();
+    if (WM.Detail && WM.Detail.mode) WM.Detail.load(T, scene, fogify).catch((e) => console.warn('detailed soldiers', e));
   }
 
   // ---- camera ---------------------------------------------------------------------------
@@ -2506,7 +2515,13 @@
         riseY = -(1 - e) * model.top * sc * 1.05; riseT = (1 - e) * 0.3 * Math.sin(u.anim * 11);
         if (Math.random() < fdt * 10 * FXK) chips(d.x, 0.12, d.z, 1, col(Math.random() < 0.6 ? '#5a4a3a' : '#e8e0cc'), 1.4);
       }
-      drawModel(model, d.x, lift + riseY, d.z, d.yaw + riseT, sc, u.side, { walk: d.walk, ph: d.ph, atk: u.attackAnim ? u.attackAnim / 0.18 : 0, t: u.anim, flash: u.hitFlash > 0, ice: u.frozen > 0 ? 0.78 * Math.min(1, u.frozen * 3) : 0, mend: mended.has(u) ? 0.7 * Math.max(0, Math.sin(Math.min(1, (t - mended.get(u) + 0.12) / 1.5) * Math.PI)) : 0, roll: d.ph * 6, fall: lean, bank: model.fly ? bank * 2.5 : bank });
+      if (u.attackAnim > (d.aa || 0)) d.hit = 0; else d.hit = (d.hit == null ? 9 : d.hit) + fdt; // seconds since its last blow
+      d.aa = u.attackAnim || 0;
+      if (R3.q !== 'low' && WM.Detail && WM.Detail.use(u.type, u.id)) {
+        const mend = mended.has(u) ? 0.55 * Math.max(0, Math.sin(Math.min(1, (t - mended.get(u) + 0.12) / 1.5) * Math.PI)) : 0;
+        const ti = u.frozen > 0 ? [0.3, 0.62, 1, 0.75 * Math.min(1, u.frozen * 3)] : mend ? [0.25, 1, 0.4, mend] : u.hitFlash > 0 ? [1, 0.25, 0.2, 0.3] : null;
+        drawDetail(d.x, lift + riseY, d.z, d.yaw, sc, u.side, ti, { walk: d.walk, ph: d.ph, t: u.anim, sw: d.hit, cd: u.cd, ready: !u.moving && !!u.target });
+      } else drawModel(model, d.x, lift + riseY, d.z, d.yaw + riseT, sc, u.side, { walk: d.walk, ph: d.ph, atk: u.attackAnim ? u.attackAnim / 0.18 : 0, t: u.anim, flash: u.hitFlash > 0, ice: u.frozen > 0 ? 0.78 * Math.min(1, u.frozen * 3) : 0, mend: mended.has(u) ? 0.7 * Math.max(0, Math.sin(Math.min(1, (t - mended.get(u) + 0.12) / 1.5) * Math.PI)) : 0, roll: d.ph * 6, fall: lean, bank: model.fly ? bank * 2.5 : bank });
       // frozen: shards of ice around the feet, and a cold glint
       if (u.frozen > 0) {
         const w = 0.42 * sc * (WM.UNITS[u.type].radius >= 16 ? 1.5 : 1), up = Math.min(1, (WM.SPELLS.freeze.time - u.frozen) * 6), gone = Math.min(1, u.frozen * 4), h = up * gone * 0.8;
@@ -2525,7 +2540,7 @@
     for (const [id, d] of disp) {
       if (alive.has(id)) continue;
       disp.delete(id);
-      if (d.u && d.u.hp <= 0 && corpses.length < 80) corpses.push({ type: d.u.type, level: d.u.level || 1, side: d.u.side, x: d.x, z: d.z, yaw: d.yaw, sc: d.sc || 1.25, y: d.lift || 0, vy: 0, age: 0, dir: Math.random() < 0.5 ? 1 : -1 });
+      if (d.u && d.u.hp <= 0 && corpses.length < 80) corpses.push({ id, type: d.u.type, level: d.u.level || 1, side: d.u.side, x: d.x, z: d.z, yaw: d.yaw, sc: d.sc || 1.25, y: d.lift || 0, vy: 0, age: 0, dir: Math.random() < 0.5 ? 1 : -1 });
     }
     for (let i = corpses.length - 1; i >= 0; i--) {
       const c = corpses[i];
@@ -2534,7 +2549,8 @@
       if (c.y > 0) { c.vy -= 14 * fdt; c.y = Math.max(0, c.y + c.vy * fdt); }
       const k = Math.min(1, c.age / 0.45), fall = c.dir * (Math.PI / 2) * (1 - (1 - k) * (1 - k)) * (c.dir > 0 ? 1 : 0.92);
       const sink = c.age > 0.9 ? (c.age - 0.9) * 0.9 : 0;
-      drawModel(unitModel(c.type, c.level), c.x, c.y - sink, c.z, c.yaw, c.sc, c.side, { fall, t: 0 });
+      if (R3.q !== 'low' && WM.Detail && WM.Detail.use(c.type, c.id)) drawDetail(c.x, c.y - sink, c.z, c.yaw, c.sc, c.side, null, { walk: 0, ph: 0, t: 0, sw: 9, cd: 9, dead: k }, fall);
+      else drawModel(unitModel(c.type, c.level), c.x, c.y - sink, c.z, c.yaw, c.sc, c.side, { fall, t: 0 });
     }
     // builders
     for (const s of [0, 1]) {
