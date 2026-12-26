@@ -306,9 +306,10 @@
     scene.add(m);
     p.mesh = m; p.cap = cap;
   }
-  function beginPools() { for (const k in pools) pools[k].n = 0; if (WM.Detail) WM.Detail.begin(); }
+  function beginPools() { for (const k in pools) pools[k].n = 0; if (WM.Detail) WM.Detail.begin(); if (WM.World) WM.World.begin(); }
   function endPools() {
     if (WM.Detail) WM.Detail.end(envRT && envRT.texture);
+    if (WM.World && WM.World.ready) WM.World.end(envRT && envRT.texture, performance.now() / 1000);
     for (const k in pools) {
       const p = pools[k], m = p.mesh;
       m.count = p.n;
@@ -1128,8 +1129,19 @@
     }
     for (let i = ruins.length - 1; i >= 0; i--) { const r = ruins[i]; if (game.buildings.some((b) => Math.abs(b.x - r.x) < 22 && Math.abs(b.y - r.y) < 22)) ruins.splice(i, 1); }
   }
+  // the detailed look (src/world3d.js): soft painted smoke and fire
+  const hdOn = () => WM.World && WM.World.on();
+  const GREY = [0.13, 0.12, 0.115], FIRE = [{ r: 1, g: 0.09, b: 0.008 }, { r: 1, g: 0.24, b: 0.02 }, { r: 1, g: 0.55, b: 0.1 }], HOT = { r: 1, g: 0.2, b: 0.03 };
   // smoke rising from damaged buildings and ruins; flames once badly hurt
   function smoke(X, Z, Y, id, n, spread, dark, rt) {
+    if (hdOn()) {
+      const g = dark > 0.6 ? 0.07 : dark > 0.3 ? 0.13 : 0.24, c = { r: g * 1.06, g, b: g * 0.97 };
+      for (let i = 0; i < n * 2; i++) {
+        const u = (rt * 0.2 + hsh(id, i)) % 1, ox = (hsh(id, i + 10) - 0.5) * spread, oz = (hsh(id, i + 20) - 0.5) * spread;
+        WM.World.fx(1 + i % 2, X + ox + u * u * 1.6, Y + u * 4.2, Z + oz + u * 0.4, 0.4 + u * 1.25, c, 0.62 * Math.sin(Math.pow(u, 0.6) * Math.PI) * (0.6 + 0.4 * dark), i * 2.4 + u * (i % 3 - 1) * 1.4);
+      }
+      return;
+    }
     for (let i = 0; i < n; i++) {
       const u = (rt * 0.28 + hsh(id, i)) % 1, ox = (hsh(id, i + 10) - 0.5) * spread, oz = (hsh(id, i + 20) - 0.5) * spread;
       const sz = (0.28 + u * 0.8) * Math.sin(Math.min(1, u * 1.15) * Math.PI) + 0.05;
@@ -1137,12 +1149,21 @@
     }
   }
   function flames(X, Z, Y, id, n, spread, rt) {
+    const hd = hdOn();
     for (let i = 0; i < n; i++) {
       const ox = (hsh(id, i + 30) - 0.5) * spread, oz = (hsh(id, i + 40) - 0.5) * spread, y = Y * (0.35 + hsh(id, i + 50) * 0.55);
+      if (hd) { fire(X + ox, y, Z + oz, 0.55 + 0.25 * hsh(id, i + 60), rt + i * 0.37); continue; }
       const f = 0.75 + 0.25 * Math.sin(rt * 13 + i * 2.1) + 0.12 * Math.sin(rt * 23 + i);
       prim('cone', 'glow', X + ox, y + 0.28 * f, Z + oz, 0.42 * f, 0.6 * f, 0.42 * f, rt * 2 + i, col('#ff5a1a'));
       prim('cone', 'glow', X + ox, y + 0.2 * f, Z + oz, 0.24 * f, 0.42 * f, 0.24 * f, rt * 3 + i, col('#ffd24a'));
     }
+  }
+  // one fire: tongues that rise and fade one after another, over a glow, with a few embers
+  function fire(x, y, z, s, t) {
+    const w = 0.85 + 0.15 * Math.sin(t * 11) * Math.sin(t * 7.3);
+    WM.World.fx(0, x, y + 0.3 * s, z, 2.6 * s * w, HOT, 0.2, 0, true);
+    for (let j = 0; j < 4; j++) { const u = (t * 1.5 + j * 0.25) % 1, k = Math.floor(t * 1.5 + j * 0.25), q = hash(k * 4 + j); WM.World.burn(3 + (k + j) % 3, x + (q - 0.5) * 0.7 * s, y - 0.1 * s, z, s * (0.55 + 0.35 * u), FIRE[j % 3], 0.95 * Math.sin(Math.sqrt(u) * Math.PI), (q - 0.5) * 0.3, 1.1 + 0.9 * u, 0.9 + 0.6 * u); }
+    for (let j = 0; j < 2; j++) { const u = (t * 0.8 + j * 0.5) % 1, a = hash(Math.floor(t * 0.8 + j * 0.5) + j * 9); WM.World.fx(0, x + (a - 0.5) * s + Math.sin(u * 7 + a * 9) * 0.12, y + s * (0.6 + u * 2.6), z, 0.1, FIRE[1], (1 - u) * 1.0, 0, true); }
   }
   function damageFx(b, X, Z, top, rt) {
     const f = b.hp / b.maxHp;
@@ -1233,6 +1254,12 @@
     mRoot.compose(vP.set(X, Y, Z), qY, vS.set(sc * 1.06, sc * 1.06, sc * 1.06));
     WM.Detail.put(type, mRoot, (TEAM[side] || TEAM[0]).T, tint, s);
   }
+  // a detailed building (src/world3d.js). False: it has no such model yet, so the plain one is drawn
+  function drawWorld(set, name, X, Y, Z, yaw, sy, side, tint) {
+    if (!WM.World || !WM.World.on()) return false;
+    qY.setFromAxisAngle(vP.set(0, 1, 0), yaw); mRoot.compose(vP.set(X, Y, Z), qY, vS.set(1, sy, 1));
+    return WM.World.put(set, name, mRoot, (TEAM[side] || TEAM[0]).T, tint ? [tint.r, tint.g, tint.b, 0.6] : null);
+  }
   // a single primitive at a world position
   function prim(geo, kind, X, Y, Z, sx, sy, sz, yaw, c, r, g, b, rx, rz) {
     eTmp.set(rx || 0, yaw || 0, rz || 0, 'YXZ');
@@ -1267,6 +1294,7 @@
   // ---- map themes -------------------------------------------------------------------------
   const THEMES = {
     autumn: {
+      land: { a: 15, b: 12, size: 2.6, rock: 1 },
       bg: '#f0c27a', sky: '#fff1d6', grd: '#8a5a7a', hemi: 1.15, sunC: '#fff0d4', sunI: 2.4, exposure: 1.05,
       ground: ['#e48a3c', '#d9733a', '#eaa24a'], road: ['#e2a656', '#f2c776', '#f8d68e'], yard: ['#a8774e', '#9a6c46', '#b48658'], yardLine: '#5a3a22',
       water: '#4a8aa0', reeds: ['#a8a050', '#8a8a3a', '#c4a44a'],
@@ -1274,6 +1302,7 @@
       tufts: ['#b9c25a', '#d9b24a'], rocks: ['#8a8592', '#6f6a78'], pillar: '#7d7a8c',
     },
     forest: {
+      land: { a: 12, b: 15, size: 2.6, rock: 1 },
       water: '#3a86a8', reeds: ['#6a8a3a', '#7a9a44', '#5a7a30'],
       bg: '#bfe0ee', sky: '#f4fbff', grd: '#4f6a3a', hemi: 1.2, sunC: '#fff6e0', sunI: 2.5, exposure: 1.05,
       ground: ['#5c9a3c', '#4c8a32', '#74ad48'], road: ['#b8925a', '#cfaa70', '#dcbd86'], yard: ['#9a8a5c', '#8a7a4e', '#a8986a'], yardLine: '#3e3420',
@@ -1282,6 +1311,7 @@
       flowers: ['#ff7ab0', '#ffffff', '#ffd84a', '#b48aff', '#ff5a4a', '#7ac8ff'], bushes: ['#3f8a34', '#4c9a3a', '#2f7a30'],
     },
     haunted: {
+      land: { a: 13, b: 12, size: 2.8, rock: 1 },
       water: '#2f4a44', reeds: ['#4a4a3a', '#5a5444', '#3e4038'],
       bg: '#3d3554', sky: '#b8b0e8', grd: '#3a3040', hemi: 1.3, sunC: '#c4d2ff', sunI: 1.9, exposure: 1.2,
       ground: ['#4f4a5a', '#433e50', '#5e576a'], road: ['#6e655a', '#857a6a', '#958876'], yard: ['#5e5666', '#544c5c', '#6a6272'], yardLine: '#25202c',
@@ -1429,7 +1459,8 @@
     fx.push({ geo, kind, x, y, z, vx, vy, vz, life, age: 0, size, c, grav: grav == null ? 9 : grav, grow: grow || 0, spin: spin || 0, r: Math.random() * 6 });
   }
   function sparks(x, y, z, n, c, speed) {
-    for (let i = 0; i < Math.round(n * FXK); i++) {
+    if (hdOn()) for (let i = 0; i < Math.round(n * 1.5 * FXK); i++) { const a = Math.random() * TAU, v = speed * (0.4 + Math.random()); spawn(0, 'spark', x, y, z, Math.cos(a) * v, 1 + Math.random() * 3.2, Math.sin(a) * v, 0.25 + Math.random() * 0.35, 0.1 + Math.random() * 0.07, c, 12); }
+    else for (let i = 0; i < Math.round(n * FXK); i++) {
       const a = Math.random() * TAU, v = speed * (0.5 + Math.random());
       spawn('gem', 'glow', x, y, z, Math.cos(a) * v, 1 + Math.random() * 2.5, Math.sin(a) * v, 0.25 + Math.random() * 0.25, 0.07 + Math.random() * 0.05, c, 12);
     }
@@ -1442,6 +1473,7 @@
   }
   function explode(x, z, r, kind) {
     const c = kind === 'plague' ? col('#8dff6a') : kind === 'fire' ? col('#ff7a2a') : col('#ffd9a0');
+    if (hdOn()) return explodeSoft(x, z, r, kind, c);
     if (kind !== 'rock') {
       // a spell (r = the splash radius): a bright hit in the middle, a thin ring sweeping out to
       // the edge of the splash and embers thrown over it, so you can see who else is caught
@@ -1461,6 +1493,24 @@
     sparks(x, 0.6, z, 10, c, 5);
     chips(x, 0.3, z, 8, col('#6a5a48'), 4);
     for (let i = 0; i < Math.round(4 * FXK); i++) spawn('sph', 'amb', x + (Math.random() - 0.5) * r, 0.5, z + (Math.random() - 0.5) * r, (Math.random() - 0.5), 1.2 + Math.random(), (Math.random() - 0.5), 1.1, 0.4, col('#8a8278'), -0.5, 0.9);
+  }
+  function explodeSoft(x, z, r, kind, c) {
+    const R = (a, b) => a + Math.random() * (b - a), out = (n, k, r0, r1, make) => { for (let i = 0; i < Math.round(n * FXK); i++) { const a = (i + Math.random() * 0.7) / Math.round(n * FXK) * TAU, v = R(r0, r1); make(a, Math.cos(a) * v, Math.sin(a) * v, i); } };
+    const add = (tile, ...q) => spawn(tile, 'light', ...q), mist = (tile, ...q) => spawn(tile, 'mist', ...q);
+    if (kind !== 'rock') {
+      const ring = 2 * r + 0.6, hot = kind === 'plague' ? { r: 0.4, g: 1, b: 0.15 } : { r: 1, g: 0.5, b: 0.08 }, sm = kind === 'plague' ? { r: 0.07, g: 0.14, b: 0.05 } : { r: 0.09, g: 0.075, b: 0.07 };
+      add(6, x, 0.7, z, 0, 0, 0, 0.2, 1.1, hot, 0, 0.6); add(0, x, 0.4, z, 0, 0, 0, 0.45, r * 1.5, c, 0, 0.3);
+      spawn('ring', 'add', x, 0.14, z, 0, 0, 0, 0.42, 0.5, c, 0, ring / 0.5 - 1);
+      out(7, 0, 0.8, r * 1.9, (a, vx, vz, i) => add(7, x, 0.5, z, vx, R(0.3, 1.6), vz, R(0.3, 0.55), R(0.45, 0.7), Math.random() < 0.4 ? hot : kind === 'plague' ? { r: 0.08, g: 0.6, b: 0.03 } : FIRE[i % 2], 0, 0.8, R(-2, 2)));
+      out(4, 0, 0.2, r, (a, vx, vz, i) => mist(1 + i % 2, x, 0.6, z, vx, R(0.8, 1.5), vz, R(0.7, 1.0), 0.6, sm, 0, 1.1, R(-1, 1)));
+      out(12, 0, r * 2.2, r * 3.4, (a, vx, vz) => spawn(0, 'spark', x, 0.4, z, vx, R(1, 2.8), vz, R(0.25, 0.5), R(0.1, 0.17), hot, 7));
+      return;
+    }
+    add(6, x, 0.7, z, 0, 0, 0, 0.16, r * 1.3, c, 0, 0.4); add(0, x, 0.4, z, 0, 0, 0, 0.35, r * 1.6, c, 0, 0.4);
+    const d = col(DUST[R3.theme] || '#b8a88a'), dust = { r: d.r * 0.62, g: d.g * 0.62, b: d.b * 0.62 }, dark = { r: d.r * 0.3, g: d.g * 0.3, b: d.b * 0.32 };
+    out(11, 0, r * 1.2, r * 2.4, (a, vx, vz, i) => mist(1 + i % 2, x, 0.35, z, vx, R(0.2, 0.9), vz, R(0.8, 1.4), 0.55, dust, 0, 1.6, R(-1, 1)));
+    out(5, 0, 0, 0.7, (a, vx, vz, i) => mist(1 + i % 2, x, 0.5, z, vx, R(2, 4), vz, R(0.7, 1.1), 0.5, dark, 2.2, 1.7, R(-1, 1)));
+    sparks(x, 0.6, z, 8, c, 5); chips(x, 0.3, z, 14, col('#6a5a48'), 4.5); chips(x, 0.3, z, 6, col('#3a3028'), 3);
   }
   // a raised skeleton: green glow and a ring on the ground, earth and bone thrown up, green motes rising
   const RAISE_C = '#9dff9a';
@@ -1607,6 +1657,7 @@
     }
     return { main, arms };
   }
+  const WHITE1 = { r: 1, g: 1, b: 0.9 };
   function stepFx(dt) {
     for (let i = fx.length - 1; i >= 0; i--) {
       const f = fx[i];
@@ -1616,7 +1667,10 @@
       if (f.y < 0.08 && f.grav > 0) { f.y = 0.08; f.vy *= -0.3; f.vx *= 0.5; f.vz *= 0.5; f.spin *= 0.5; }
       f.r += f.spin * dt;
       const k = f.age / f.life, s = f.size + f.grow * k * f.size;
-      if (f.kind === 'add') { const a = 1 - k; prim(f.geo, 'add', f.x, f.y, f.z, s, f.geo === 'disc' ? 0.04 : s, s, 0, null, f.c.r * a * 0.8, f.c.g * a * 0.8, f.c.b * a * 0.8); }
+      if (f.kind === 'light') { const a = (1 - k) * (1 - k * 0.3); if (f.geo === 7) WM.World.burn(7, f.x, f.y, f.z, s, f.c, a, f.r); else WM.World.fx(f.geo, f.x, f.y, f.z, s, f.c, a, f.r, true); }
+      else if (f.kind === 'mist') WM.World.fx(f.geo, f.x, f.y, f.z, s, f.c, 0.75 * Math.min(1, k * 9) * (1 - k), f.r);
+      else if (f.kind === 'spark') { WM.World.fx(0, f.x, f.y, f.z, s * (1 - k * 0.5), f.c, 1, 0, true); WM.World.fx(0, f.x, f.y, f.z, s * 0.4 * (1 - k * 0.5), WHITE1, 1, 0, true); }
+      else if (f.kind === 'add') { const a = 1 - k; prim(f.geo, 'add', f.x, f.y, f.z, s, f.geo === 'disc' ? 0.04 : s, s, 0, null, f.c.r * a * 0.8, f.c.g * a * 0.8, f.c.b * a * 0.8); }
       else { const sz = f.kind === 'glow' ? s * (1 - k * 0.6) : f.kind === 'amb' && f.grow ? s * Math.sin(Math.min(1, k * 1.2) * Math.PI) : s; prim(f.geo, f.kind, f.x, f.y, f.z, sz, sz, sz, f.r, f.c, 0, 0, 0, f.r * 0.7); }
     }
   }
@@ -1747,8 +1801,10 @@
     applyLights(th);
     buildEnv(th);
     seed = 7;
+    const hd = WM.World && WM.World.on() && WM.World.want('scenery') ? WM.World : null; if (WM.World) WM.World.still.length = 0; // detailed land
     const add = (m) => { terrain.add(m); return m; };
-    const geo = new T.PlaneGeometry(BOX.x1 - BOX.x0, BOX.z1 - BOX.z0, Math.round((BOX.x1 - BOX.x0) / 2.2), Math.round((BOX.z1 - BOX.z0) / 2.2)).toNonIndexed();
+    let geo = new T.PlaneGeometry(BOX.x1 - BOX.x0, BOX.z1 - BOX.z0, Math.round((BOX.x1 - BOX.x0) / (hd ? 1.5 : 2.2)), Math.round((BOX.z1 - BOX.z0) / (hd ? 1.5 : 2.2)));
+    if (!hd) geo = geo.toNonIndexed(); // flat facets on the plain land, rounded hills on the detailed one
     geo.rotateX(-Math.PI / 2);
     geo.translate((BOX.x0 + BOX.x1) / 2, 0, (BOX.z0 + BOX.z1) / 2);
     const pos = geo.attributes.position, cols = [];
@@ -1776,7 +1832,10 @@
       return h;
     };
     for (let i = 0; i < pos.count; i++) pos.setY(i, height(pos.getX(i), pos.getZ(i)));
-    for (let i = 0; i < pos.count; i += 3) {
+    if (hd) for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), z = pos.getZ(i), n = (Math.sin(x * 0.09 + z * 0.05) + Math.sin(z * 0.13 - x * 0.04) + 2) / 4;
+      tmp.copy(cB).lerp(n < 0.5 ? cA : cC, Math.abs(n - 0.5) * 2); cols.push(tmp.r, tmp.g, tmp.b);
+    } else for (let i = 0; i < pos.count; i += 3) {
       const x = (pos.getX(i) + pos.getX(i + 1) + pos.getX(i + 2)) / 3, z = (pos.getZ(i) + pos.getZ(i + 1) + pos.getZ(i + 2)) / 3;
       const n = (Math.sin(x * 0.09 + z * 0.05) + Math.sin(z * 0.13 - x * 0.04) + 2) / 4;
       tmp.copy(cB).lerp(n < 0.5 ? cA : cC, Math.abs(n - 0.5) * 2);
@@ -1785,7 +1844,7 @@
     }
     geo.setAttribute('color', new T.Float32BufferAttribute(cols, 3));
     geo.computeVertexNormals();
-    const ground = add(new T.Mesh(geo, fogify(new T.MeshLambertMaterial({ vertexColors: true, flatShading: true }))));
+    const ground = add(new T.Mesh(geo, hd ? hd.land(th.land || { a: 12, size: 2.6 }) : fogify(new T.MeshLambertMaterial({ vertexColors: true, flatShading: true }))));
     ground.receiveShadow = true;
 
     // the road: ribbons with soft, wavy edges between the two territories
@@ -1806,9 +1865,24 @@
       g.computeVertexNormals();
       add(new T.Mesh(g, fogify(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })))).receiveShadow = true;
     };
+    if (hd) {
+      // the detailed road: trodden earth, darker and stonier at the sides, with worn ragged edges
+      const v = [], c = [], ix = [], q = {}, nx = 28, half = LANE_HALF + 2.6, c0 = col(th.road[0]), c1 = col(th.road[1]), c2 = col(th.road[2]); let rows = 0;
+      for (let s = ROAD_S[0]; s <= ROAD_S[1] + 0.01; s += 1.0, rows++) for (let i = 0; i <= nx; i++) {
+        const u = i / nx * 2 - 1, off = u * half, e = Math.min(1, Math.max(0, (half - Math.abs(off)) / 2.6)), end = Math.min(1, Math.max(0, Math.min(s - ROAD_S[0], ROAD_S[1] - s) / 3));
+        map(s * U, WM.KEEP_Y + off * U, q); v.push(q.x, 0.04, q.z);
+        const near = Math.min(half, Math.abs(laneOff(q.x, q.z).off)), k = Math.min(1, near / half * 1.25 + 0.1 * Math.sin(q.x * 0.19 + q.z * 0.27) + 0.08 * Math.sin(q.x * 0.41 - q.z * 0.33) + 0.1), rut = 1 - 0.1 * Math.exp(-((Math.abs(off) - 3.2) ** 2) / 1.2);
+        tmp.copy(k < 0.5 ? c2 : c1).lerp(k < 0.5 ? c1 : c0, k < 0.5 ? k * 2 : (k - 0.5) * 1.2).lerp(c1, 0.35).multiplyScalar(rut * 0.92); c.push(tmp.r, tmp.g, tmp.b, Math.min(e, end));
+      }
+      for (let j = 0; j < rows - 1; j++) for (let i = 0; i < nx; i++) { const k = j * (nx + 1) + i; ix.push(k, k + 1, k + nx + 1, k + 1, k + nx + 2, k + nx + 1); }
+      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(v, 3)); g.setAttribute('color', new T.Float32BufferAttribute(c, 4)); g.setIndex(ix);
+      g.setAttribute('normal', new T.Float32BufferAttribute(v.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+      const m = add(new T.Mesh(g, hd.land({ a: 13, size: 4.2, edge: 1, soft: 0.6 }))); m.receiveShadow = true; m.renderOrder = 0;
+    } else {
     ribbon(LANE_HALF + 1.6, 0.03, th.road[0], 0.05);
     ribbon(LANE_HALF + 0.6, 0.05, th.road[1], 0.04);
     ribbon(LANE_HALF * 0.45, 0.06, th.road[2], 0.18);
+    }
 
     // the two territories: a patch of trodden earth with a ragged, natural edge that fades
     // into the land, and a faint grid scratched into it to show where each building goes
@@ -1843,7 +1917,7 @@
       g.setIndex(idx); g.computeVertexNormals();
       const ym = new T.MeshLambertMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
       ym.userData.grain = 'world';
-      const yard = add(new T.Mesh(g, fogify(ym)));
+      const yard = add(new T.Mesh(g, hd ? hd.land({ a: 13, size: 3.2, edge: 2, soft: 0.8 }) : fogify(ym)));
       yard.receiveShadow = true; yard.renderOrder = 1;
       // the grid: thin dark lines along the cell edges, a little fainter at the outer edge
       const gv = [], gc = [], lw = 2.2, gcol = col(th.yardLine);
@@ -1897,9 +1971,11 @@
       return out;
     };
 
+    const HO = (o) => Object.assign({ height: (x, z) => height(x, z) - 0.05 }, o);
     for (const tr of th.trees) {
       const spots = scatter(Math.round(tr.n * 1.15), tr.n * 12, LANE_HALF + 3.2, 2.5, 0.5);
       const trees = spots.map((p) => ({ x: p.x, z: p.z, s: rr(0.85, 1.4), ry: rnd() * 6, c: pick(tr.leaves) }));
+      if (hd) { hd.scatter(add, tr.kind, trees, HO({ shadow: true, sway: 0.035, wind: [0.008, 0] })); continue; }
       const bare = trees.map((t) => ({ ...t, c: null }));
       if (tr.kind === 'birch') {
         const trunk = new T.CylinderGeometry(0.14, 0.2, 4.2, 6); trunk.translate(0, 2.1, 0);
@@ -1939,40 +2015,47 @@
       if (d < LANE_HALF + 0.8 && l.s > -3 && l.s < LEN + 3 && rnd() < 0.85) continue;
       tufts.push({ x, z, s: rr(0.35, 0.7), ry: rnd() * 6, rz: rr(-0.3, 0.3), c: pick(th.tufts) });
     }
+    if (hd) {
+      const more = tufts.slice(); for (const t of tufts) for (let i = 0; i < 2; i++) { const x = t.x + rr(-0.9, 0.9), z = t.z + rr(-0.9, 0.9), l = laneOff(x, z); if (!inZone(l.s, l.off, 0.3) && !nearStream(l.s, l.off, 0.3)) more.push({ x, z, s: rr(0.4, 0.85), ry: rnd() * 6, c: pick(th.tufts) }); }
+      hd.scatter(add, 'tuft', more, HO({ sway: 0.05 }));
+    }
     const tg = new T.ConeGeometry(0.18, 1.2, 4); tg.translate(0, 0.5, 0);
-    inst(tg, windy(lit(), 0.22), tufts, false);
-    inst(new T.DodecahedronGeometry(1, 0), lit(), scatter(70, 900, LANE_HALF + 1.5, 1).map((p) => ({ ...p, s: rr(0.5, 1.6), sy: rr(0.4, 0.9), ry: rnd() * 6, c: pick(th.rocks) })), true);
+    if (!hd) inst(tg, windy(lit(), 0.22), tufts, false);
+    const rocks = scatter(70, 900, LANE_HALF + 1.5, 1).map((p) => ({ ...p, s: rr(0.5, 1.6), sy: rr(0.4, 0.9), ry: rnd() * 6, c: pick(th.rocks) }));
+    if (hd) hd.scatter(add, 'rock', rocks.map((q) => ({ ...q, sy: q.s * rr(0.8, 1.2) })), HO({ shadow: true })); else inst(new T.DodecahedronGeometry(1, 0), lit(), rocks, true);
 
     // a green forest: meadow flowers and bushes
     if (th.flowers) {
       const fl = scatter(1600, 9000, LANE_HALF + 1.0, 0.6).map((p) => ({ ...p, y: 0.25, s: rr(0.16, 0.26), ry: rnd() * 6, c: pick(th.flowers) }));
-      inst(new T.IcosahedronGeometry(1, 0), windy(new T.MeshLambertMaterial({ flatShading: true, emissive: '#222222' }), 0.5, 0.3), fl, false);
+      if (hd) hd.scatter(add, 'flower', fl.filter((_, i) => i % 3 === 0).map((f) => ({ ...f, y: 0, s: rr(0.8, 1.2) })), HO({ sway: 0 }));
+      else inst(new T.IcosahedronGeometry(1, 0), windy(new T.MeshLambertMaterial({ flatShading: true, emissive: '#222222' }), 0.5, 0.3), fl, false);
       const stems = fl.map((f) => ({ x: f.x, z: f.z, s: 1, ry: f.ry, c: null }));
       const sg = new T.CylinderGeometry(0.025, 0.025, 0.3, 3); sg.translate(0, 0.12, 0);
-      inst(sg, windy(lit('#3f7a2e'), 0.5, 0.0), stems, false);
+      if (!hd) inst(sg, windy(lit('#3f7a2e'), 0.5, 0.0), stems, false);
       const bushes = scatter(220, 3000, LANE_HALF + 2.0, 1.5).map((p) => ({ ...p, y: 0.35, s: rr(0.6, 1.1), sy: rr(0.5, 0.8), ry: rnd() * 6, c: pick(th.bushes) }));
-      inst(new T.IcosahedronGeometry(1, 0), windy(lit(), 0.05, 0.4), bushes, true);
+      if (hd) hd.scatter(add, 'bush', bushes.map((q) => ({ ...q, y: 0, sy: q.s })), HO({ shadow: true, sway: 0.03 })); else inst(new T.IcosahedronGeometry(1, 0), windy(lit(), 0.05, 0.4), bushes, true);
     }
     // the haunted land: graves, bones, glowing wisps and mushrooms
     if (th.graves) {
       const graves = scatter(160, 4000, LANE_HALF + 1.8, 1.5).map((p) => ({ ...p, s: rr(0.8, 1.2), ry: rr(-0.4, 0.4), rz: rr(-0.15, 0.15), rx: rr(-0.1, 0.1), c: pick(['#a29eae', '#8e8a9a', '#b0aab8']) }));
+      if (hd) hd.scatter(add, 'grave', graves.filter((_, i) => i % 4 !== 3).map((q) => ({ ...q, c: null, rx: 0, rz: q.rz * 0.6 })), HO({ shadow: true }));
       const slabG = new T.BoxGeometry(0.7, 0.9, 0.18); slabG.translate(0, 0.45, 0);
-      inst(slabG, lit(), graves, true);
+      if (!hd) inst(slabG, lit(), graves, true);
       const topG = new T.CylinderGeometry(0.35, 0.35, 0.18, 8); topG.rotateX(Math.PI / 2); topG.translate(0, 0.9, 0);
-      inst(topG, lit(), graves, true);
+      if (!hd) inst(topG, lit(), graves, true);
       const crossG = new T.BoxGeometry(0.1, 0.9, 0.1); crossG.translate(0, 0.45, 0);
       const crosses = scatter(70, 2000, LANE_HALF + 1.8, 1.5).map((p) => ({ ...p, s: rr(0.9, 1.3), ry: rr(-0.5, 0.5), rz: rr(-0.2, 0.2), c: '#4a3a36' }));
-      inst(crossG, lit(), crosses, true);
+      if (!hd) inst(crossG, lit(), crosses, true);
       const barG = new T.BoxGeometry(0.55, 0.1, 0.1); barG.translate(0, 0.62, 0);
-      inst(barG, lit(), crosses, true);
+      if (!hd) inst(barG, lit(), crosses, true);
       const bones = scatter(260, 4000, LANE_HALF - 2, 0.8).map((p) => ({ ...p, y: 0.1, s: 1, sx: rr(0.3, 0.6), sy: 0.08, sz: 0.08, ry: rnd() * 6, c: '#d8d0b8' }));
-      inst(new T.BoxGeometry(1, 1, 1), lit(), bones, false);
+      if (hd) hd.scatter(add, 'bones', bones.filter((_, i) => i % 3 === 0).map((q) => ({ x: q.x, z: q.z, s: rr(0.8, 1.2), ry: q.ry })), HO({ shadow: true })); else inst(new T.BoxGeometry(1, 1, 1), lit(), bones, false);
       const skulls = scatter(60, 2000, LANE_HALF + 0.5, 0.8).map((p) => ({ ...p, y: 0.18, s: rr(0.2, 0.3), ry: rnd() * 6, c: '#e6dfc8' }));
-      inst(new T.IcosahedronGeometry(1, 1), lit(), skulls, false);
+      if (!hd) inst(new T.IcosahedronGeometry(1, 1), lit(), skulls, false);
       // glowing things: unlit, so they shine in the gloom
       const glow = new T.MeshBasicMaterial({ toneMapped: false }); glow.userData.bloom = true;
       const shrooms = scatter(240, 4000, LANE_HALF + 1.2, 1).map((p) => ({ ...p, y: 0.18, s: rr(0.2, 0.34), sy: rr(0.12, 0.2), ry: rnd() * 6, c: pick(th.wisps) }));
-      inst(new T.SphereGeometry(1, 8, 4, 0, TAU, 0, Math.PI / 2), glow, shrooms, false);
+      if (hd) hd.scatter(add, 'shroom', shrooms.map((q) => ({ x: q.x, z: q.z, s: q.s * 4.5, ry: q.ry, c: q.c })), HO({})); else inst(new T.SphereGeometry(1, 8, 4, 0, TAU, 0, Math.PI / 2), glow, shrooms, false);
       const wisps = scatter(90, 3000, LANE_HALF + 3, 2).map((p) => ({ ...p, y: rr(1.2, 3.5), s: rr(0.16, 0.26), c: pick(th.wisps) }));
       inst(new T.IcosahedronGeometry(1, 0), glow.clone(), wisps, false);
       inst(new T.IcosahedronGeometry(1, 1), new T.MeshBasicMaterial({ transparent: true, opacity: 0.25, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false }), wisps.map((w) => ({ ...w, s: w.s * 3.2 })), false);
@@ -2041,8 +2124,10 @@
         else stones.push({ x: o.x, z: o.z, s: rr(0.25, 0.5), sy: rr(0.3, 0.5), ry: rnd() * 6, c: pick(th.rocks) });
       }
       const rg = new T.ConeGeometry(0.07, 1.4, 3); rg.translate(0, 0.6, 0);
+      if (hd) { hd.scatter(add, 'reed', reeds, HO({ sway: 0.05 })); hd.scatter(add, 'rock', stones.map((q) => ({ ...q, sy: q.s * 0.9 })), HO({ shadow: true })); } else {
       inst(rg, windy(lit(), 0.25), reeds, false);
       inst(new T.DodecahedronGeometry(1, 0), lit(), stones, true);
+      }
     }
     // stone pillars along the road
     const pil = [];
@@ -2051,6 +2136,11 @@
       map(s * U, WM.KEEP_Y + side * (LANE_HALF + 2.4) * U, o);
       const h = rr(2.4, 3.8);
       for (const [w, y, hh] of [[1.4, 0, 0.5], [1.0, 0.5, h], [1.3, h + 0.5, 0.42], [0.9, h + 0.92, 0.36]]) pil.push({ x: o.x, z: o.z, y: y + hh / 2, sx: w, sy: hh, sz: w, ry: s, c: th.pillar });
+    }
+    if (hd) {
+      const ps = pil.filter((_, i) => i % 4 === 0); ps.forEach((q, i) => { q.s = 1; q.i = i; });
+      hd.scatter(add, 'pillar', ps.filter((q) => q.i % 3 !== 1).map((q) => ({ x: q.x, z: q.z, s: 1, ry: q.ry, c: null })), HO({ shadow: true })); hd.scatter(add, 'stub', ps.filter((q) => q.i % 3 === 1).map((q) => ({ x: q.x, z: q.z, s: 1, ry: q.ry, c: null })), HO({ shadow: true }));
+      return;
     }
     const pm = add(new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), fogify(lit()), pil.length)), ob = new T.Object3D();
     pil.forEach((it, i) => { ob.position.set(it.x, it.y, it.z); ob.rotation.set(0, it.ry, 0); ob.scale.set(it.sx, it.sy, it.sz); ob.updateMatrix(); pm.setMatrixAt(i, ob.matrix); pm.setColorAt(i, col(it.c)); });
@@ -2104,6 +2194,11 @@
     R3.ready = true;
     applyGfx();
     if (WM.Detail && WM.Detail.mode) WM.Detail.load(T, scene, fogify).catch((e) => console.warn('detailed soldiers', e));
+    if (WM.World && WM.Detail.mode) {
+      // the land is laid again once its surfaces have arrived
+      WM.World.onset = (set) => { if (set === 'scenery') buildTerrain(); };
+      WM.World.load(T, scene, fogify).then(() => WM.World.want('scenery')).catch((e) => console.warn('detailed world', e));
+    }
   }
 
   // ---- camera ---------------------------------------------------------------------------
@@ -2382,14 +2477,15 @@
       const age = rt - r.t0, k = r.big ? 2 : 1;
       if (age < 0.9) {
         const m = buildingModel(r.type, r.fac), q = age / 0.9;
-        drawModel(m, p.x, -q * q * 1.2, p.z, 0, 1, r.side, { t: rt, sy: Math.max(0.05, (1 - q * q)) * (1 + LV_TALL * (r.lv - 1)) });
+        const sy = Math.max(0.05, (1 - q * q)) * (1 + LV_TALL * (r.lv - 1));
+        if (!drawWorld(r.fac, r.type, p.x, -q * q * 1.2, p.z, 0, sy, r.side)) drawModel(m, p.x, -q * q * 1.2, p.z, 0, 1, r.side, { t: rt, sy });
         for (let i = 0; i < 10 * k; i++) {
           const a = hsh(r.id, i) * TAU, d = (0.6 + q * 1.6) * k * (0.6 + hsh(r.id, i + 5) * 0.6), sz = (0.5 + q) * k * 0.6 * (1 - q * 0.5);
           prim('sph', 'amb', p.x + Math.cos(a) * d, 0.4 + q * 0.8 + hsh(r.id, i + 9) * 0.6, p.z + Math.sin(a) * d, sz, sz * 0.8, sz, a, col('#a89a86'));
         }
       }
       const g = Math.min(1, age / 0.6);
-      drawModel(ruinModel(r.fac, r.big), p.x, 0, p.z, hsh(r.id, 3) * 0.6, 1, r.side, { t: rt, sy: g });
+      if (!drawWorld(r.fac, r.big ? 'ruin_big' : 'ruin', p.x, 0, p.z, hsh(r.id, 3) * 0.6, g, r.side)) drawModel(ruinModel(r.fac, r.big), p.x, 0, p.z, hsh(r.id, 3) * 0.6, 1, r.side, { t: rt, sy: g });
       const n = Math.round((age < 14 ? 5 - age * 0.25 : 1.5) * (r.big ? 1.6 : 1));
       if (n > 0) smoke(p.x, p.z, 0.4, r.id + 0.5, n, 1.1 * k, 0.5, rt);
     }
@@ -2407,8 +2503,9 @@
       const building = b.state === 'constructing';
       const lv = b.type === 'keep' ? 1 : Math.min(3, b.level || 1), tall = 1 + LV_TALL * (lv - 1);
       // no white hit flash on buildings: damage shows as smoke and fire instead
-      drawModel(model, p.x, 0, p.z, 0, 1, b.side, { t: rt, sy: (building ? Math.max(0.08, b.progress) : 1) * tall, roll: rt * 1.5 });
-      if (!building && lv > 1) drawModel(levelModel(b.type, fac, lv), p.x, 0, p.z, 0, 1, b.side, { t: rt, sy: tall });
+      const bsy = (building ? Math.max(0.08, b.progress) : 1) * tall;
+      if (!drawWorld(fac, b.type, p.x, 0, p.z, 0, bsy, b.side)) drawModel(model, p.x, 0, p.z, 0, 1, b.side, { t: rt, sy: bsy, roll: rt * 1.5 });
+      if (!building && lv > 1 && !drawWorld(fac, 'level' + lv, p.x, 0, p.z, 0, tall, b.side)) drawModel(levelModel(b.type, fac, lv), p.x, 0, p.z, 0, 1, b.side, { t: rt, sy: tall });
       if (!building) damageFx(b, p.x, p.z, model.top * tall, rt);
       if (b.hitFlash > 0.1 && !hitSeen.has(b)) {
         hitSeen.add(b);
@@ -2450,7 +2547,7 @@
         const ok = game.canPlaceKeep(me, c.col, c.row);
         map(WM.ZONE_X[me] + (c.col + 1) * WM.CELL, WM.ZONE_TOP + (c.row + 1) * WM.CELL, p);
         prim('box', 'lit', p.x, 0.2, p.z, 4.7, 0.06, 4.7, 0, ok ? TINT_OK : TINT_BAD);
-        drawModel(buildingModel('keep', game.sides[me].faction), p.x, 0, p.z, 0, 1, me, { t: rt, tint: ok ? TINT_OK : TINT_BAD });
+        if (!drawWorld(game.sides[me].faction, 'keep', p.x, 0, p.z, 0, 1, me, ok ? TINT_OK : TINT_BAD)) drawModel(buildingModel('keep', game.sides[me].faction), p.x, 0, p.z, 0, 1, me, { t: rt, tint: ok ? TINT_OK : TINT_BAD });
       }
     }
     if (ui.placing && ui.placing !== 'keep' && ui.hover) {
@@ -2459,7 +2556,7 @@
         const cc = WM.cellCenter(me, cell.col, cell.row), ok = game.canPlace(me, ui.placing, cell.col, cell.row);
         map(cc.x, cc.y, p);
         prim('box', 'lit', p.x, 0.2, p.z, 2.3, 0.06, 2.3, 0, ok ? TINT_OK : TINT_BAD);
-        drawModel(buildingModel(ui.placing, game.sides[me].faction), p.x, 0, p.z, 0, 1, me, { t: rt, tint: ok ? TINT_OK : TINT_BAD });
+        if (!drawWorld(game.sides[me].faction, ui.placing, p.x, 0, p.z, 0, 1, me, ok ? TINT_OK : TINT_BAD)) drawModel(buildingModel(ui.placing, game.sides[me].faction), p.x, 0, p.z, 0, 1, me, { t: rt, tint: ok ? TINT_OK : TINT_BAD });
       }
     }
 
@@ -2577,7 +2674,13 @@
       const base = yawAt(pr.x);
       const ang = pr.angle != null ? pr.angle : Math.atan2(pr.ty - pr.y, pr.tx - pr.x);
       const yaw = base - ang; // logical angle measured from the path direction
-      if (pr.type === 'arrow') {
+      if (hdOn() && (pr.type === 'fire' || pr.type === 'holy' || pr.type === 'plague')) {
+        // a ball of fire or light with a tail that lags behind it
+        const c = pr.type === 'fire' ? FIRE[0] : pr.type === 'holy' ? { r: 1, g: 0.62, b: 0.14 } : { r: 0.1, g: 0.7, b: 0.05 }, h = pr.type === 'fire' ? FIRE[2] : pr.type === 'holy' ? WHITE1 : { r: 0.5, g: 1, b: 0.25 }, X = Math.cos(yaw), Z = -Math.sin(yaw), W3 = WM.World;
+        W3.fx(0, p.x, 1.4, p.z, 1.25, c, 0.6, 0, true); W3.burn(7, p.x, 1.4, p.z, 0.55, c, 1, t * 9); W3.fx(7, p.x, 1.4, p.z, 0.34, h, 1, -t * 7, true);
+        for (let i = 1; i < 6; i++) W3.burn(7, p.x - X * i * 0.24, 1.4 + Math.sin(t * 21 + i * 2) * 0.05, p.z - Z * i * 0.24, 0.44 - i * 0.06, i < 2 ? h : c, 0.8 - i * 0.13, t * 6 + i);
+        if (Math.random() < fdt0 * 40 * FXK) spawn(0, 'spark', p.x, 1.4, p.z, (Math.random() - 0.5) * 0.9, 0.5, (Math.random() - 0.5) * 0.9, 0.4, 0.1, h, 1);
+      } else if (pr.type === 'arrow') {
         prim('box', 'lit', p.x, 1.4, p.z, 0.8, 0.05, 0.05, yaw, col('#3a2a1a'));
         prim('box', 'add', p.x - Math.cos(yaw) * 0.9, 1.4, p.z + Math.sin(yaw) * 0.9, 1.4, 0.03, 0.03, yaw, null, 0.25, 0.23, 0.2);
       } else if (pr.type === 'fire') {
@@ -2624,16 +2727,19 @@
         const spell = e.plague || e.fire, sz = spell ? 0.42 : 1;
         if (!fxSeen.has(e)) { fxSeen.add(e); explode(p.x, p.z, spell ? e.r / U : Math.max(0.6, e.r / U), e.plague ? 'plague' : e.fire ? 'fire' : 'rock'); if (!spell && e.r / U > 1.5) shake = Math.max(shake, 0.25); }
         const r = (e.r / U) * sz * (0.5 + 0.7 * k) * 1.2, f = (1 - k) * (spell ? 0.75 : 1);
+        if (hdOn()) continue; // drawn by explodeSoft
         if (e.plague) prim('sph', 'add', p.x, 0.4, p.z, r * 2, r * 1.2, r * 2, 0, null, 0.3 * f, 0.8 * f, 0.2 * f);
         else if (e.fire) prim('sph', 'add', p.x, 0.4, p.z, r * 2, r * 1.2, r * 2, 0, null, 1.0 * f, 0.45 * f, 0.1 * f);
         else prim('sph', 'add', p.x, 0.4, p.z, r * 2, r, r * 2, 0, null, 0.45 * f, 0.4 * f, 0.32 * f);
         if (!spell) for (let i = 0; i < 5; i++) { const a = i * 1.3 + e.r; prim('gem', 'lit', p.x + Math.cos(a) * r * 0.8, 0.3 + k * 1.6, p.z + Math.sin(a) * r * 0.5, r * 0.4 * f, r * 0.4 * f, r * 0.4 * f, a, col('#6a645c')); }
       } else if (e.type === 'spark') {
         const c = col(e.color || '#ffffff'), f = 1 - k, s = 0.25 + k * 0.5;
+        if (hdOn()) { WM.World.fx(6, p.x, 1.25, p.z, 0.42 + k * 0.35, c, f, hash(e.x) * 6, true); if (!fxSeen.has(e)) { fxSeen.add(e); sparks(p.x, 1.2, p.z, 3, c, 2.4); } continue; }
         prim('oct', 'add', p.x, 1.2, p.z, s, s, s, k * 4, null, c.r * f, c.g * f, c.b * f);
       } else if (e.type === 'counter') {
         // strong-against hit: a gold star that bursts and spins, brighter than a plain spark
         const f = 1 - k, s = 0.35 + k * 0.9;
+        if (hdOn()) { WM.World.fx(6, p.x, 1.35, p.z, 0.75 + k * 0.7, FIRE[1], f, k * 1.5, true); WM.World.fx(6, p.x, 1.35, p.z, 0.4 + k * 0.4, WHITE1, f, -k * 2, true); if (!fxSeen.has(e)) { fxSeen.add(e); sparks(p.x, 1.3, p.z, 8, FIRE[1], 3.4); } continue; }
         prim('oct', 'add', p.x, 1.3, p.z, s, s * 1.3, s, k * 5, null, 1.0 * f, 0.7 * f, 0.15 * f);
         for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + k * 2; prim('box', 'add', p.x + Math.cos(a) * s * 0.9, 1.3, p.z + Math.sin(a) * s * 0.9, s * 0.9, 0.06, 0.06, -a, null, 1.0 * f, 0.8 * f, 0.3 * f); }
       } else if (e.type === 'spell') {
@@ -2656,6 +2762,7 @@
     for (let i = soft.nd; i < soft.decals.length; i++) soft.decals[i].visible = false;
     for (let i = soft.np; i < soft.puffs.length; i++) soft.puffs[i].visible = false;
     stepFx(fdt0);
+    if (hdOn()) { WM.World.fxEnd(); for (const sd of game.sides) WM.World.want(sd.faction); }
     if (!R3.noAmbience) ambience(rt);
     endPools();
     if (R3.q === 'high' && post) renderPost(W, H);
