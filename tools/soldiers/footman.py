@@ -1,5 +1,5 @@
 # The kingdom's footman: helmet, mail, a surcoat in the army's colour, sword and kite shield.
-from common import *
+from paint import *
 J.update({'hips':(0,.95,0),'chest':(0,1.1,0),'head':(0,1.53,0),
  'uaL':(0,1.42,-.27),'faL':(0,1.13,-.305),'uaR':(0,1.42,.27),'faR':(0,1.13,.305),
  'thL':(0,.93,-.11),'shL':(.01,.52,-.125),'ftL':(-.02,.1,-.13),'thR':(0,.93,.11),'shR':(.01,.52,.125),'ftR':(-.02,.1,.13),
@@ -61,9 +61,9 @@ for i,f in enumerate(ph):
     x=x+.007*g(-.063,0,.007,.022)+.008*g(-.077,0,.008,.018)-.004*g(-.07,0,.0035,.022) # lips
     x=x+.013*g(-.112,0,.018,.022)                               # chin
     H[i]=np.stack([x,yy,z],1)+hc
-add('face',H,'skin','head',lambda p,P:p-hc,dens=1.7)
+add('face',H,'skin','head',lambda p,P:p-hc,dens=1.7,kind='face')
 for sd in (-1,1):
-    add('eye%d'%sd,loft([(0,-.0125,0,.001,.001),(0,-.009,0,.009,.009),(0,0,0,.0125,.0125),(0,.009,0,.009,.009),(0,.0125,0,.001,.001)],10)+np.array([.103,1.676,.035*sd]),'eye','head',radial(),dens=2)
+    add('eye%d'%sd,loft([(0,-.0125,0,.001,.001),(0,-.009,0,.009,.009),(0,0,0,.0125,.0125),(0,.009,0,.009,.009),(0,.0125,0,.001,.001)],10)+np.array([.103,1.676,.035*sd]),'eye:#3a5a78','head',radial(),dens=2)
 # mail aventail: open at the face, over the shoulders
 R=[]; 
 for y,rx,rz,cx,op in [(1.735,.122,.107,-.004,.62),(1.68,.124,.11,-.006,.66),(1.62,.122,.108,-.006,.66),(1.565,.116,.102,-.002,.5),(1.545,.116,.105,.002,.16),(1.52,.125,.122,.002,.0),(1.475,.155,.175,0,.0),(1.435,.186,.224,0,.0),(1.395,.202,.248,0,.0)]:
@@ -132,7 +132,7 @@ def shp(a,b,off):  # a: -1..1 across, b: 0 top .. 1 tip
     hw=.235*(np.sqrt(np.clip(1-((np.clip(b,.32,1)-.32)/.68)**2.1,0,1))*.985+.015*(1-b))*1.0
     y=.27-b*.68+.018*(1-abs(a)**2)*(b<.02)
     return sc+np.array([a*hw,y,.055*(a*hw/.235)**2-off+.02*(b-.4)**2])
-for nm,off,m in (('shF',.016,'shield'),('shB',-.0,'wood')):
+for nm,off,m in (('shF',.016,'kite'),('shB',-.0,'wood')):
     add(nm,[[shp(a,b,off) for a in np.linspace(-1,1,nw)] for b in np.linspace(0,1,nh)],m,'shield',(lambda p,P:np.tile([0,0,-1.],(len(p),1))) if nm=='shF' else (lambda p,P:np.tile([0,0,1.],(len(p),1))),dens=1.15 if nm=='shF' else .6)
 rim=[]
 edge=[(a,0.0) for a in np.linspace(-1,1,9)[:-1]]+[(1,b) for b in np.linspace(0,1,17)]+[(-1,b) for b in np.linspace(1,0,17)[1:]]
@@ -141,28 +141,4 @@ for i in range(len(E)):
     o=E[i]-np.array([sc[0],sc[1]-.02,E[i][2]]); o/=np.linalg.norm(o); z=np.array([0,0,1.]); rim.append([E[i]+o*.011*np.cos(q)+z*.017*np.sin(q) for q in np.linspace(0,2*np.pi,7)])
 add('rim',rim,'steel','shield',radial(),riv='rim')
 
-# ---- paint -------------------------------------------------------------------------------------------------
-def paint_skin(q,s,t,a,b,A,p,k,n1,n2,n3,grime,low):
-    H=np.zeros(a.shape); rough=np.full(a.shape,.8); met=np.zeros(a.shape); mk=np.zeros(a.shape)
-    P_=q-hc; X,Y,Z=P_[...,0],P_[...,1],np.abs(P_[...,2]); c=np.ones(a.shape+(3,))*hexc('#c98f6b')*(.9+.2*n1)[...,None]
-    G=lambda y0,z0,sy,sz:np.exp(-((Y-y0)/sy)**2-((Z-z0)/sz)**2)*(X>0)
-    c=lerp(c,hexc('#b5654a'),np.clip(.6*G(-.03,.045,.022,.022)+.55*G(-.022,0,.014,.016),0,1)); c=lerp(c,hexc('#8c4b3c'),np.clip(G(-.07,0,.009,.024),0,1)*.75)
-    br=ss(.45,.7,G(.036,.034,.007,.02)); beard=ss(-.035,-.05,Y)*(X>-.02)*(1-ss(.35,.6,G(-.07,0,.006,.02))); mus=ss(.3,.6,G(-.05,.012,.007,.026)); hr=np.clip(np.maximum(np.maximum(br,beard*.92),mus),0,1)
-    hb=noise(q*np.array([1,.25,1.]),420); c=lerp(c,hexc('#5a3a22')*(.55+.9*hb)[...,None],hr); H+=hr*(hb*.002+.0015); c=lerp(c,hexc('#5e3526'),np.clip(G(.012,.036,.011,.02),0,1)*.45); rough=.55+.3*hr; c=c*(1-.3*grime)[...,None]
-    return c,H,rough,met,mk
-def paint_eye(q,s,t,a,b,A,p,k,n1,n2,n3,grime,low):
-    H=np.zeros(a.shape); rough=np.full(a.shape,.8); met=np.zeros(a.shape); mk=np.zeros(a.shape)
-    d=q-q.mean((0,1)); r=np.hypot(d[...,1],d[...,2]); c=np.ones(a.shape+(3,))*hexc('#e8e0d6'); ir=(r<.0062)&(d[...,0]>0); c[ir]=hexc('#3a5a78'); c[(r<.003)&(d[...,0]>0)]=.03; rough[:]=.2
-    return c,H,rough,met,mk
-def paint_shield(q,s,t,a,b,A,p,k,n1,n2,n3,grime,low):
-    H=np.zeros(a.shape); rough=np.full(a.shape,.8); met=np.zeros(a.shape); mk=np.zeros(a.shape)
-    X=q[...,0]-sc[0]; Y=q[...,1]-sc[1]; gr=noise(q*np.array([1,.08,1.]),120); wear=ss(.62,.72,fbm(q+2,24))*.7
-    c=np.ones(a.shape+(3,))*(.78+.16*(gr-.5)+.2*(n1-.5))[...,None]; mk[:]=1; H+=gr*.0009+.0012*(1-wear)
-    hw=.235*np.sqrt(np.clip(1-((np.clip((.27-Y)/.68,.32,1)-.32)/.68)**2.1,0,1)); e=np.minimum(hw-np.abs(X),.27-Y)
-    gd=np.maximum(ss(.030,.027,np.abs(e-.045)*1.0+.017),gaussian_filter(tower(X,Y-.02,.27),1.2)); gd=gd*(1-wear*.7)
-    c=lerp(c,hexc('#d6aa4c')*(.75+.5*n2)[...,None],gd); mk=mk*(1-gd); met=gd*.6; rough=.55+0*n1-.15*gd
-    c=lerp(c,hexc('#6b4c30')*(.7+.6*gr)[...,None],wear*.75); mk=mk*(1-wear*.75); 
-    ct=ss(.012,.0,np.abs(X*.8+Y*.6-.06+.01*(n2-.5)))*(np.abs(X*.6-Y*.8)<.09); ct=np.maximum(ct,ss(.01,.0,np.abs(X*.95-Y*.3+.09))*(np.abs(Y+.08)<.07)); H-=ct*.003; c=lerp(c,hexc('#4a3423'),ct*.8); mk=mk*(1-ct*.8)
-    c=c*(1-.4*grime)[...,None]
-    return c,H,rough,met,mk
-finish('footman',dict(skin=paint_skin,eye=paint_eye,shield=paint_shield),dict(blade_y=gy,strap=1.02))
+finish('footman',PAINT,dict(blade_y=gy,strap=1.02,head=hc,sc=sc,grip=gx))

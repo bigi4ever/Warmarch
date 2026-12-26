@@ -2521,6 +2521,7 @@
         const mend = mended.has(u) ? 0.55 * Math.max(0, Math.sin(Math.min(1, (t - mended.get(u) + 0.12) / 1.5) * Math.PI)) : 0;
         const ti = u.frozen > 0 ? [0.3, 0.62, 1, 0.75 * Math.min(1, u.frozen * 3)] : mend ? [0.25, 1, 0.4, mend] : u.hitFlash > 0 ? [1, 0.25, 0.2, 0.3] : null;
         drawDetail(u.type, d.x, lift + riseY, d.z, d.yaw, sc, u.side, ti, { walk: d.walk, ph: d.ph, t: u.anim, sw: d.hit, cd: u.cd, ready: !u.moving && !!u.target });
+        if ((u.level || 1) >= 2) { const y = lift + riseY + (WM.Detail.top(u.type) + 0.05 * Math.sin(u.anim * 3)) * sc, g = (u.level > 2 ? 0.2 : 0.15) * sc; prim('gem', 'glow', d.x, y, d.z, g, g * 1.2, g, rt, col('#ffd76a')); }
       } else drawModel(model, d.x, lift + riseY, d.z, d.yaw + riseT, sc, u.side, { walk: d.walk, ph: d.ph, atk: u.attackAnim ? u.attackAnim / 0.18 : 0, t: u.anim, flash: u.hitFlash > 0, ice: u.frozen > 0 ? 0.78 * Math.min(1, u.frozen * 3) : 0, mend: mended.has(u) ? 0.7 * Math.max(0, Math.sin(Math.min(1, (t - mended.get(u) + 0.12) / 1.5) * Math.PI)) : 0, roll: d.ph * 6, fall: lean, bank: model.fly ? bank * 2.5 : bank });
       // frozen: shards of ice around the feet, and a cold glint
       if (u.frozen > 0) {
@@ -2564,7 +2565,9 @@
       if (yaw == null) yaw = s === 0 ? 0 : Math.PI;
       bd.yaw3 = yaw; bd.lx3 = bd.x; bd.ly3 = bd.y;
       const swing = bd.task && bd.task.state === 'constructing' && !moving ? (Math.sin(rt * 9) * 0.5 + 0.5) : 0;
-      drawModel(builderModel(game.sides[s].faction), p.x, 0, p.z, yaw, 1.15, s, { walk: moving ? 1 : 0, ph: rt, atk: swing, t: rt });
+      const wk = 'worker_' + game.sides[s].faction[0];
+      if (R3.q !== 'low' && WM.Detail && WM.Detail.has(wk)) { const q = (rt * 1.3) % 1; drawDetail(wk, p.x, 0, p.z, yaw, 1.15, s, null, { walk: moving ? 1 : 0, ph: rt * 0.75, t: rt, sw: swing ? q * 0.77 : 9, cd: swing && q > 0.75 ? (1 - q) * 1.2 : 9, ready: !!swing }); }
+      else drawModel(builderModel(game.sides[s].faction), p.x, 0, p.z, yaw, 1.15, s, { walk: moving ? 1 : 0, ph: rt, atk: swing, t: rt });
     }
 
     // projectiles
