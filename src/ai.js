@@ -94,6 +94,8 @@
         const vs = WM.COUNTERS[WM.ROLES[t]] || {};
         for (const r in vs) w[t] += (kinds[r] || 0) * (vs[r] - 1) * 0.3;
       }
+      // hand weapons and siege cannot reach flyers: enough of the army has to shoot
+      if (kinds.flyer) for (const t of ['range', 'magetower', 'aerie']) if (w[t]) w[t] += kinds.flyer * 0.35;
       // variety: each building of a kind it already has makes another of that kind less likely,
       // a kind it has none of yet is more likely, and its two favourites are liked twice as much
       for (const t of Object.keys(w)) {

@@ -135,6 +135,9 @@ WM.COUNTERS = {
   siege:    {},
 };
 for (const f of Object.values(WM.FACTIONS)) for (const [b, u] of Object.entries(f.units)) { WM.UNITS[u].role = WM.ROLES[b]; WM.UNITS[u].vs = WM.COUNTERS[WM.ROLES[b]]; }
+// who can hit a flyer: other flyers, and everyone who shoots arrows, axes or spells. Not hand weapons, not siege stones.
+// (Towers, the keep and the player's spells can too.) Flyers themselves can hit everything.
+for (const u of Object.values(WM.UNITS)) u.air = !!(u.flying || (u.proj && u.proj !== 'rock' && u.proj !== 'corpse'));
 WM.PLAGUE_TIME = 4; // seconds a burn or plague lasts (refreshed by new hits)
 WM.RAISE_TIME = 1.8;    // seconds a raised skeleton takes to climb out of the ground
 WM.unitFor = (fac, type) => (WM.FACTIONS[fac] || WM.FACTIONS.kingdom).units[type] || (WM.BUILDINGS[type] && WM.BUILDINGS[type].unit);

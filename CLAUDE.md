@@ -66,6 +66,10 @@ An original browser lane-battle base-builder.
 - Things out of the camera's sight are skipped (`R3.sees`). `R3._gl()` gives the renderer, to count triangles: about 2.7 million on high for 120 soldiers and 34 buildings (1 million in the plain look).
 - Seen from above a soldier must still read as its army's colour: hence the dyed mantles. The road stays plain for the same reason.
 
+## Who can hit a flyer (the owner's rule)
+- Only arrows, thrown axes, spells (casters, healers, necromancers and the player's own), towers, the keep and other flyers. Hand weapons and siege stones cannot, not even with a splash. Flyers hit everything. `air` on each entry of `WM.UNITS` says so (worked out in `src/config.js`); `findTarget` and `splash` in `src/game.js` obey it. The computer builds more shooters when the enemy has flyers.
+- Measured: a side that builds almost only flyers still loses most battles, so their numbers were left as they were.
+
 ## Battle feel
 - `R3.timeScale` slows the 3D effects (not the simulation). `R3.bigShake(k)` shakes the camera. `R3.lastFall` is the last building that fell.
 - When a battle ends, `finish()` starts the finale: slow motion and a shake, then `tickFinale` glides the camera to the last fallen building. The end screen opens 2.4 s later.

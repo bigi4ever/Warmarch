@@ -202,6 +202,7 @@
       const bad = Object.entries(WM.COUNTERS).filter(([, c]) => c[role]).map(([r, c]) => `\u2068${WM.t('role_' + r)} ×${c[role]}\u2069`);
       if (good.length) h += `<div class="ic-good">💪 ${WM.t('strongVs')}: ${good.join(', ')}</div>`;
       if (bad.length) h += `<div class="ic-bad">⚠️ ${WM.t('weakVs')}: ${bad.join(', ')}</div>`;
+      if (u.flying) h += `<div class="ic-good">🪽 ${WM.t('onlyShots')}</div>`; else if (!u.air) h += `<div class="ic-bad">🪽 ${WM.t('noAir')}</div>`;
       if (ROLE_KEY[role]) h += `<div class="ic-note">${WM.bDesc(ROLE_KEY[role], fac)}</div>`;
     } else if (key === 'keep') {
       h += `<h4>${side === me() ? WM.t('yourKeep') : WM.t('enemyKeep')}</h4><div class="ic-stats">${stat('❤️', Math.ceil(b.hp) + '/' + b.maxHp)}</div><div class="ic-note">${WM.t('keepHelp')}</div>`;

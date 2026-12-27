@@ -522,7 +522,7 @@
       const aggro = Math.max(d.range + 60, 190);
       let best = null, bestScore = Infinity;
       for (const e of this.units) {
-        if (e.side === u.side || e.hp <= 0) continue;
+        if (e.side === u.side || e.hp <= 0 || (!d.air && WM.UNITS[e.type].flying)) continue; // out of reach in the air
         const dd = this.edgeDist(u, e);
         if (dd < aggro && dd < bestScore) { bestScore = dd; best = e; }
       }
@@ -711,6 +711,7 @@
       for (const u of this.units) {
         // rising > 0: a skeleton this very blow just raised from a corpse; it is not hit again
         if (u.side === side || u.hp <= 0 || u === main || u.rising > 0) continue;
+        if (by && !WM.UNITS[by].air && WM.UNITS[u.type].flying) continue; // a stone bursts on the ground
         if (hyp(u.x - x, u.y - y) < r + u.radius) this.damage(u, dmg * 0.6, side, 1, fxS, by);
       }
       for (const b of this.buildings) {

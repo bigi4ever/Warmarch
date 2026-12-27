@@ -2691,33 +2691,35 @@
     for (const pr of game.projectiles) {
       if (fogOn && pr.side !== me && !game.isVisible(pr.x, pr.y)) continue;
       map(pr.x, pr.y, p);
+      // a shot at a flyer climbs to its height
+      const tg = pr.target, H = 1.4 + (tg && tg.kind === 'unit' && WM.UNITS[tg.type].flying ? 2.1 * Math.max(0, Math.min(1, 1 - Math.hypot(pr.tx - pr.x, pr.ty - pr.y) / (Math.hypot(pr.tx - pr.sx, pr.ty - pr.sy) || 1))) : 0);
       const base = yawAt(pr.x);
       const ang = pr.angle != null ? pr.angle : Math.atan2(pr.ty - pr.y, pr.tx - pr.x);
       const yaw = base - ang; // logical angle measured from the path direction
       if (hdOn() && (pr.type === 'fire' || pr.type === 'holy' || pr.type === 'plague')) {
         // a ball of fire or light with a tail that lags behind it
         const c = pr.type === 'fire' ? FIRE[0] : pr.type === 'holy' ? { r: 1, g: 0.62, b: 0.14 } : { r: 0.1, g: 0.7, b: 0.05 }, h = pr.type === 'fire' ? FIRE[2] : pr.type === 'holy' ? WHITE1 : { r: 0.5, g: 1, b: 0.25 }, X = Math.cos(yaw), Z = -Math.sin(yaw), W3 = WM.World;
-        W3.fx(0, p.x, 1.4, p.z, 1.25, c, 0.6, 0, true); W3.burn(7, p.x, 1.4, p.z, 0.55, c, 1, t * 9); W3.fx(7, p.x, 1.4, p.z, 0.34, h, 1, -t * 7, true);
-        for (let i = 1; i < 6; i++) W3.burn(7, p.x - X * i * 0.24, 1.4 + Math.sin(t * 21 + i * 2) * 0.05, p.z - Z * i * 0.24, 0.44 - i * 0.06, i < 2 ? h : c, 0.8 - i * 0.13, t * 6 + i);
-        if (Math.random() < fdt0 * 40 * FXK) spawn(0, 'spark', p.x, 1.4, p.z, (Math.random() - 0.5) * 0.9, 0.5, (Math.random() - 0.5) * 0.9, 0.4, 0.1, h, 1);
+        W3.fx(0, p.x, H, p.z, 1.25, c, 0.6, 0, true); W3.burn(7, p.x, H, p.z, 0.55, c, 1, t * 9); W3.fx(7, p.x, H, p.z, 0.34, h, 1, -t * 7, true);
+        for (let i = 1; i < 6; i++) W3.burn(7, p.x - X * i * 0.24, H + Math.sin(t * 21 + i * 2) * 0.05, p.z - Z * i * 0.24, 0.44 - i * 0.06, i < 2 ? h : c, 0.8 - i * 0.13, t * 6 + i);
+        if (Math.random() < fdt0 * 40 * FXK) spawn(0, 'spark', p.x, H, p.z, (Math.random() - 0.5) * 0.9, 0.5, (Math.random() - 0.5) * 0.9, 0.4, 0.1, h, 1);
       } else if (pr.type === 'arrow') {
-        prim('box', 'lit', p.x, 1.4, p.z, 0.8, 0.05, 0.05, yaw, col('#3a2a1a'));
-        prim('box', 'add', p.x - Math.cos(yaw) * 0.9, 1.4, p.z + Math.sin(yaw) * 0.9, 1.4, 0.03, 0.03, yaw, null, 0.25, 0.23, 0.2);
+        prim('box', 'lit', p.x, H, p.z, 0.8, 0.05, 0.05, yaw, col('#3a2a1a'));
+        prim('box', 'add', p.x - Math.cos(yaw) * 0.9, H, p.z + Math.sin(yaw) * 0.9, 1.4, 0.03, 0.03, yaw, null, 0.25, 0.23, 0.2);
       } else if (pr.type === 'fire') {
-        prim('sph', 'glow', p.x, 1.4, p.z, 0.35, 0.35, 0.35, yaw, col('#ffd27a'));
-        prim('sph', 'add', p.x, 1.4, p.z, 0.8, 0.6, 0.6, yaw, null, 0.9, 0.35, 0.05);
+        prim('sph', 'glow', p.x, H, p.z, 0.35, 0.35, 0.35, yaw, col('#ffd27a'));
+        prim('sph', 'add', p.x, H, p.z, 0.8, 0.6, 0.6, yaw, null, 0.9, 0.35, 0.05);
         // a tail of embers
-        if (Math.random() < fdt0 * 40 * FXK) spawn('gem', 'glow', p.x + (Math.random() - 0.5) * 0.2, 1.4 + (Math.random() - 0.5) * 0.2, p.z + (Math.random() - 0.5) * 0.2, (Math.random() - 0.5) * 0.6, 0.6, (Math.random() - 0.5) * 0.6, 0.35, 0.12, col(Math.random() < 0.5 ? '#ff8a2a' : '#ffd24a'), -0.5);
+        if (Math.random() < fdt0 * 40 * FXK) spawn('gem', 'glow', p.x + (Math.random() - 0.5) * 0.2, H + (Math.random() - 0.5) * 0.2, p.z + (Math.random() - 0.5) * 0.2, (Math.random() - 0.5) * 0.6, 0.6, (Math.random() - 0.5) * 0.6, 0.35, 0.12, col(Math.random() < 0.5 ? '#ff8a2a' : '#ffd24a'), -0.5);
       } else if (pr.type === 'holy') {
-        prim('sph', 'glow', p.x, 1.4, p.z, 0.25, 0.25, 0.25, 0, col('#fffbe0'));
-        prim('sph', 'add', p.x, 1.4, p.z, 0.6, 0.6, 0.6, 0, null, 0.6, 0.55, 0.3);
+        prim('sph', 'glow', p.x, H, p.z, 0.25, 0.25, 0.25, 0, col('#fffbe0'));
+        prim('sph', 'add', p.x, H, p.z, 0.6, 0.6, 0.6, 0, null, 0.6, 0.55, 0.3);
       } else if (pr.type === 'axe') {
-        prim('box', 'lit', p.x, 1.3, p.z, 0.4, 0.06, 0.06, yaw, col('#6b4a24'), 0, 0, 0, 0, (pr.x + pr.y) * 0.12);
-        prim('box', 'lit', p.x, 1.3, p.z, 0.16, 0.22, 0.04, yaw, col('#c4ccd4'), 0, 0, 0, 0, (pr.x + pr.y) * 0.12);
+        prim('box', 'lit', p.x, H - 0.1, p.z, 0.4, 0.06, 0.06, yaw, col('#6b4a24'), 0, 0, 0, 0, (pr.x + pr.y) * 0.12);
+        prim('box', 'lit', p.x, H - 0.1, p.z, 0.16, 0.22, 0.04, yaw, col('#c4ccd4'), 0, 0, 0, 0, (pr.x + pr.y) * 0.12);
       } else if (pr.type === 'plague') {
-        prim('sph', 'glow', p.x, 1.4, p.z, 0.3, 0.3, 0.3, 0, col('#d8ffc0'));
-        prim('sph', 'add', p.x, 1.4, p.z, 0.75, 0.75, 0.75, 0, null, 0.25, 0.7, 0.15);
-        if (Math.random() < fdt0 * 30 * FXK) spawn('gem', 'glow', p.x, 1.4, p.z, (Math.random() - 0.5) * 0.5, 0.4, (Math.random() - 0.5) * 0.5, 0.4, 0.1, col('#9dff6a'), -0.3);
+        prim('sph', 'glow', p.x, H, p.z, 0.3, 0.3, 0.3, 0, col('#d8ffc0'));
+        prim('sph', 'add', p.x, H, p.z, 0.75, 0.75, 0.75, 0, null, 0.25, 0.7, 0.15);
+        if (Math.random() < fdt0 * 30 * FXK) spawn('gem', 'glow', p.x, H, p.z, (Math.random() - 0.5) * 0.5, 0.4, (Math.random() - 0.5) * 0.5, 0.4, 0.1, col('#9dff6a'), -0.3);
       } else if (pr.type === 'rock' || pr.type === 'corpse') {
         const total = Math.hypot(pr.tx - pr.sx, pr.ty - pr.sy) || 1;
         const done = Math.max(0, Math.min(1, 1 - Math.hypot(pr.tx - pr.x, pr.ty - pr.y) / total));
