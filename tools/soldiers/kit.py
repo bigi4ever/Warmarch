@@ -148,11 +148,12 @@ def orc_plate(sd=1,spikes=True,mat='iron'):
         add('plate%s%d'%(L,i),Q,mat,lambda p:(lambda W:(W.__setitem__((slice(None),1),.3),W.__setitem__((slice(None),B['ua'+L]),.7),W)[2])(np.zeros((len(p),NB))),lambda p,P,yc=yc:p-np.array([0,yc-.03,sz]),riv='edge')
     for ax,ay,az_ in (((0,.8,.75),(.55,.75,.45),(-.55,.75,.45)) if spikes else ()):
         n=np.array([ax,ay,az_*sd]); n/=np.linalg.norm(n); o=np.array([0,1.45,sz]); add('spike%s%.1f'%(L,ax),tube(o+n*.142,o+n*.235,.024,.002,9,rows=4),mat,lambda p:(lambda W:(W.__setitem__((slice(None),1),.3),W.__setitem__((slice(None),B['ua'+L]),.7),W)[2])(np.zeros((len(p),NB))),radial())
-def axe(name='',wood='haft',head='steel'):
+def axe(name='',wood='haft',head='steel',L=0.):
+    """L: how much longer the haft is"""
     gx,gy,gz=hand()
-    add('haft',tube((gx-.16,gy,gz),(gx+.56,gy,gz),.0175,.0165,10,rows=10),wood,'sword',radial(),kind='haft')
-    add('buttcap',tube((gx-.185,gy,gz),(gx-.15,gy,gz),.022,.022,10,rows=3),'iron','sword',radial())
-    hx=gx+.47; A_=[]
+    add('haft',tube((gx-.16-L*.3,gy,gz),(gx+.56+L,gy,gz),.0175,.0165,10,rows=10),wood,'sword',radial(),kind='haft')
+    add('buttcap',tube((gx-.185-L*.3,gy,gz),(gx-.15-L*.3,gy,gz),.022,.022,10,rows=3),'iron','sword',radial())
+    hx=gx+.47+L; A_=[]
     for t in np.linspace(0,1,9):   # from the haft down to the edge
         y=gy+.03-t*.215; half=.034+.1*t**1.5; cx=hx-.02*t; th_=.017*(1-t)**.8+.0012
         A_.append([np.array([cx+half*a+(.018*(1-a*a) if 0 else 0),y-(.028*(1-a*a))*t**2,gz+th_*b]) for a,b in ((-1,0),(-.8,.8),(0,1),(.8,.8),(1,0),(.8,-.8),(0,-1),(-.8,-.8),(-1,0))])

@@ -2618,7 +2618,10 @@
       // the stride follows the distance actually walked, so feet never skate or jump
       d.ph += Math.min(8, Math.sqrt(d.vx * d.vx + d.vz * d.vz)) * fdt * 0.3;
       const sc = 1.25 * (1 + 0.07 * ((u.level || 1) - 1)) * (WM.UNITS[u.type].radius >= 16 ? 1.08 : 1);
-      const lift = model.fly ? 2.6 + Math.sin(u.anim * 2.6) * 0.3 : 0;
+      // in a fight the ridden flyers of the detailed look come lower, so that beak and weapon reach the foe (less over a building, not at all against another flyer)
+      const det = R3.q !== 'low' && WM.Detail && WM.Detail.use(u.type, u.id), foe = u.target, high = !!(foe && foe.kind !== 'building' && WM.UNITS[foe.type] && WM.UNITS[foe.type].flying);
+      const lowW = det && model.fly && WM.UNITS[u.type].mounted && foe && !u.moving && !high ? (foe.kind === 'building' ? 0.4 : 0.9) : 0; d.low = (d.low || 0) + (lowW - (d.low || 0)) * Math.min(1, fdt * 3.5);
+      const lift = model.fly ? 2.6 - d.low + Math.sin(u.anim * 2.6) * 0.3 * (1 - d.low * 0.5) : 0;
       d.sc = sc; d.lift = lift;
       if (u.hitFlash > d.hf + 0.03) sparks(d.x, lift + model.top * sc * 0.55, d.z, 4, col(u.side === me ? '#ffe08a' : '#ffb870'), 2.4);
       d.hf = u.hitFlash;
@@ -2634,10 +2637,10 @@
       }
       if (u.attackAnim > (d.aa || 0)) d.hit = 0; else d.hit = (d.hit == null ? 9 : d.hit) + fdt; // seconds since its last blow
       d.aa = u.attackAnim || 0;
-      if (R3.q !== 'low' && WM.Detail && WM.Detail.use(u.type, u.id)) {
+      if (det) {
         const mend = mended.has(u) ? 0.55 * Math.max(0, Math.sin(Math.min(1, (t - mended.get(u) + 0.12) / 1.5) * Math.PI)) : 0;
         const ti = u.frozen > 0 ? [0.3, 0.62, 1, 0.75 * Math.min(1, u.frozen * 3)] : mend ? [0.25, 1, 0.4, mend] : u.hitFlash > 0 ? [1, 0.25, 0.2, 0.3] : null;
-        drawDetail(u.type, d.x, lift + riseY, d.z, d.yaw, sc, u.side, ti, { walk: d.walk, ph: d.ph, t: u.anim, sw: d.hit, cd: u.cd, ready: !u.moving && !!u.target, high: !!(u.target && u.target.kind !== 'building' && WM.UNITS[u.target.type] && WM.UNITS[u.target.type].flying) });
+        drawDetail(u.type, d.x, lift + riseY, d.z, d.yaw, sc, u.side, ti, { walk: d.walk, ph: d.ph, t: u.anim, sw: d.hit, cd: u.cd, ready: !u.moving && !!u.target, high });
         if ((u.level || 1) >= 2) { const y = lift + riseY + (WM.Detail.top(u.type) + 0.05 * Math.sin(u.anim * 3)) * sc, g = (u.level > 2 ? 0.2 : 0.15) * sc; prim('gem', 'glow', d.x, y, d.z, g, g * 1.2, g, rt, col('#ffd76a')); }
       } else drawModel(model, d.x, lift + riseY, d.z, d.yaw + riseT, sc, u.side, { walk: d.walk, ph: d.ph, atk: u.attackAnim ? u.attackAnim / 0.18 : 0, t: u.anim, flash: u.hitFlash > 0, ice: u.frozen > 0 ? 0.78 * Math.min(1, u.frozen * 3) : 0, mend: mended.has(u) ? 0.7 * Math.max(0, Math.sin(Math.min(1, (t - mended.get(u) + 0.12) / 1.5) * Math.PI)) : 0, roll: d.ph * 6, fall: lean, bank: model.fly ? bank * 2.5 : bank });
       // frozen: shards of ice around the feet, and a cold glint

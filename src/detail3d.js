@@ -208,7 +208,7 @@
       uR = mix(uR, 2.35, up); fR = mix(fR, 1.25, up); wr = mix(wr, 0.9, up); uRx = mix(uRx, -0.5, up); cy = mix(cy, -0.55, up); cz = mix(cz, 0.08, up);
       uR = mix(uR, 0.95, cut); fR = mix(fR, 0.18, cut); wr = mix(wr, -0.45, cut); uRx = mix(uRx, 0.25, cut); cy = mix(cy, 0.55, cut); cz = mix(cz, -0.32 - H.lean * 0.5, cut);
       uL -= 0.25 * cut;
-      if (H.air) { cz = mix(cz, -0.75, cut * dn); uR = mix(uR, 1.15, cut); wr = mix(wr, -0.95, cut * dn); uRx = mix(uRx, -0.1, cut); } // from the air he leans out and chops down
+      if (H.air) { cz = mix(cz, -0.75, cut * dn); uR = mix(uR, 1.15, cut); wr = mix(wr, -1.3, cut * dn); uRx = mix(uRx, -0.1, cut); } // from the air he leans out and chops down
     } else if (!blade) {
       if (way === 'great') { cy += mix(0, -0.4, up) + 0.45 * cut; cz += 0.16 * up - 0.22 * cut; }
       if (way === 'spear' || way === 'spear2') { cy = mix(cy, -0.75, g) + 0.55 * cut - 0.1 * up; cz -= 0.14 * cut; if (H.air) cz += 0.12 * up - 0.4 * cut * dn; }
@@ -291,12 +291,12 @@
     for (let b = 0; b < 21; b++) set(b, 0, 0, 0);
     let stab = 0;
     if (fly) {
-      // the attack: he stays at his height, so the rider's blow is seen. The neck draws back and stabs down at the foe with the beak, twice for each blow
+      // the attack: he stays at his height, so the rider's blow is seen. The neck draws back slowly and stabs down at the foe with the beak, once for each blow
       const raptor = fly === 'vulture_beast', k = s.sw, d = s.dead || 0; if (d) up = cut = 0;
-      const at = (c, r) => (d ? 0 : sm(1 - Math.abs(k - c) / r)), jab = max(at(0.1, 0.17), 0.9 * at(0.52, 0.17)), coil = max(up * (1 - jab), 0.8 * at(0.32, 0.17)), busy = max(jab, coil), dn = s.high ? 0.45 : 1;
+      const jab = d ? 0 : k < 0.26 ? sm(k / 0.26) : k < 0.34 ? 1 : 1 - sm((k - 0.34) / 0.44), coil = d || !s.ready ? 0 : k < 0.26 ? 1 - sm(k / 0.26) : sm(1 - s.cd / 0.42), busy = max(jab, coil), dn = s.high ? 0.45 : 1;
       const q = t * (6.2 + 1.2 * w), calm = 1 - busy * 0.8, f = sin(q), f2 = sin(q - 0.9);
       set(0, 0.04 * cos(q) - 0.06 * w + 0.07 * coil - 0.08 * jab, 0, 0); set(1, 0.03 * cos(q) * calm + 0.06 * coil - 0.1 * jab, 0, 0);
-      set(2, -0.12 * w - 0.05 * cos(q) * calm + 0.55 * coil - (raptor ? 0.95 : 1.05) * jab * dn, 0, 0.08 * sin(t * 0.8) * calm); set(3, 0.05 * cos(q) * calm + 0.1 * w - 0.6 * coil - (raptor ? 0.2 : 0.05) * jab * dn, 0, 0.1 * sin(t * 0.8) * calm);
+      set(2, -0.12 * w - 0.05 * cos(q) * calm + 0.35 * coil - (raptor ? 0.95 : 1.05) * jab * dn, 0, 0.08 * sin(t * 0.8) * calm); set(3, 0.05 * cos(q) * calm + 0.1 * w - 0.4 * coil - (raptor ? 0.2 : 0.05) * jab * dn, 0, 0.1 * sin(t * 0.8) * calm);
       set(4, -0.08 + 0.08 * f + 0.15 * jab, 0, 0.08 * sin(t * 1.4)); set(5, 0.1 * f2, 0, 0.12 * sin(t * 1.4 - 0.8));
       for (const sd of [-1, 1]) { const o = sd < 0 ? 16 : 18; set(o, 0, -sd * (0.18 + 0.62 * f) * (1 - d) + sd * 0.5 * d, sd * 0.1 * cos(q)); set(o + 1, 0, -sd * (-0.1 + 0.5 * f2) * (1 - d), 0); }
       for (const [u, k] of [[6, 1], [8, -1]]) { set(u, -0.5 + 0.35 * jab + 0.06 * sin(t * 3 + k), 0, 0); set(u + 1, 0.75 - 0.2 * jab, 0, 0); }

@@ -101,7 +101,7 @@ def drummer():
         add('stick%d'%sd,tube((gx-.08,gy,gz*sd),(gx+.32,gy,gz*sd),.014,.012,7,rows=4),'haft',b,radial(),kind='haft'); add('knob%d'%sd,loft([(0,-.04,0,.002,.002),(0,-.03,0,.03,.03),(0,0,0,.043,.043),(0,.03,0,.03,.03),(0,.04,0,.002,.002)],10)+np.array([gx+.33,gy,gz*sd]),'hide:#c9ad82',b,radial())
 def wolfrider(): orc_mid(.9); orc_mantle(); orc_plate(1); orc_head(); axe(); 
 def vulture_rider(): 
-    orc_mid(.84); orc_mantle('fur:#4a3c34'); orc_head(); hc=np.array(CFG['head']); add('gog',loft([(0,.0,0,.139,.122),(0,.002,0,.149,.13),(0,.036,0,.148,.129),(0,.038,0,.137,.12)],28)+hc+[.0,.0,0],'leather','head',radial()); axe()
+    orc_mid(.84); orc_mantle('fur:#4a3c34'); orc_head(); hc=np.array(CFG['head']); add('gog',loft([(0,.0,0,.139,.122),(0,.002,0,.149,.13),(0,.036,0,.148,.129),(0,.038,0,.137,.12)],28)+hc+[.0,.0,0],'leather','head',radial()); axe(L=.5)
 def worker_o(): orc_mid(.84); orc_head(True); hammer()
 # ---- the dead ----------------------------------------------------------------------------------------------------
 def bones(**k): rig(HUMAN); skel_body(); skel_legs(); skel_arms()
