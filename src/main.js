@@ -388,7 +388,7 @@
     armor: '<svg viewBox="0 0 24 24"><path d="M12 2.5 4 5.5v6c0 5 3.4 8.6 8 10 4.6-1.4 8-5 8-10v-6z"/></svg>',
   };
   const bub = $('bubbles');
-  let bubKey = '', bubFor = null, bubAt = null;
+  let bubKey = '', bubFor = null;
   function bubbleHtml(b) {
     const g = game, s = g.sides[me()];
     const btn = (act, icon, label, on, cls) => `<button class="bub ${cls || ''}" data-b="${act}" ${on ? '' : 'disabled'}><i>${ICON[icon]}</i><span>${label}</span></button>`;
@@ -409,9 +409,8 @@
   function updateBubbles(drawn3d) {
     const g = game, b = ui.selected;
     const show = g && running && !paused && !replay && !g.over && g.phase !== 'setup' && b && b.side === me() && g.buildings.includes(b);
-    if (!show) { if (bubKey) { bub.innerHTML = ''; bubKey = ''; bubFor = null; } bubAt = null; bub.classList.remove('on'); return; }
+    if (!show) { if (bubKey) { bub.innerHTML = ''; bubKey = ''; bubFor = null; } bub.classList.remove('on'); return; }
     const html = bubbleHtml(b);
-    if (bubFor !== b) bubAt = null; // a new selection is placed afresh
     if (html !== bubKey || bubFor !== b) { bub.innerHTML = html; bubKey = html; bubFor = b; }
     const W = cv.clientWidth, H = cv.clientHeight, bw = bub.offsetWidth, bh = bub.offsetHeight;
     // once the building has left the screen altogether, it is let go
@@ -420,17 +419,14 @@
     else { cx = ((b.x - view.camX) * view.scale + view.ox) / view.dpr; cy = ((b.y - view.camY) * view.scale + view.oy) / view.dpr; }
     const m = 30;
     if (cx == null || cx < -m || cx > W + m || cy < -m || cy > H + m) { ui.selected = null; refreshPanel(true); bub.classList.remove('on'); return; }
-    // the buttons are placed above the roof when the building is picked, and then stay put on
-    // the screen while the map is dragged
-    if (!bubAt) {
-      let x, y;
-      const top = b.type === 'keep' ? 9.5 : 3.4;
-      if (drawn3d) { const p = WM.R3.project(b.x, b.y, top); if (!p) return; x = p.x / view.dpr; y = p.y / view.dpr; }
-      else { x = ((b.x - view.camX) * view.scale + view.ox) / view.dpr; y = ((b.y - b.size / 2 - 18 - view.camY) * view.scale + view.oy) / view.dpr; }
-      bubAt = { x, y: Math.max(bh + 4, Math.min(H - 4, y - 6)) };
-    }
-    const x = Math.max(bw / 2 + 4, Math.min(W - bw / 2 - 4, bubAt.x));
-    bub.style.transform = `translate(${Math.round(x - bw / 2)}px, ${Math.round(bubAt.y - bh)}px)`;
+    // the buttons hang above the roof and move with the building; at the edge of the screen they stop, so they can always be tapped
+    const top = b.type === 'keep' ? 9.5 : 3.4;
+    let ax = cx, ay;
+    if (drawn3d) { const p = WM.R3.project(b.x, b.y, top); if (!p) return; ax = p.x / view.dpr; ay = p.y / view.dpr; }
+    else ay = ((b.y - b.size / 2 - 18 - view.camY) * view.scale + view.oy) / view.dpr;
+    const y = Math.max(bh + 4, Math.min(H - 4, ay - 6));
+    const x = Math.max(bw / 2 + 4, Math.min(W - bw / 2 - 4, ax));
+    bub.style.transform = `translate(${Math.round(x - bw / 2)}px, ${Math.round(y - bh)}px)`;
     bub.classList.add('on');
   }
   bub.addEventListener('pointerdown', (e) => {

@@ -13,7 +13,7 @@ An original browser lane-battle base-builder.
 - Every screen must fit at 780×360 without scrolling, in both English and Hebrew (RTL).
 - Selecting a building (`updateBubbles` in `src/main.js`):
   - Its floating buttons appear above the roof, clamped to stay on screen (the keep's sit at the top edge). Keep them above, never below.
-  - Dragging or pinching the map keeps the building selected. The buttons stay where they are on the screen and do not follow the drag (`bubAt` is fixed when the building is picked).
+  - Dragging or pinching the map keeps the building selected. The buttons stay attached above its roof and move with it (they used to stay put on the screen, which left them hanging over empty ground; the owner asked to fix that).
   - The selection clears once the building has left the screen.
   - No ring is drawn around the selected building. Only a tower's range circle is shown.
 - For a visual change, show screenshots of the result. For a big change of look, show samples first and let the owner choose.
