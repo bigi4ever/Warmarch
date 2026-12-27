@@ -72,7 +72,6 @@ def horse_(coat,mane,cloth,eye,armour=None,trim='#cfa24a',ragged=0):
     add('saddle',[[(x,1.355+.05*(abs(t)<.99)*1+h*(1-abs(t))**.7-.17*abs(t)**2.2,.235*t) for t in np.linspace(-1,1,13)] for x,h in ((-.36,.0),(-.35,.12),(-.28,.09),(-.14,.02),(.0,.015),(.12,.05),(.17,.1),(.18,.0))],'leather',bw,facing(0,1,0)); hoop((-.1,1.09,0),(1,0,0),.31,.014,'leather',bw,'girth',.93)
     for c,n,r in (((1.24,1.555,0),(.72,-.7,0),.083),((1.04,1.78,0),(.85,-.5,0),.135)): hoop(c,n,r,.01,'leather','head','br%.1f'%r,.74)
     for s in (-1,1): add('rein%d'%s,rope([(1.24,1.52,.06*s),(1.0,1.45,.13*s),(.6,1.5,.15*s),(.32,1.62,.05*s)],[.007]*4,5,12),'leather',lambda p:(lambda h,t:np.stack([h*(i==B['head'])+(1-h)*t*(i==B['neck'])+(1-h)*(1-t)*(i==B['chest']) for i in range(NB)],1))(ss(.85,1.15,p[:,0]),ss(.4,.7,p[:,0])),radial(),dens=.5)
-    if armour: add('chamf',[[np.array([1.005,1.905,0])+np.array([.73,-.68,0])*d+np.array([.66,.7,0])*(.018+.03*(1-abs(t))-.055*t*t)+np.array([0,0,w*t]) for t in np.linspace(-1,1,9)] for d,w in ((-.02,.03),(.0,.06),(.1,.09),(.17,.07),(.28,.06),(.4,.055),(.43,.03))],armour,'head',facing(.7,.7,0),riv='edge')
 def shorten(k,H=(1.0,1.8,0),d=(.66,-.75,0)):
     """the head, from the eyes to the nose, k times its length; the bridle and the reins follow"""
     H=np.array(H,float); d=np.array(d); d=d/np.linalg.norm(d)
