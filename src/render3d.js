@@ -1021,6 +1021,11 @@
           out.push(P('box', st.wood, 0, 2.3, 0, 1.6, 0.14, 1.6));
           out = out.concat(spikes(6, 1.0, 0.45, st.bone));
         } else out = out.concat(ftower(0, 0, 0.62, 2.05, 'nest'));
+        if (D) { // a soul fire, no nest: spirits live here, not birds
+          out.push(P('gem', g, 0, 2.75, 0, 0.42, 0.8, 0.42, 0, 0, 0, 'bob', 'glow'), P('gem', g, 0.5, 2.9, 0.3, 0.16, 0.3, 0.16, 0, 0, 0, 'bob', 'glow'), P('gem', g, -0.45, 3.1, -0.2, 0.14, 0.26, 0.14, 0, 0, 0, 'bob', 'glow'));
+          out = out.concat(banner(0.85, 0.2, 0.85, 1.4));
+          break;
+        }
         for (let i = 0; i < 11; i++) { const a = i / 11 * TAU; out.push(P('box', O ? '#6a4a2a' : D ? st.bone : '#a07a4a', Math.cos(a) * 0.62, 2.55, Math.sin(a) * 0.62, 0.5, 0.18, 0.18, 0, -a + Math.PI / 2, 0.2)); }
         out.push(P('gem', D ? g : '#f2ead8', 0, 2.65, 0, 0.3, 0.24, 0.3, 0, 0, 0, null, D ? 'glow' : 'lit'), P('gem', D ? g : '#efe2c6', 0.15, 2.62, 0.1, 0.22, 0.18, 0.22, 0, 0, 0, null, D ? 'glow' : 'lit'));
         for (const sd of [-1, 1]) out.push(P('box', '#e8dcc0', sd * 0.25, 2.62, -0.2, 0.1, 0.02, 0.24, 0, sd * 0.6, 0));
@@ -2632,7 +2637,7 @@
       if (R3.q !== 'low' && WM.Detail && WM.Detail.use(u.type, u.id)) {
         const mend = mended.has(u) ? 0.55 * Math.max(0, Math.sin(Math.min(1, (t - mended.get(u) + 0.12) / 1.5) * Math.PI)) : 0;
         const ti = u.frozen > 0 ? [0.3, 0.62, 1, 0.75 * Math.min(1, u.frozen * 3)] : mend ? [0.25, 1, 0.4, mend] : u.hitFlash > 0 ? [1, 0.25, 0.2, 0.3] : null;
-        drawDetail(u.type, d.x, lift + riseY, d.z, d.yaw, sc, u.side, ti, { walk: d.walk, ph: d.ph, t: u.anim, sw: d.hit, cd: u.cd, ready: !u.moving && !!u.target });
+        drawDetail(u.type, d.x, lift + riseY, d.z, d.yaw, sc, u.side, ti, { walk: d.walk, ph: d.ph, t: u.anim, sw: d.hit, cd: u.cd, ready: !u.moving && !!u.target, high: !!(u.target && u.target.kind !== 'building' && WM.UNITS[u.target.type] && WM.UNITS[u.target.type].flying) });
         if ((u.level || 1) >= 2) { const y = lift + riseY + (WM.Detail.top(u.type) + 0.05 * Math.sin(u.anim * 3)) * sc, g = (u.level > 2 ? 0.2 : 0.15) * sc; prim('gem', 'glow', d.x, y, d.z, g, g * 1.2, g, rt, col('#ffd76a')); }
       } else drawModel(model, d.x, lift + riseY, d.z, d.yaw + riseT, sc, u.side, { walk: d.walk, ph: d.ph, atk: u.attackAnim ? u.attackAnim / 0.18 : 0, t: u.anim, flash: u.hitFlash > 0, ice: u.frozen > 0 ? 0.78 * Math.min(1, u.frozen * 3) : 0, mend: mended.has(u) ? 0.7 * Math.max(0, Math.sin(Math.min(1, (t - mended.get(u) + 0.12) / 1.5) * Math.PI)) : 0, roll: d.ph * 6, fall: lean, bank: model.fly ? bank * 2.5 : bank });
       // frozen: shards of ice around the feet, and a cold glint

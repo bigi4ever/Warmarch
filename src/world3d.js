@@ -55,6 +55,7 @@
         ip = instanceMatrix[3].xyz;
       #endif
       if (mv == 1.0) { float a = -uWt * 1.5; vec2 q = transformed.xy - uPivot.xy; transformed.xy = uPivot.xy + vec2(q.x * cos(a) - q.y * sin(a), q.x * sin(a) + q.y * cos(a)); }
+      if (mv == 4.0) { float a = uWt * 0.7; vec2 q = transformed.xz; transformed.xz = vec2(q.x * cos(a) - q.y * sin(a), q.x * sin(a) + q.y * cos(a)); transformed.y += 0.1 * sin(uWt * 1.6 + atan(position.z, position.x)); }
       if (mv == 2.0) transformed.y += 0.05 * sin(uWt * 2.4 + ip.x);
       float sw = aInfo.w / 255.0 * uSway; if (sw > 0.0) { float ph = uWt * 2.2 + ip.x * 0.31 + ip.z * 0.17 + transformed.y * 2.0 + transformed.x * 3.0; transformed.z += sw * (sin(ph) + 0.4 * sin(ph * 2.3)); transformed.x += sw * 0.5 * sin(ph * 0.7); } }`;
   function material(pivot, sway) {
@@ -67,7 +68,7 @@
       sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
           uniform float uWt, uSway; uniform vec3 uPivot; attribute vec2 aUv; attribute vec4 aTint, aInfo, iTeam, iTint; varying vec2 vTuv; varying vec4 vCol, vMix; varying vec3 vTeam; varying vec4 vWash;`)
         .replace('#include <begin_vertex>', `#include <begin_vertex>
-          vTuv = aUv; vCol = vec4(aTint.rgb * aTint.rgb, aTint.a); vMix = vec4(aInfo.x >= 48.0 ? aInfo.x - 32.0 : mod(aInfo.x, 16.0), aInfo.yz / 255.0, iTeam.w); vTeam = iTeam.rgb; vWash = iTint;` + MOVE);
+          vTuv = aUv; vCol = vec4(aTint.rgb * aTint.rgb, aTint.a); vMix = vec4(floor(aInfo.x / 16.0) == 3.0 ? aInfo.x - 32.0 : mod(aInfo.x, 16.0), aInfo.yz / 255.0, iTeam.w); vTeam = iTeam.rgb; vWash = iTint;` + MOVE);
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vTuv; varying vec4 vCol, vMix; varying vec3 vTeam; varying vec4 vWash; uniform float uLift;' + SAMPLE)
         .replace('#include <map_fragment>', `float lay = floor(vMix.x + 0.5); bool plant = lay > 15.5 || lay == 14.0; if (lay > 15.5) lay -= 16.0; vec4 tc = texture(uTC, vec3(vTuv, lay)); vec3 tm = texture(uTM, vec3(vTuv, lay)).rgb;
           if (lay == 14.0 && tc.a * (1.0 + 0.35 * max(0.0, log2(512.0 * max(length(dFdx(vTuv)), length(dFdy(vTuv)))))) < 0.42) discard; // far leaves would thin out otherwise

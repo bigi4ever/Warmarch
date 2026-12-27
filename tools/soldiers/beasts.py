@@ -73,8 +73,13 @@ def horse_(coat,mane,cloth,eye,armour=None,trim='#cfa24a',ragged=0):
     for c,n,r in (((1.24,1.555,0),(.72,-.7,0),.083),((1.04,1.78,0),(.85,-.5,0),.135)): hoop(c,n,r,.01,'leather','head','br%.1f'%r,.74)
     for s in (-1,1): add('rein%d'%s,rope([(1.24,1.52,.06*s),(1.0,1.45,.13*s),(.6,1.5,.15*s),(.32,1.62,.05*s)],[.007]*4,5,12),'leather',lambda p:(lambda h,t:np.stack([h*(i==B['head'])+(1-h)*t*(i==B['neck'])+(1-h)*(1-t)*(i==B['chest']) for i in range(NB)],1))(ss(.85,1.15,p[:,0]),ss(.4,.7,p[:,0])),radial(),dens=.5)
     if armour: add('chamf',[[np.array([1.005,1.905,0])+np.array([.73,-.68,0])*d+np.array([.66,.7,0])*(.018+.03*(1-abs(t))-.055*t*t)+np.array([0,0,w*t]) for t in np.linspace(-1,1,9)] for d,w in ((-.02,.03),(.0,.06),(.1,.09),(.17,.07),(.28,.06),(.4,.055),(.43,.03))],armour,'head',facing(.7,.7,0),riv='edge')
-def horse(): horse_('coat:#7d4a28','hair:#2c1a10','cloth','eye:#2a1a10')
-def darkhorse(): horse_('coat:#1d1b1f','hair:#0e0d10','rag','glow:#8dff6a','steel:#55504f',ragged=.08); CFG['points']=.3
+def shorten(k,H=(1.0,1.8,0),d=(.66,-.75,0)):
+    """the head, from the eyes to the nose, k times its length; the bridle and the reins follow"""
+    H=np.array(H,float); d=np.array(d); d=d/np.linalg.norm(d)
+    for p in common.parts:
+        t=(p['P']-H)@d; far=np.maximum(0,t-.05)*(p['P'][...,0]>.97); p['P']=p['P']-far[...,None]*(1-k)*d
+def horse(): horse_('coat:#7d4a28','hair:#2c1a10','cloth','eye:#2a1a10'); shorten(.76)
+def darkhorse(): horse_('coat:#1d1b1f','hair:#0e0d10','rag','glow:#8dff6a','steel:#55504f',ragged=.08); shorten(.76); CFG['points']=.3
 def paws(coat,x,z,b,name,claw='bone:#4a4038',k=1.):
     add('paw'+name,rope([(x-.05,.055,z),(x+.0,.06,z),(x+.07,.05,z),(x+.115,.035,z)],[.045*k,.062*k,.062*k,.03*k],12,8,flat=1.05),coat,b,radial())
     for i in range(3): add('cw%s%d'%(name,i),rope([(x+.085,.05,z+(i-1)*.036),(x+.135,.04,z+(i-1)*.04),(x+.165,.004,z+(i-1)*.042)],[.013,.012,.001],6),claw,b,radial(),dens=.7)

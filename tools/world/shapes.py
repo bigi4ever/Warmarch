@@ -5,7 +5,7 @@ STONE,RUBBLE,PLASTER,BOARDS,SHINGLE,THATCH,HIDE,BARK,BONE,METAL,CLOTH,ROCK,GRASS
 TAU=2*np.pi; parts=[]; rng=np.random.default_rng(1)
 def hexc(h): h=h.lstrip('#'); return np.array([(int(h[i:i+2],16)/255)**2.2 for i in(0,2,4)])
 def ss(a,b,x): t=np.clip((x-a)/(b-a),0,1); return t*t*(3-2*t)
-FIXED,SPIN,BOB=0,1,2
+FIXED,SPIN,BOB=0,1,2; ORBIT=4
 def G(P,layer,tint='#ffffff',uv=None,k=1.,dye=0,glow=0,move=FIXED,out=None,flat=False,rot=False,ao=True,sway=0,center=None):
     """one grid (rows, columns, 3). k: tiles per metre; dye: 1 = the army's colour; out: a point inside, or a direction"""
     P=np.asarray(P,float); nv,nu=P.shape[:2]
@@ -108,6 +108,9 @@ def pack(name,out,pivot=(0,0,0),dist=.8,floor=True,ao=True):
     V,N,UV,C,M,F=build(); A=bake(V,N,F,M,dist,floor) if ao and '--noao' not in sys.argv and (M[:,0]!=LEAF).any() else np.ones(len(V)); A=np.where(M[:,0]==LEAF,1,A); print(name,'verts',len(V),'tris',len(F),flush=True); parts.clear(); UV=UV-np.floor(UV.min(0)); assert len(V)<65536 and UV.max()<60,UV.max()
     d=struct.pack('<2I3f',len(V),F.size,*pivot)+np.c_[np.round(V*2048),np.zeros(len(V))].astype(np.int16).tobytes()+np.c_[np.round(N*127),np.zeros(len(V))].astype(np.int8).tobytes()+np.round(UV*1024).astype(np.uint16).tobytes()+np.c_[np.round(np.clip(C,0,1)**.5*255),np.round(A*255)].astype(np.uint8).tobytes()
     d+=np.stack([M[:,0]+16*M[:,1],M[:,2]*255,M[:,3]*255,np.clip(M[:,4],0,1)*255],1).astype(np.uint8).tobytes()+F.astype(np.uint16).ravel().tobytes(); d+=b'\0'*(-len(d)%4); out.append((name,d))
+def merge(path,out):
+    import json
+    b=open(path,'rb').read(); n=struct.unpack('<I',b[:4])[0]; idx=json.loads(b[4:4+n]); new=dict(out); return [(k,new.pop(k) if k in new else b[4+n+o:4+n+o+l]) for k,(o,l) in idx.items()]+list(new.items())
 def save(path,out):
     import json
     off=0; idx={}

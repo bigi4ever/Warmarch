@@ -239,6 +239,7 @@
     solve(H.NB, PARENT);
     if (!s.dead) hands(s, H, w, g, sp, br, seat);
     if (way === 'blade' && !H.on) shieldUp(H); else if (way === 'spear' && !H.on) shieldUp(H); else if ((way === 'blade' || way === 'spear') && H.hold) shieldUp(H);
+    if (way === 'ghost' && !s.dead) { const y = (0.2 * up - 1.1 * cut) * (s.high ? 0.15 : 1), x = 0.45 * cut - 0.15 * up; for (let b = 0; b < H.NB; b++) { M[b * 12 + 3] += x; M[b * 12 + 7] += y; } } // he swoops
     // stand on the lower foot
     if (seat) { const dx = seat[0] - joints[0], dy = seat[1] - joints[1], dz = seat[2] - joints[2]; for (let b = 0; b < H.NB; b++) { M[b * 12 + 3] += dx; M[b * 12 + 7] += dy; M[b * 12 + 11] += dz; } } else if (!s.dead && way !== 'ghost') {
       const low = min(M[FTL * 12 + 7] - joints[FTL * 3 + 1], M[FTR * 12 + 7] - joints[FTR * 3 + 1]); for (let b = 0; b < H.NB; b++) M[b * 12 + 7] -= low;
@@ -286,13 +287,18 @@
   function beast(s, fly) {
     const w = s.walk, p = s.ph * 6.5, t = s.t, idle = 1 - w, sp = sin(p), hit = s.sw < 0.5 ? sin(min(1, s.sw / 0.5) * Math.PI) : 0; blow(s, 0.12, 0.2, 0.5, 0.2);
     for (let b = 0; b < 21; b++) set(b, 0, 0, 0);
+    let dx = 0, dy = 0;
     if (fly) {
-      const q = t * (6.2 + 1.2 * w), f = sin(q), f2 = sin(q - 0.9), d = s.dead || 0;
-      set(0, 0.04 * cos(q) - 0.06 * w, 0, 0); set(1, 0.03 * cos(q), 0, 0); set(2, -0.12 * w - 0.05 * cos(q) - 0.35 * cut, 0, 0.08 * sin(t * 0.8)); set(3, 0.05 * cos(q) + 0.1 * w + 0.3 * cut, 0, 0.1 * sin(t * 0.8));
-      set(4, -0.08 + 0.08 * f, 0, 0.08 * sin(t * 1.4)); set(5, 0.1 * f2, 0, 0.12 * sin(t * 1.4 - 0.8));
-      for (const sd of [-1, 1]) { const o = sd < 0 ? 16 : 18; set(o, 0, -sd * (0.18 + 0.55 * f) * (1 - d) + sd * 0.5 * d, sd * 0.1 * cos(q)); set(o + 1, 0, -sd * (-0.1 + 0.5 * f2) * (1 - d), 0); }
-      for (const [u, k] of [[6, 1], [8, -1]]) { set(u, -0.5 + 1.5 * cut + 0.5 * up + 0.06 * sin(t * 3 + k), 0, 0); set(u + 1, 0.75 - 0.7 * cut, 0, 0); }
-      for (const [u, k] of [[10, 1], [13, -1]]) { set(u, -0.55 + 0.05 * sin(t * 2.4 + k), 0, 0); set(u + 1, 0.35, 0, 0); set(u + 2, -0.5, 0, 0); }
+      // the attack: he rises with his wings high, drops on the foe with claws and beak, and climbs back with hard strokes
+      const raptor = fly === 'vulture_beast'; blow(s, 0.17, 0.34, 0.8, 0.34); if (s.dead) up = cut = 0;
+      const back = s.sw > 0.34 && s.sw < 0.9 ? sin((s.sw - 0.34) / 0.56 * Math.PI) : 0, low = s.high ? 0.15 : 1; dy = 0.35 * up - 1.25 * cut * low; dx = -0.3 * up + 0.55 * cut;
+      const q = t * (6.2 + 1.2 * w) + 3 * back, calm = 1 - max(up, cut) * 0.85, f = mix(sin(q), 1, up) * (cut ? 1 - cut : 1) - 1.0 * cut * 0.55, f2 = sin(q - 0.9) * calm + 0.7 * up - 0.75 * cut, d = s.dead || 0;
+      set(0, 0.04 * cos(q) - 0.06 * w + (raptor ? -0.2 * up + 0.5 * cut : 0.42 * up - 0.2 * cut), 0, 0); set(1, 0.03 * cos(q), 0, 0);
+      set(2, -0.12 * w - 0.05 * cos(q) + 0.4 * up - (raptor ? 0.75 : 0.5) * cut, 0, 0.08 * sin(t * 0.8) * calm); set(3, 0.05 * cos(q) + 0.1 * w - 0.25 * up + (raptor ? 0.05 : -0.1) * cut, 0, 0.1 * sin(t * 0.8) * calm);
+      set(4, -0.08 + 0.08 * f + 0.35 * cut, 0, 0.08 * sin(t * 1.4)); set(5, 0.1 * f2, 0, 0.12 * sin(t * 1.4 - 0.8));
+      for (const sd of [-1, 1]) { const o = sd < 0 ? 16 : 18; set(o, 0, -sd * (0.18 + 0.62 * f) * (1 - d) + sd * 0.5 * d, sd * (0.1 * cos(q) + 0.35 * cut)); set(o + 1, 0, -sd * (-0.1 + 0.5 * f2) * (1 - d), 0); }
+      for (const [u, k] of [[6, 1], [8, -1]]) { const one = k > 0 ? 1 : 0.75; set(u, -0.5 + (1.75 * up + 1.35 * cut) * one + 0.06 * sin(t * 3 + k), 0.2 * k * up, 0); set(u + 1, 0.75 + 0.35 * up - 0.75 * cut, 0, 0); }
+      for (const [u, k] of [[10, 1], [13, -1]]) { const a = raptor ? 1 : 0; set(u, -0.55 + 0.05 * sin(t * 2.4 + k) + a * (0.3 * up + 1.35 * cut), 0, 0); set(u + 1, 0.35 - a * 0.2 * cut, 0, 0); set(u + 2, -0.5 + a * (0.2 * up + 1.0 * cut), 0, 0); }
     } else {
       // a gallop: the hind legs strike nearly together, then the fore legs; each pair a little apart
       const leg = (u, ph, hind) => {
@@ -305,7 +311,7 @@
       set(4, -w * 0.75 - 0.05, 0.1 * sin(t * 1.6) * idle, 0.12 * sin(t * 1.6)); set(5, w * (0.25 + 0.15 * sin(p)), 0.15 * sin(t * 1.6 - 0.8) * idle, 0.15 * sin(t * 1.6 - 0.8));
     }
     solve(21, BPARENT);
-    const y = fly || s.dead ? 0 : w * 0.07 * sin(p + 0.4); for (let b = 0; b < 21; b++) M[b * 12 + 7] += y;
+    const y = fly || s.dead ? 0 : w * 0.07 * sin(p + 0.4); for (let b = 0; b < 21; b++) { M[b * 12 + 3] += dx; M[b * 12 + 7] += y + dy; }
     const o = 240; return [M[o + 3], M[o + 7], M[o + 11], Math.atan2(M[o + 4], M[o])];
   }
   // a siege engine: wheels, and an arm that whips up and is slowly wound down again
@@ -334,9 +340,9 @@
   D.put = function (type, m, c, ti, s) {
     const K = KIT[type], H = K.how; let seat = null;
     const e = m.elements; if (WM.R3 && WM.R3.sees && !WM.R3.sees(e[12], e[13] + 1, e[14], 4)) return;
-    if (H.on) { const k = beastOf(H), B = KIT[k]; joints = B.joints; seat = beast(s, k.endsWith('_beast')); store(B, m, c, ti); }
+    if (H.on) { const k = beastOf(H), B = KIT[k]; joints = B.joints; seat = beast(s, k.endsWith('_beast') && k); store(B, m, c, ti); }
     joints = K.joints;
-    if (H.engine) engine(s); else if (H.beast) beast(s, type.endsWith('_beast')); else pose(s, H, seat);
+    if (H.engine) engine(s); else if (H.beast) beast(s, type.endsWith('_beast') && type); else pose(s, H, seat);
     if (seat) { const k = 0.9, x = seat[0], y = seat[1], z = seat[2]; for (let b = 0; b < K.NB; b++) for (let i = 0; i < 3; i++) { const o = b * 12 + i * 4; M[o] *= k; M[o + 1] *= k; M[o + 2] *= k; M[o + 3] = [x, y, z][i] + (M[o + 3] - [x, y, z][i]) * k; } } // a little smaller, as his beast is
     store(K, m, c, ti);
   };

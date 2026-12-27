@@ -1,5 +1,6 @@
 # All buildings of the three peoples. python tools/world/buildings.py assets/world kingdom|orcs|undead [building...]
 from shapes import *
+import os
 FAC=sys.argv[2]; K,O,D=FAC=='kingdom',FAC=='orcs',FAC=='undead'
 WOOD={'kingdom':'#8a5c34','orcs':'#6a4426','undead':'#4c3f4c'}[FAC]; DARK={'kingdom':'#5e3c22','orcs':'#46301e','undead':'#33293a'}[FAC]
 WALL={'kingdom':'#fff6e0','orcs':'#8a6238','undead':'#9a92b4'}[FAC]; BASE={'kingdom':'#c4bcae','orcs':'#8a7864','undead':'#6c6684'}[FAC]; ROOF={'kingdom':'#6f8cc8','orcs':'#d8b078','undead':'#6a5a92'}[FAC]; RL={'kingdom':SHINGLE,'orcs':HIDE,'undead':SHINGLE}[FAC]
@@ -58,7 +59,8 @@ def tower(x,z,r,h,top='crown',y0=.2):
     lathe((xx,tp,z),[(.2,r*1.18),(.2,r*1.22),(.05,r*1.22),(-.12,r*1.0)],st,BASE,n=22); lathe((xx,tp+.2,z),[(0,r*1.2),(0,.01)],BOARDS if K else st,WOOD if K else BASE,n=22)
     lathe((x+tl[0]*h*.66,y0+h*.66,z),[(.07,r*1.03),(.07,r*1.05),(-.07,r*1.05),(-.07,r*1.03)],CLOTH,'#ffffff',n=22,dye=1)
     for i,a in enumerate((np.pi/2,np.pi/2+2.0,np.pi/2-2.0)): f=.42+.14*(i==0); xw=x+tl[0]*h*f; window(xw+np.cos(a)*r*1.02,y0+h*f,z+np.sin(a)*r*1.02,.13,.27,ry=np.pi/2-a)
-    if top in('crown','nest'):
+    if top=='ruin': pass
+    elif top in('crown','nest'):
         crenels(xx,z,r*1.12,tp+.2,max(8,int(r*16)))
         if D and top=='crown': skull((xx,tp+.55,z),.26,eye=GLOW,horn=1)
     elif D:
@@ -220,8 +222,31 @@ def temple():
         for x in (-.86,.86): lathe((x,.2,-.55),dense([(1.75,.02),(1.45,.15),(0,.22)],.3),STONE,WALL,n=4); box((x,1.0,-.36),(.07,.6,.03),BONE,GLOW,glow=1); skull((x,.42,.62),.15,eye=GLOW); 
         ribs(0,-.62,2,.32,.6,1.5); [skull((-.5+i*.25,.86,.42-.03*(i%2)),.075,ry=(i-2)*.3) for i in range(5)]; [(lathe((x,.8,z),[(.13,.02),(.12,.03),(0,.035)],BONE,'#f4ecd8',n=8),flame(x,.95,z,.03)) for x,z in ((-.6,.3),(.6,.3),(-.62,-.3),(.62,-.3))]
 def brazier_k(x,z): lathe((x,.38,z),[(.5,.12),(.44,.14),(.4,.05),(.1,.05),(0,.11)],METAL,GOLD,n=12); flame(x,.9,z,.09)
+def ghost(a,r,y,k=1.,lean=.35):
+    """a spirit that circles the tower (ORBIT turns it): hood, arms held out, a tail of rags trailing behind"""
+    f=np.array([-np.sin(a),0,np.cos(a)]); u=np.array([0,1.,0]); o=np.array([np.cos(a)*r,y,np.sin(a)*r]); s=np.cross(f,u); q=lambda x,h,z=0:o+k*(f*x+u*h+s*z); T='#bfffc8'; m=dict(move=ORBIT,glow=.5)
+    rope([q(-.5,-.32),q(-.36,-.24),q(-.2,-.1),q(-.05,.06),q(.03,.2),q(.06,.3)],[.004,.05*k,.1*k,.13*k,.12*k,.07*k],CLOTH,T,n=10,m=12,**m)
+    for z in (-1,1): rope([q(-.42,-.12,z*.1),q(-.25,-.05,z*.1),q(-.08,.02,z*.07)],[.003,.035*k,.05*k],CLOTH,T,n=6,m=7,**m); rope([q(.03,.2,z*.11),q(.1,.1,z*.17),q(.26,.13,z*.13),q(.36,.17,z*.11)],[.05*k,.045*k,.04*k,.006],CLOTH,T,n=6,m=8,**m)
+    ball(q(.06,.36),.1*k,CLOTH,T,n=12,s=(1,1.15,1),**m); rope([q(.05,.44),q(-.03,.5),q(-.14,.48)],[.08*k,.055*k,.004],CLOTH,T,n=8,m=6,**m)
+    for z in (-1,1): ball(q(.15,.38,z*.04),.022*k,BONE,'#0c1a12',n=6,s=(1,1.4,1),move=ORBIT)
+    ball(q(.15,.31),.024*k,BONE,'#0c1a12',n=6,s=(1,1.7,1),move=ORBIT)
+def haunted():
+    """the wraiths' tower: its top is broken open, a soul fire burns in it and spirits circle round"""
+    tp=tower(0,0,.62,1.75,'ruin'); door(0,.7,.34,.58); R=np.random.default_rng(4)
+    for i in range(14):   # what is left of the upper wall: high at the back, broken away in front
+        a=(i+.5)/14*TAU; h=.16+.62*(.5-.5*np.sin(a))**1.4+.2*R.random(); c,s=np.cos(a),np.sin(a); box((c*.63,tp+.18+h/2,s*.63),(.3,h,.15),RUBBLE,WALL,ry=np.pi/2-a,rx=0,bev=.02,seg=.3)
+        if i%3==1: box((c*.63,tp+.24+h,s*.63),(.15,.16,.13),RUBBLE,WALL,ry=np.pi/2-a+.3,bev=.02)
+    for a in (np.pi*1.5-.75,np.pi*1.5+.75): c,s=np.cos(a),np.sin(a); rope([(c*.63,tp+.6,s*.63),(c*.66,tp+1.15,s*.66),(c*.42,tp+1.6,s*.42),(c*.1,tp+1.72,s*.1)],[.075,.06,.045,.008],BONE,BN,n=8,m=12)
+    for i in range(3): a=i*2.1+.4; flame(np.cos(a)*.17,tp+.24,np.sin(a)*.17,.15)
+    flame(0,tp+.3,0,.26)
+    for a0,r0 in ((0,.66),(np.pi,.66)):   # chains wound round the tower
+        P=[(np.cos(a0+t*3.4)*(r0+.03),.5+t*1.15,np.sin(a0+t*3.4)*(r0+.03)) for t in np.linspace(0,1,15)]; rope(P,[.022]*15,METAL,'#6a6872',n=5,m=46,k=2)
+    for x,z,h,t in ((-.84,.72,.42,.1),(.86,-.7,.36,-.12)): box((x,.2+h/2,z),(.26,h,.09),STONE,BASE,rz=t,bev=.03)
+    skull((-.55,.3,.93),.1,eye=GLOW); banner(.86,.86,h=1.4)
+    ghost(.5,1.02,2.35,1.05); ghost(.5+TAU/3,.98,2.75,.95); ghost(.5+2*TAU/3,1.06,2.0,.9)
 def aerie():
     base()
+    if D: return haunted()
     if O:
         for x in (-.62,.62):
             for z in (-.62,.62): post((x*1.1,.1,z*1.1),(x,2.35,z),.085,BARK,'#a07c54')
@@ -322,4 +347,6 @@ B={'barracks':barracks,'range':range_,'pikeyard':pikeyard,'warlodge':warlodge,'s
 if __name__=='__main__':
     out=[]; names=[a for a in sys.argv[3:] if a[0]!='-'] or list(B)
     for n in names: B[n](); pack(n,out,pivot=(.74,.66,.62))
-    save(sys.argv[1]+'/'+FAC+'.bin',out)
+    path=sys.argv[1]+'/'+FAC+'.bin'
+    if len(names)<len(B) and os.path.exists(path): out=merge(path,out) # only these were built again: the rest stay as they are
+    save(path,out)
