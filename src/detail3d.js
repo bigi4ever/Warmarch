@@ -16,11 +16,11 @@
   const TYPES = {
     footman: { way: 'blade', hold: 0.17 }, spearman: { way: 'spear', hold: 0.17 }, archer: { way: 'bow' },
     berserker: { way: 'great', lean: 0.12, wide: 0.04, stomp: 0.05 }, mage: { way: 'staff', robe: 1 }, cleric: { way: 'staff', robe: 1 },
-    knight: { way: 'blade', hold: 0.17, on: 'horse' }, gryphon: { file: 'gryphon_rider', way: 'spear', on: 'gryphon' }, catapult: { engine: 1 },
+    knight: { way: 'blade', hold: 0.17, on: 'horse' }, gryphon: { file: 'gryphon_rider', way: 'spear', on: 'gryphon', air: 1 }, catapult: { engine: 1 },
     grunt: { way: 'blade', lean: 0.17, arm: 0.12, wide: 0.05, hold: 0.15, stomp: 0.06 }, axethrower: { way: 'throw', lean: 0.13, arm: 0.08, wide: 0.03, stomp: 0.05 },
     trapper: { way: 'spear2', lean: 0.13, arm: 0.06, wide: 0.03, stomp: 0.05 }, bloodrager: { way: 'great', lean: 0.2, arm: 0.12, wide: 0.07, stomp: 0.07 },
     wolfrider: { way: 'blade', lean: 0.2, arm: 0.08, on: 'wolf' }, shaman: { way: 'staff', lean: 0.15, robe: 1 }, drummer: { way: 'drum', lean: 0.04, wide: 0.05, stomp: 0.05 },
-    vulture: { file: 'vulture_rider', way: 'blade', lean: 0.2, arm: 0.08, on: 'vulture' }, boulder: { engine: 1 },
+    vulture: { file: 'vulture_rider', way: 'blade', lean: 0.2, arm: 0.08, on: 'vulture', air: 1 }, boulder: { engine: 1 },
     skeleton: { way: 'blade', lean: 0.05, hold: 0.12 }, bonearcher: { way: 'bow' }, bonepike: { way: 'spear2' }, ghoul: { way: 'claws', lean: 0.5, wide: 0.08 },
     deathrider: { way: 'blade', on: 'darkhorse' }, hexer: { way: 'staff', robe: 1 }, necro: { way: 'staff', robe: 1 }, wraith: { way: 'ghost' }, bonecart: { engine: 1 },
     worker_k: { way: 'hammer' }, worker_o: { way: 'hammer', lean: 0.13 }, worker_u: { way: 'hammer', robe: 1 },
@@ -193,7 +193,7 @@
   // s: { walk 0..1, ph (stride), t (clock), sw (seconds since the last blow), ready (a foe in reach), dead 0..1, cd }
   // seat: for a rider, [x, y, z, pitch] of the saddle
   function pose(s, H, seat) {
-    const w = seat ? 0 : s.walk, p = s.ph * 9, t = s.t, idle = 1 - w, sp = sin(p), cp = cos(p), br = sin(t * 2.1) * 0.025, way = H.way, lg = H.robe ? 0.62 : 1;
+    const w = seat ? 0 : s.walk, dn = s.high ? 0.2 : 1, p = s.ph * 9, t = s.t, idle = 1 - w, sp = sin(p), cp = cos(p), br = sin(t * 2.1) * 0.025, way = H.way, lg = H.robe ? 0.62 : 1;
     const g = (s.ready ? 1 : 0.35) * idle; // the fighting stance
     // legs: the knee folds while the leg comes forward
     const kL = max(0, cos(p - 0.35)), kR = max(0, -cos(p - 0.35));
@@ -208,9 +208,10 @@
       uR = mix(uR, 2.35, up); fR = mix(fR, 1.25, up); wr = mix(wr, 0.9, up); uRx = mix(uRx, -0.5, up); cy = mix(cy, -0.55, up); cz = mix(cz, 0.08, up);
       uR = mix(uR, 0.95, cut); fR = mix(fR, 0.18, cut); wr = mix(wr, -0.45, cut); uRx = mix(uRx, 0.25, cut); cy = mix(cy, 0.55, cut); cz = mix(cz, -0.32 - H.lean * 0.5, cut);
       uL -= 0.25 * cut;
+      if (H.air) { cz = mix(cz, -0.75, cut * dn); uR = mix(uR, 1.15, cut); wr = mix(wr, -0.95, cut * dn); uRx = mix(uRx, -0.1, cut); } // from the air he leans out and chops down
     } else if (!blade) {
       if (way === 'great') { cy += mix(0, -0.4, up) + 0.45 * cut; cz += 0.16 * up - 0.22 * cut; }
-      if (way === 'spear' || way === 'spear2') { cy = mix(cy, -0.75, g) + 0.55 * cut - 0.1 * up; cz -= 0.14 * cut; }
+      if (way === 'spear' || way === 'spear2') { cy = mix(cy, -0.75, g) + 0.55 * cut - 0.1 * up; cz -= 0.14 * cut; if (H.air) cz += 0.12 * up - 0.4 * cut * dn; }
       if (way === 'staff') { cy = mix(cy, -0.1, g) + 0.2 * up; cz += 0.08 * up - 0.12 * cut; }
       if (way === 'bow') { cy = mix(cy, -1.0, s.ready ? idle : 0); cz = mix(cz, 0, s.ready ? idle : 0); }
       if (way === 'drum') cy = 0.06 * sin(t * 6.5);
@@ -264,6 +265,7 @@
       const two = way === 'spear2', y = seat ? 1.05 : 1.12;
       let p = m3([0.16, 0.98, wd + 0.06], [-0.08, y + 0.02, wd * 0.62], on), f = mix(two ? 1.2 : 1.42, 0.06, on); p[1] += yb; if (seat && !on) { f = 1.25; }
       p = m3(p, [-0.2, y + 0.1, wd * 0.7], up); p = m3(p, [two ? 0.34 : 0.5, y + 0.08, wd * 0.35], cut); f = mix(f, -0.03, cut);
+      if (H.air && on) { const dn = s.high ? 0.2 : 1; p = m3([0, y + 0.22, wd + 0.12], [-0.3, y + 0.62, wd + 0.1], up); p = m3(p, [0.56, y - 0.1 * dn, wd + 0.06], cut); f = mix(mix(-0.3, -0.5, up), -0.85, cut) * dn; } // from the air: raised high, then thrust down past the beast's neck
       const h = R(...p), d = shaft(h, f, two ? -0.12 : -0.05); if (two) { const r = 0.42; L(h[0] + d[0] * r, h[1] + d[1] * r, h[2] + d[2] * r - 0.02); }
     } else if (way === 'staff') {
       let p = m3([0.3 + 0.12 * sp * w, 1.02, wd + 0.04], [0.36, 1.08, wd * 0.9], on), f = 1.5 - 0.22 * sp * w; p[1] += yb;
@@ -287,18 +289,19 @@
   function beast(s, fly) {
     const w = s.walk, p = s.ph * 6.5, t = s.t, idle = 1 - w, sp = sin(p), hit = s.sw < 0.5 ? sin(min(1, s.sw / 0.5) * Math.PI) : 0; blow(s, 0.12, 0.2, 0.5, 0.2);
     for (let b = 0; b < 21; b++) set(b, 0, 0, 0);
-    let dx = 0, dy = 0;
+    let stab = 0;
     if (fly) {
-      // the attack: he rises with his wings high, drops on the foe with claws and beak, and climbs back with hard strokes
-      const raptor = fly === 'vulture_beast'; blow(s, 0.17, 0.34, 0.8, 0.34); if (s.dead) up = cut = 0;
-      const back = s.sw > 0.34 && s.sw < 0.9 ? sin((s.sw - 0.34) / 0.56 * Math.PI) : 0, low = s.high ? 0.15 : 1; dy = 0.35 * up - 1.25 * cut * low; dx = -0.3 * up + 0.55 * cut;
-      const q = t * (6.2 + 1.2 * w) + 3 * back, calm = 1 - max(up, cut) * 0.85, f = mix(sin(q), 1, up) * (cut ? 1 - cut : 1) - 1.0 * cut * 0.55, f2 = sin(q - 0.9) * calm + 0.7 * up - 0.75 * cut, d = s.dead || 0;
-      set(0, 0.04 * cos(q) - 0.06 * w + (raptor ? -0.2 * up + 0.5 * cut : 0.42 * up - 0.2 * cut), 0, 0); set(1, 0.03 * cos(q), 0, 0);
-      set(2, -0.12 * w - 0.05 * cos(q) + 0.4 * up - (raptor ? 0.75 : 0.5) * cut, 0, 0.08 * sin(t * 0.8) * calm); set(3, 0.05 * cos(q) + 0.1 * w - 0.25 * up + (raptor ? 0.05 : -0.1) * cut, 0, 0.1 * sin(t * 0.8) * calm);
-      set(4, -0.08 + 0.08 * f + 0.35 * cut, 0, 0.08 * sin(t * 1.4)); set(5, 0.1 * f2, 0, 0.12 * sin(t * 1.4 - 0.8));
-      for (const sd of [-1, 1]) { const o = sd < 0 ? 16 : 18; set(o, 0, -sd * (0.18 + 0.62 * f) * (1 - d) + sd * 0.5 * d, sd * (0.1 * cos(q) + 0.35 * cut)); set(o + 1, 0, -sd * (-0.1 + 0.5 * f2) * (1 - d), 0); }
-      for (const [u, k] of [[6, 1], [8, -1]]) { const one = k > 0 ? 1 : 0.75; set(u, -0.5 + (1.75 * up + 1.35 * cut) * one + 0.06 * sin(t * 3 + k), 0.2 * k * up, 0); set(u + 1, 0.75 + 0.35 * up - 0.75 * cut, 0, 0); }
-      for (const [u, k] of [[10, 1], [13, -1]]) { const a = raptor ? 1 : 0; set(u, -0.55 + 0.05 * sin(t * 2.4 + k) + a * (0.3 * up + 1.35 * cut), 0, 0); set(u + 1, 0.35 - a * 0.2 * cut, 0, 0); set(u + 2, -0.5 + a * (0.2 * up + 1.0 * cut), 0, 0); }
+      // the attack: he stays at his height, so the rider's blow is seen. The neck draws back and stabs down at the foe with the beak, twice for each blow
+      const raptor = fly === 'vulture_beast', k = s.sw, d = s.dead || 0; if (d) up = cut = 0;
+      const at = (c, r) => (d ? 0 : sm(1 - Math.abs(k - c) / r)), jab = max(at(0.1, 0.17), 0.9 * at(0.52, 0.17)), coil = max(up * (1 - jab), 0.8 * at(0.32, 0.17)), busy = max(jab, coil), dn = s.high ? 0.45 : 1;
+      const q = t * (6.2 + 1.2 * w), calm = 1 - busy * 0.8, f = sin(q), f2 = sin(q - 0.9);
+      set(0, 0.04 * cos(q) - 0.06 * w + 0.07 * coil - 0.08 * jab, 0, 0); set(1, 0.03 * cos(q) * calm + 0.06 * coil - 0.1 * jab, 0, 0);
+      set(2, -0.12 * w - 0.05 * cos(q) * calm + 0.55 * coil - (raptor ? 0.95 : 1.05) * jab * dn, 0, 0.08 * sin(t * 0.8) * calm); set(3, 0.05 * cos(q) * calm + 0.1 * w - 0.6 * coil - (raptor ? 0.2 : 0.05) * jab * dn, 0, 0.1 * sin(t * 0.8) * calm);
+      set(4, -0.08 + 0.08 * f + 0.15 * jab, 0, 0.08 * sin(t * 1.4)); set(5, 0.1 * f2, 0, 0.12 * sin(t * 1.4 - 0.8));
+      for (const sd of [-1, 1]) { const o = sd < 0 ? 16 : 18; set(o, 0, -sd * (0.18 + 0.62 * f) * (1 - d) + sd * 0.5 * d, sd * 0.1 * cos(q)); set(o + 1, 0, -sd * (-0.1 + 0.5 * f2) * (1 - d), 0); }
+      for (const [u, k] of [[6, 1], [8, -1]]) { set(u, -0.5 + 0.35 * jab + 0.06 * sin(t * 3 + k), 0, 0); set(u + 1, 0.75 - 0.2 * jab, 0, 0); }
+      for (const [u, k] of [[10, 1], [13, -1]]) { set(u, -0.55 + 0.05 * sin(t * 2.4 + k), 0, 0); set(u + 1, 0.35, 0, 0); set(u + 2, -0.5, 0, 0); }
+      stab = 0.17 * jab - 0.05 * coil;
     } else {
       // a gallop: the hind legs strike nearly together, then the fore legs; each pair a little apart
       const leg = (u, ph, hind) => {
@@ -311,7 +314,8 @@
       set(4, -w * 0.75 - 0.05, 0.1 * sin(t * 1.6) * idle, 0.12 * sin(t * 1.6)); set(5, w * (0.25 + 0.15 * sin(p)), 0.15 * sin(t * 1.6 - 0.8) * idle, 0.15 * sin(t * 1.6 - 0.8));
     }
     solve(21, BPARENT);
-    const y = fly || s.dead ? 0 : w * 0.07 * sin(p + 0.4); for (let b = 0; b < 21; b++) { M[b * 12 + 3] += dx; M[b * 12 + 7] += y + dy; }
+    const y = fly || s.dead ? 0 : w * 0.07 * sin(p + 0.4); for (let b = 0; b < 21; b++) M[b * 12 + 7] += y;
+    if (stab) { const x = M[39] - M[27], h = M[43] - M[31], l = hyp(x, h) || 1; M[39] += x / l * stab; M[43] += h / l * stab; } // the neck stretches as he stabs
     const o = 240; return [M[o + 3], M[o + 7], M[o + 11], Math.atan2(M[o + 4], M[o])];
   }
   // a siege engine: wheels, and an arm that whips up and is slowly wound down again
