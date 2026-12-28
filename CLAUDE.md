@@ -66,6 +66,11 @@ An original browser lane-battle base-builder.
 - Things out of the camera's sight are skipped (`R3.sees`). `R3._gl()` gives the renderer, to count triangles: about 2.7 million on high for 120 soldiers and 34 buildings (1 million in the plain look).
 - Seen from above a soldier must still read as its army's colour: hence the dyed mantles. The road stays plain for the same reason.
 
+## Zoomed out with the detailed look
+- The owner measured 27 fps on the phone at the widest zoom in a big battle, 50 to 60 from close up. The load is triangles on the graphics chip, not the script (about 2 ms a frame on a desktop).
+- `R3.far` (`look()` in `src/render3d.js`, a man under 70 pixels high): the shadow and the glow are drawn anew in turns, one in each frame, and both use coarse shapes. Under 50 pixels the soldiers and buildings themselves are coarse too (`R3.man`).
+- The coarse shapes are made while loading (`D.coarse` in `src/detail3d.js`, also used by `geometry()` in `src/world3d.js`): only a further list of triangles, no new files. Triangles at the widest zoom with 80 soldiers and 32 buildings fell from 2.8 to 1.4 million a frame.
+
 ## Who can hit a flyer (the owner's rule)
 - Only arrows, thrown axes, spells (casters, healers, necromancers and the player's own), towers, the keep and other flyers. Hand weapons and siege stones cannot, not even with a splash. Flyers hit everything. `air` on each entry of `WM.UNITS` says so (worked out in `src/config.js`); `findTarget` and `splash` in `src/game.js` obey it. The computer builds more shooters when the enemy has flyers.
 - Measured: a side that builds almost only flyers still loses most battles, so their numbers were left as they were.

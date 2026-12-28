@@ -312,7 +312,9 @@
   function look() {
     if (!FRU.f) { FRU.f = new T.Frustum(); FRU.m = new T.Matrix4(); FRU.s = new T.Sphere(); }
     camera.updateMatrixWorld(); FRU.f.setFromProjectionMatrix(FRU.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-    R3.near = 2 / (2 * Math.tan(camera.fov * Math.PI / 360) * camD) * renderer.domElement.height > 125; // a man's height in pixels
+    const px = R3.man = 2 / (2 * Math.tan(camera.fov * Math.PI / 360) * camD) * renderer.domElement.height; // a man's height in pixels
+    R3.near = px > 125;
+    R3.far = R3.far ? px < 78 : px < 70; // zoomed out: much is in sight and all of it small, so the coarse shapes will do
   }
   function beginPools() { look(); for (const k in pools) pools[k].n = 0; if (WM.Detail) WM.Detail.begin(); if (WM.World) WM.World.begin(); }
   function endPools() {
@@ -1430,12 +1432,13 @@
         size(W, H) {
           if (W < 0) { W = lw; H = lh; lw = 0; }
           const pr = renderer.getPixelRatio();
-          if (W === lw && H === lh && pr === lp) return;
+          if (W === lw && H === lh && pr === lp) return false;
           lw = W; lh = H; lp = pr;
           for (const c of [glowC, mainC]) { c.setPixelRatio(pr); c.setSize(W, H); }
           bloom.resolution.set(W * pr / 2, H * pr / 2);
           mix.uniforms.tGlow.value = glowC.readBuffer.texture;
           grade.uniforms.asp.value = W / Math.max(1, H);
+          return true;
         },
       };
     } catch (e) { post = null; R3.postFailed = String(e); }
@@ -1443,15 +1446,13 @@
   }
   // the glow pass: every mesh that is not marked to glow is drawn black, on a black background
   const swapped = [];
-  function renderPost(W, H) {
-    post.size(W, H);
-    const g = GRADE[R3.theme] || GRADE.autumn, u = post.grade.uniforms;
-    u.sat.value = g.sat; u.con.value = g.con; u.tint.value.set(g.tint[0], g.tint[1], g.tint[2]); u.vig.value = g.vig;
+  function glowPass() {
     const bg = scene.background, fogC = (fogKeep || (fogKeep = new T.Color())).copy(scene.fog.color);
     scene.traverse((o) => { if (o.isMesh && !(o.material && o.material.userData && o.material.userData.bloom)) { swapped.push(o, o.material); o.material = DARK; } });
     scene.background = col('#000000'); scene.fog.color.set(0, 0, 0);
     if (WM.World) WM.World.fxShow(false);
     if (WM.Detail) WM.Detail.simple(true);
+    if (WM.World) WM.World.simple(true);
     if (soft) soft.mist.visible = soft.ground.visible = false; // painted light and mist do not bloom: they would wash out the soldiers
     const sh = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false;
     post.glowC.render();
@@ -1459,9 +1460,16 @@
     if (soft) soft.mist.visible = soft.ground.visible = true;
     if (WM.World) WM.World.fxShow(true);
     if (WM.Detail) WM.Detail.simple(false);
+    if (WM.World) WM.World.simple(false);
     for (let i = 0; i < swapped.length; i += 2) swapped[i].material = swapped[i + 1];
     swapped.length = 0;
     scene.background = bg; scene.fog.color.copy(fogC);
+  }
+  function renderPost(W, H, keep) { // keep: the glow of the last frame will do
+    const fresh = post.size(W, H); if (fresh) keep = false;
+    const g = GRADE[R3.theme] || GRADE.autumn, u = post.grade.uniforms;
+    u.sat.value = g.sat; u.con.value = g.con; u.tint.value.set(g.tint[0], g.tint[1], g.tint[2]); u.vig.value = g.vig;
+    if (!keep) glowPass();
     post.mix.uniforms.tGlow.value = post.glowC.readBuffer.texture;
     post.mainC.render();
   }
@@ -2790,8 +2798,11 @@
     if (hdOn()) { WM.World.fxEnd(); for (const sd of game.sides) WM.World.want(sd.faction); }
     if (!R3.noAmbience) ambience(rt);
     endPools();
-    if (R3.q === 'high' && post) renderPost(W, H);
+    // zoomed out with the detailed look, the shadows and the glow are drawn anew in turns, one in each frame
+    const sm = renderer.shadowMap, turns = R3.far && hdOn() && sm.autoUpdate, skip = turns && (R3.odd = !R3.odd); if (skip) sm.autoUpdate = false;
+    if (R3.q === 'high' && post) renderPost(W, H, turns && !skip);
     else renderer.render(scene, camera);
+    if (skip) sm.autoUpdate = true;
 
     // ---- overlay on the 2D canvas: bars, rings, numbers --------------------------------
     ctx.setTransform(1, 0, 0, 1, 0, 0);

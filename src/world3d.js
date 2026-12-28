@@ -38,11 +38,24 @@
     const pf = new Float32Array(nv * 3), uf = new Float32Array(nv * 2); for (let i = 0; i < nv; i++) { for (let k = 0; k < 3; k++) pf[i * 3 + k] = p[i * 4 + k] / 2048; uf[i * 2] = uv[i * 2] / 1024; uf[i * 2 + 1] = uv[i * 2 + 1] / 1024; }
     return { nv, ni, pivot, pf, n, uf, tint, info, ix };
   }
-  function geometry(m) {
+  function geometry(m, cell) {
     const g = new T.InstancedBufferGeometry();
     g.setAttribute('position', new T.BufferAttribute(m.pf, 3)); g.setAttribute('normal', new T.BufferAttribute(m.n, 4, true)); g.setAttribute('aUv', new T.BufferAttribute(m.uf, 2));
-    g.setAttribute('aTint', new T.BufferAttribute(m.tint, 4, true)); g.setAttribute('aInfo', new T.BufferAttribute(m.info, 4)); g.setIndex(new T.BufferAttribute(m.ix, 1)); return g;
+    g.setAttribute('aTint', new T.BufferAttribute(m.tint, 4, true)); g.setAttribute('aInfo', new T.BufferAttribute(m.info, 4)); 
+    // the coarse shape for when the camera is far out follows the full one in the same list. Leaves: every second one
+    const plant = (v) => m.info[v * 4] >> 4 === 3 || (m.info[v * 4] & 15) === 14, wall = [], leaf = []; let q = 0;
+    for (let i = 0; i < m.ni; i += 3) { if (plant(m.ix[i])) { if ((q++ >> 1) % 2 === 0) leaf.push(m.ix[i], m.ix[i + 1], m.ix[i + 2]); } else wall.push(m.ix[i], m.ix[i + 1], m.ix[i + 2]); }
+    const few = WM.Detail.coarse(m.pf, m.n, 4, wall, 0, wall.length, cell || 0.07).concat(leaf), all = new Uint16Array(m.ni + few.length); all.set(m.ix); all.set(few, m.ni);
+    g.setIndex(new T.BufferAttribute(all, 1)); g.userData = { full: [0, m.ni], far: [m.ni, few.length] }; g.setDrawRange(0, m.ni); return g;
   }
+  // which of the two lists a mesh is drawn with: the far one in the shadow and glow passes of a far view
+  const shadowy = (m) => { const g = m.geometry; m.onBeforeShadow = () => { if (WM.R3.far) g.setDrawRange(...g.userData.far); }; m.onAfterShadow = () => g.setDrawRange(...(g.userData.now || g.userData.full)); };
+  const STILL = [];
+  W.simple = (v) => {
+    if (!WM.R3.far) return;
+    for (const q in KIT) if (KIT[q].n) { const g = KIT[q].geo; g.setDrawRange(...(v ? g.userData.far : g.userData.now || g.userData.full)); }
+    for (const m of STILL) if (m.parent) { const g = m.geometry; g.setDrawRange(...(v ? g.userData.far : g.userData.full)); }
+  };
   const SAMPLE = `
     precision highp sampler2DArray; uniform sampler2DArray uTC, uTN, uTM;
     vec3 bumped(vec3 n, vec3 vp, vec2 uv, vec3 t) { // t: the bump, 0..1; uv: where it was read
@@ -110,7 +123,7 @@
     const old = k.mesh, m = new T.InstancedMesh(k.geo, k.mat, c), team = new Float32Array(c * 4), tint = new Float32Array(c * 4);
     if (old) { m.instanceMatrix.array.set(old.instanceMatrix.array); team.set(k.team); tint.set(k.tint); scene.remove(old); old.dispose(); }
     k.geo.setAttribute('iTeam', new T.InstancedBufferAttribute(team, 4)); k.geo.setAttribute('iTint', new T.InstancedBufferAttribute(tint, 4));
-    m.customDepthMaterial = k.depth; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.count = 0; scene.add(m); Object.assign(k, { mesh: m, cap: c, team, tint });
+    m.customDepthMaterial = k.depth; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.count = 0; shadowy(m); scene.add(m); Object.assign(k, { mesh: m, cap: c, team, tint });
   }
   W.begin = () => { for (const q in KIT) KIT[q].n = 0; };
   W.has = (set, name) => !!kit(set, name);
@@ -129,6 +142,7 @@
     for (const q in KIT) {
       const k = KIT[q]; if (env && k.mat.envMap !== env) { k.mat.envMap = env; k.mat.needsUpdate = true; }
       k.mesh.count = k.n; k.mesh.visible = k.n > 0; seen += k.n; if (!k.n) continue;
+      const u = k.geo.userData; u.now = WM.R3.far && WM.R3.man < 50 ? u.far : u.full; k.geo.setDrawRange(...u.now);
       k.mesh.instanceMatrix.needsUpdate = k.geo.attributes.iTeam.needsUpdate = k.geo.attributes.iTint.needsUpdate = true;
     }
     for (const s of W.still) if (env && s.mat.envMap !== env) { s.mat.envMap = env; s.mat.needsUpdate = true; }
@@ -141,16 +155,16 @@
     list.forEach((it, i) => { const k = kinds[i % kinds.length] + '|' + Math.floor(it.x / 26) + '|' + Math.floor(it.z / 40); (groups[k] = groups[k] || []).push(it); });
     const base = {}, mats = {}, ob = new T.Object3D(), c = new T.Color();
     for (const g in groups) {
-      const kind = g.split('|')[0], L = groups[g], b = base[kind] || (base[kind] = geometry(ms[kind])), M = mats[name] || (mats[name] = material([0, 0, 0], o.sway || 0));
+      const kind = g.split('|')[0], L = groups[g], b = base[kind] || (base[kind] = geometry(ms[kind], /birch|oak|pine|dead/.test(kind) ? 0.17 : 0.1)), M = mats[name] || (mats[name] = material([0, 0, 0], o.sway || 0));
       if (o.wind && !M.wind) { M.wind = 1; M.mat.userData.wind = o.wind; M.mat.customProgramCacheKey = () => 'world1' + o.wind.join(','); }
-      const geo = new T.InstancedBufferGeometry(); geo.index = b.index; for (const a in b.attributes) geo.setAttribute(a, b.attributes[a]);
+      const geo = new T.InstancedBufferGeometry(); geo.index = b.index; for (const a in b.attributes) geo.setAttribute(a, b.attributes[a]); geo.userData = b.userData; geo.setDrawRange(...b.userData.full);
       const team = new Float32Array(L.length * 4), m = new T.InstancedMesh(geo, M.mat, L.length);
       L.forEach((it, i) => {
         ob.position.set(it.x, (it.y || 0) + (o.height ? o.height(it.x, it.z) : 0), it.z); ob.rotation.set(it.rx || 0, it.ry || 0, it.rz || 0); ob.scale.set(it.sx || it.s, it.sy || it.s, it.sz || it.s); ob.updateMatrix(); m.setMatrixAt(i, ob.matrix);
         c.set(it.c || '#ffffff'); team[i * 4] = c.r; team[i * 4 + 1] = c.g; team[i * 4 + 2] = c.b;
       });
       geo.setAttribute('iTeam', new T.InstancedBufferAttribute(team, 4)); geo.setAttribute('iTint', new T.InstancedBufferAttribute(new Float32Array(L.length * 4), 4));
-      m.customDepthMaterial = M.depth; m.castShadow = !!o.shadow; m.receiveShadow = true; m.computeBoundingSphere(); add(m); W.still.push(M);
+      m.customDepthMaterial = M.depth; m.castShadow = !!o.shadow; m.receiveShadow = true; m.computeBoundingSphere(); m.name = kind; shadowy(m); STILL.push(m); add(m); W.still.push(M);
     }
   };
   // the land itself: one or two surfaces, coloured by the points of the mesh. o: { a, b (surfaces), size (metres), rock (steep parts), edge (ragged, see-through edges) }

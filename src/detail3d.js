@@ -26,6 +26,19 @@
     worker_k: { way: 'hammer' }, worker_o: { way: 'hammer', lean: 0.13 }, worker_u: { way: 'hammer', robe: 1 },
     horse: { beast: 1 }, darkhorse: { beast: 1 }, wolf: { beast: 1 }, gryphon_beast: { beast: 1 }, vulture_beast: { beast: 1 },
   };
+  // a coarse shape made of a mesh's own points: those that fall in one small box (of one bone, facing the same way) become one.
+  // For what is only a few pixels high; the points keep their places, so nothing new is stored but the list of triangles
+  D.coarse = function (pf, nor, ns, ix, from, count, cell, bone) {
+    const rep = new Map(), at = new Int32Array(pf.length / 3).fill(-1), out = [];
+    const of = (v) => {
+      if (at[v] >= 0) return at[v];
+      const f = (nor[v * ns] > 0 ? 1 : 0) + (nor[v * ns + 1] > 0 ? 2 : 0) + (nor[v * ns + 2] > 0 ? 4 : 0);
+      const k = ((((Math.round(pf[v * 3] / cell) + 512) * 1024 + Math.round(pf[v * 3 + 1] / cell) + 512) * 1024 + Math.round(pf[v * 3 + 2] / cell) + 512) * 8 + f) * 64 + (bone ? bone[v * 4] : 0);
+      let r = rep.get(k); if (r === undefined) rep.set(k, r = v); return (at[v] = r);
+    };
+    for (let i = from; i < from + count; i += 3) { const a = of(ix[i]), b = of(ix[i + 1]), c = of(ix[i + 2]); if (a !== b && b !== c && a !== c) out.push(a, b, c); }
+    return out;
+  };
   const KIT = {}; // type -> its mesh, textures and this frame's soldiers. Loaded the first time a type is seen
   const wanted = {};
   function want(type) { if (KIT[type]) return true; if (!wanted[type] && TYPES[type]) { wanted[type] = 1; loadKit(type).catch((e) => console.warn('no model for ' + type, e)); } return false; }
@@ -61,7 +74,10 @@
     geo.setAttribute('bIdx', new T.BufferAttribute(take(Uint8Array, nv * 4), 4));
     geo.setAttribute('bWgt', new T.BufferAttribute(take(Uint8Array, nv * 4), 4, true));
     // two meshes in one list: the full one, then the light one with a quarter of the triangles (from afar, on the middle level, in shadows)
-    geo.setIndex(new T.BufferAttribute(take(Uint16Array, ni + nl), 1)); const full = [0, ni], light = nl ? [ni, nl] : full;
+    const list = take(Uint16Array, ni + nl), full = [0, ni], light = nl ? [ni, nl] : full;
+    // and a third for when the camera is far out
+    const tiny = D.coarse(pf, geo.attributes.normal.array, 4, list, light[0], light[1], 0.055, geo.attributes.bIdx.array), all = new Uint16Array(ni + nl + tiny.length); all.set(list); all.set(tiny, ni + nl);
+    geo.setIndex(new T.BufferAttribute(all, 1)); const far = [ni + nl, tiny.length];
     const uB = { value: null };
     const HEAD_GLSL = `
       uniform sampler2D uBones; attribute vec4 bIdx, bWgt;
@@ -95,7 +111,7 @@
     };
     const depth = new T.MeshDepthMaterial({ side: T.DoubleSide });
     depth.onBeforeCompile = (sh) => { bend(sh); sh.vertexShader = sh.vertexShader.replace('SK *', 'skin() *'); };
-    KIT[type] = { how: Object.assign({ lean: 0, arm: 0, wide: 0, hold: 0, stomp: 0, NB: nb }, TYPES[type]), NB: nb, joints, geo, full, light, mat, depth, uB, mesh: null, n: 0, cap: 0 };
+    KIT[type] = { how: Object.assign({ lean: 0, arm: 0, wide: 0, hold: 0, stomp: 0, NB: nb }, TYPES[type]), NB: nb, joints, geo, full, light, far, mat, depth, uB, mesh: null, n: 0, cap: 0 };
     grow(KIT[type], 32);
   }
   function grow(K, c) {
@@ -108,12 +124,12 @@
     const m = new T.InstancedMesh(geo, mat, c);
     if (old) { nb.set(old.b); nt.set(old.t); ni.set(old.i); m.instanceMatrix.array.set(old.m); }
     m.customDepthMaterial = depth; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.count = 0;
-    m.onBeforeShadow = () => geo.setDrawRange(...K.light); m.onAfterShadow = () => geo.setDrawRange(...K.now);
+    m.onBeforeShadow = () => geo.setDrawRange(...(WM.R3 && WM.R3.far ? K.far : K.light)); m.onAfterShadow = () => geo.setDrawRange(...K.now);
     scene.add(m);
     Object.assign(K, { cap: c, bones: nb, team: nt, tint: ni, mesh: m });
   }
   // the glow pass needs only outlines
-  D.simple = (v) => { for (const k in KIT) { const K = KIT[k]; if (K.n) K.geo.setDrawRange(...(v ? K.light : K.now)); } };
+  D.simple = (v) => { for (const k in KIT) { const K = KIT[k]; if (K.n) K.geo.setDrawRange(...(!v ? K.now : WM.R3.far ? K.far : K.light)); } };
   D.begin = () => { for (const k in KIT) KIT[k].n = 0; };
   // the trial's own readout: frames a second, the graphics level in use, detailed soldiers on screen
   let box = null, f0 = 0, fn = 0;
@@ -129,7 +145,7 @@
       const { mat, mesh, n, geo, uB } = KIT[k];
       if (env && mat.envMap !== env) { mat.envMap = env; mat.needsUpdate = true; }
       mesh.count = n; mesh.visible = n > 0; if (!n) continue;
-      const K = KIT[k]; K.now = !WM.R3 || (WM.R3.q === 'high' && WM.R3.near) ? K.full : K.light; geo.setDrawRange(...K.now);
+      const K = KIT[k]; K.now = !WM.R3 || (WM.R3.q === 'high' && WM.R3.near) ? K.full : WM.R3.far && WM.R3.man < 50 ? K.far : K.light; geo.setDrawRange(...K.now);
       mesh.instanceMatrix.needsUpdate = uB.value.needsUpdate = geo.attributes.iTeam.needsUpdate = geo.attributes.iTint.needsUpdate = true;
     }
   };
