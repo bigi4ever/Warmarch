@@ -5,7 +5,7 @@ const VERSION = 'warmarch-v101';
 const FILES = [
   './', 'index.html', 'style.css', 'manifest.webmanifest',
   'src/config.js', 'src/i18n.js', 'src/rng.js', 'src/game.js', 'src/ai.js', 'src/missions.js', 'src/lockstep.js', 'src/net.js', 'src/audio.js', 'src/music.js',
-  'src/sprites-buildings.js', 'src/sprites-units.js', 'src/render.js', 'src/detail3d.js', 'src/world3d.js', 'src/render3d.js', 'src/main.js', 'src/campaign.js', 'src/online.js', 'lib/three.min.js',
+  'src/sprites-buildings.js', 'src/sprites-units.js', 'src/render.js', 'src/art.js', 'src/detail3d.js', 'src/world3d.js', 'src/render3d.js', 'src/main.js', 'src/campaign.js', 'src/online.js', 'lib/three.min.js',
   'lib/jsm/postprocessing/EffectComposer.js', 'lib/jsm/postprocessing/RenderPass.js', 'lib/jsm/postprocessing/ShaderPass.js', 'lib/jsm/postprocessing/UnrealBloomPass.js', 'lib/jsm/postprocessing/OutputPass.js', 'lib/jsm/postprocessing/Pass.js', 'lib/jsm/postprocessing/MaskPass.js', 'lib/jsm/shaders/CopyShader.js', 'lib/jsm/shaders/LuminosityHighPassShader.js', 'lib/jsm/shaders/OutputShader.js',
   'assets/sfx/sword1.mp3', 'assets/sfx/sword2.mp3', 'assets/sfx/sword3.mp3', 'assets/sfx/sword4.mp3', 'assets/sfx/sword5.mp3', 'assets/sfx/sword6.mp3', 'assets/sfx/axe1.mp3', 'assets/sfx/axe2.mp3', 'assets/sfx/bow1.mp3', 'assets/sfx/bow2.mp3', 'assets/sfx/bow3.mp3', 'assets/sfx/arrowhit.mp3', 'assets/sfx/magic.mp3', 'assets/sfx/boom.mp3', 'assets/sfx/wolf.mp3', 'assets/sfx/horse.mp3', 'assets/sfx/victory.mp3', 'assets/sfx/defeat.mp3',
   'assets/campaign/voice/en/c1m1-pre-1.mp3', 'assets/campaign/voice/en/c1m1-pre-2.mp3', 'assets/campaign/voice/en/c1m1-pre-3.mp3', 'assets/campaign/voice/en/c1m1-pre-4.mp3', 'assets/campaign/voice/en/c1m1-pre-5.mp3', 'assets/campaign/voice/en/c1m1-pre-6.mp3', 'assets/campaign/voice/en/c1m1-pre-7.mp3',
@@ -13,6 +13,8 @@ const FILES = [
   'assets/campaign/king.webp', 'assets/campaign/mira.webp', 'assets/campaign/rowan.webp', 'assets/campaign/talia.webp', 'assets/campaign/halvar.webp', 'assets/campaign/kael.webp', 'assets/campaign/captain.webp', 'assets/campaign/shaman.webp',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png',
 ];
+// the models of the detailed look: fetched when first needed, kept from one version to the next
+const ART = 'stg-art';
 const NET_TIMEOUT = 9000; // long enough that a slow phone network still gets one consistent version
 
 self.addEventListener('install', (e) => {
@@ -24,7 +26,7 @@ self.addEventListener('install', (e) => {
 
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys()
-    .then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k))))
+    .then((keys) => Promise.all(keys.filter((k) => k !== VERSION && k !== ART).map((k) => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 
@@ -36,6 +38,21 @@ self.addEventListener('fetch', (e) => {
   if (url.origin !== self.location.origin && !isFont) return;
   // music streams in parts (range requests): leave it to the browser
   if (url.pathname.includes('/assets/music/') || url.pathname.includes('/assets/source/')) return;
+
+  // their address carries a fingerprint (src/art.js), so a copy that is there is the right one
+  if (/\/assets\/(models|world)\//.test(url.pathname) && url.searchParams.get('h')) {
+    e.respondWith(caches.open(ART).then(async (cache) => {
+      const hit = await cache.match(url.href);
+      if (hit) return hit;
+      const res = await fetch(req);
+      if (res && res.status === 200) {
+        const copy = res.clone();
+        e.waitUntil(cache.put(url.href, copy).then(() => cache.keys()).then((ks) => Promise.all(ks.filter((k) => { const u = new URL(k.url); return u.pathname === url.pathname && u.search !== url.search; }).map((k) => cache.delete(k)))).catch(() => {}));
+      }
+      return res;
+    }));
+    return;
+  }
 
   if (isFont) {
     // fonts never change: cache first

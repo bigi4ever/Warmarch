@@ -665,6 +665,9 @@
     $('mapBtn2').style.display = on ? '' : 'none';
     if (WM.R3) { $('mapBtn2').textContent = '🌲 ' + WM.t('map_' + WM.R3.theme); $('mapBtn2').title = WM.t('map'); }
     $('gfxBtn2').style.display = on ? '' : 'none';
+    // the detailed look: on or off; it plays no part on the low level
+    const det = on && !!WM.Detail && WM.R3.gfx !== 'low';
+    for (const id of ['lookBtn2', 'lookBtn']) { $(id).style.display = det ? '' : 'none'; if (det) $(id).textContent = '🏰 ' + WM.t(WM.Detail.mode ? 'look_new' : 'look_old'); }
     if (WM.R3) { $('gfxBtn2').textContent = '✨ ' + WM.t('gfx_' + WM.R3.gfx); $('gfxBtn2').title = WM.t('gfx'); }
   }
   $('mapBtn2').addEventListener('click', () => {
@@ -681,6 +684,8 @@
     WM.R3.setGfx(list[(i + 1) % list.length]);
     syncView();
   });
+  for (const id of ['lookBtn2', 'lookBtn']) $(id).addEventListener('click', () => { WM.Sound.play('click'); WM.R3.setDetail(!WM.Detail.mode); syncView(); });
+  if (WM.R3) WM.R3.onDetail = () => syncView();
   $('viewBtn').addEventListener('click', () => { WM.Sound.play('click'); if (WM.R3) WM.R3.setOn(!WM.R3.on); syncView(); });
   function syncMusic() {
     const i = WM.Music.track, name = musicName(i);

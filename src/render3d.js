@@ -1350,8 +1350,18 @@
     haunted: { sat: 0.9, con: 1.1, tint: [0.92, 0.95, 1.08], vig: 0.5 },
   };
   let post = null, postBusy = false, DARK = null;
+  // the detailed look is fetched when it is first drawn: not on the low level, nor when it is switched off
+  function startDetail() {
+    if (!R3.ready || !WM.Detail || !WM.Detail.mode || R3.q === 'low' || WM.Detail.busy) return;
+    WM.Detail.load(T, scene, fogify).catch((e) => console.warn('detailed soldiers', e));
+    // the land is laid again once its surfaces have arrived
+    WM.World.onset = (set) => { if (set === 'scenery') buildTerrain(); };
+    WM.World.load(T, scene, fogify).then(() => { if (WM.World.on()) WM.World.want('scenery'); }).catch((e) => console.warn('detailed world', e));
+  }
+  R3.setDetail = (on) => { WM.Detail.choose(on); meter.n = 0; meter.t = 0; meter.bad = 0; meter.good = 0; applyGfx(); };
   function applyGfx() {
     if (!renderer) return;
+    startDetail();
     const q = R3.q, dpr = window.devicePixelRatio || 1;
     renderer.setPixelRatio(q === 'low' ? 1 : Math.min(dpr, TOUCH && q === 'med' ? 1.75 : 2));
     sun.castShadow = q !== 'low';
@@ -1383,7 +1393,14 @@
     if (meter.t < 3) return;
     const fps = meter.n / meter.t, L = R3.GFX, i = L.indexOf(R3.q);
     meter.n = 0; meter.t = 0;
-    if (fps < 40) { meter.good = 0; if (++meter.bad >= 2 && i > 1) { R3.q = L[i - 1]; meter.bad = 0; applyGfx(); } }
+    if (fps < 40) {
+      meter.good = 0;
+      if (++meter.bad >= 2 && i > 1) {
+        // high to medium; then without the detailed look; only then low
+        if (L[i] === 'med' && WM.Detail && WM.Detail.mode && WM.Detail.ready) { WM.Detail.tooSlow(); if (R3.onDetail) R3.onDetail(); } else R3.q = L[i - 1];
+        meter.bad = 0; applyGfx();
+      }
+    }
     else if (fps > 56) { meter.bad = 0; if (++meter.good >= 6 && i < L.indexOf(GFX_START) && meter.ups < 2) { R3.q = L[i + 1]; meter.good = 0; meter.ups++; applyGfx(); } }
     else { meter.bad = 0; meter.good = 0; }
   }
@@ -2221,12 +2238,6 @@
     buildTerrain();
     R3.ready = true;
     applyGfx();
-    if (WM.Detail && WM.Detail.mode) WM.Detail.load(T, scene, fogify).catch((e) => console.warn('detailed soldiers', e));
-    if (WM.World && WM.Detail.mode) {
-      // the land is laid again once its surfaces have arrived
-      WM.World.onset = (set) => { if (set === 'scenery') buildTerrain(); };
-      WM.World.load(T, scene, fogify).then(() => WM.World.want('scenery')).catch((e) => console.warn('detailed world', e));
-    }
   }
 
   // ---- camera ---------------------------------------------------------------------------

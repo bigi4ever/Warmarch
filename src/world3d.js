@@ -5,12 +5,12 @@
   const W = WM.World = { ready: false };
   let T, scene, fogify, tiles, seen = 0;
   const TIME = { value: 0 }, LIFT = { value: 1.95 }, SETS = {}, KIT = {};
-  const DIR = 'assets/world/';
+  const DIR = 'world/';
   // mean colour of each surface, so that a tint gives the colour asked for whatever the surface
   const MEAN = [0.62, 0.5, 0.78, 0.56, 0.56, 0.6, 0.52, 0.45, 0.76, 0.63, 0.78, 0.56, 0.42, 0.6, 0.6, 0.36];
   W.on = () => W.ready && WM.Detail.mode > 0 && WM.R3.q !== 'low';
   async function sheet(file, srgb) {
-    const im = new Image(); im.src = DIR + file; await im.decode();
+    const im = new Image(); im.src = WM.art(DIR + file); await im.decode();
     const c = document.createElement('canvas'), n = 512; c.width = c.height = n; const g = c.getContext('2d', { willReadFrequently: true }), data = new Uint8Array(n * n * 4 * 16);
     for (let i = 0; i < 16; i++) { g.clearRect(0, 0, n, n); g.drawImage(im, (i % 4) * n, (i >> 2) * n, n, n, 0, 0, n, n); data.set(g.getImageData(0, 0, n, n).data, i * n * n * 4); }
     const t = new T.DataArrayTexture(data, n, n, 16); t.format = T.RGBAFormat; t.type = T.UnsignedByteType; t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; if (srgb) t.colorSpace = T.SRGBColorSpace; t.needsUpdate = true;
@@ -25,7 +25,7 @@
   function want(set) {
     if (SETS[set]) return SETS[set].models || null;
     const S = SETS[set] = { models: null };
-    fetch(DIR + set + '.bin').then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then((b) => {
+    fetch(WM.art(DIR + set + '.bin')).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then((b) => {
       const n = new Uint32Array(b, 0, 1)[0], idx = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), o = {}; for (const k in idx) o[k] = parse(b, 4 + n + idx[k][0]); S.models = o; if (W.onset) W.onset(set);
     }).catch((e) => console.warn('no models: ' + set, e));
     return null;

@@ -9,7 +9,37 @@
   const BPARENT = [-1, 0, 1, 2, 0, 4, 1, 6, 1, 8, 0, 10, 11, 0, 13, 14, 1, 16, 1, 18, 0]; // body, chest, neck, head, tail x2, fore legs, hind legs, wings, saddle
   const EPARENT = [-1, 0, 0, 0, 3].concat(Array(16).fill(0));
   const D = WM.Detail = { mode: 0, ready: false };
-  const arg = /[?&]hd=([12])/.exec(location.search); D.mode = arg ? +arg[1] : 0;
+  // On for everyone, unless the player switched it off ('wm-detail'), the device has little memory, or it went badly here before:
+  // the page died while the look was starting ('wm-hd-start'), or it was too slow in two visits ('wm-hd-slow').
+  // ?hd=1 and ?hd=0 overrule all this, ?hd=2 draws every second pair of soldiers; with ?hd= a readout is shown
+  const arg = /[?&]hd=([012])/.exec(location.search);
+  const mem = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* storage unavailable */ } return null; };
+  const pref = mem('wm-detail');
+  D.mode = arg ? +arg[1] : pref ? +pref : (navigator.deviceMemory || 8) < 4 || +mem('wm-hd-start') > 1 || +mem('wm-hd-slow') > 1 ? 0 : 1;
+  // the player's own choice; it also clears what went wrong before
+  D.choose = (on) => { D.mode = on ? 1 : 0; mem('wm-detail', on ? '1' : '0'); mem('wm-hd-start', null); mem('wm-hd-slow', null); };
+  // too slow: off until the next visit
+  D.tooSlow = () => { D.mode = 0; if (!arg && mem('wm-detail') == null) mem('wm-hd-slow', String(+mem('wm-hd-slow') + 1)); };
+  // counts starts that never reached a quiet end: a page that is closed or hidden takes its mark back, one that crashed cannot
+  function watchStart() {
+    if (arg || document.hidden) return;
+    const n = +mem('wm-hd-start'); mem('wm-hd-start', String(n + 1));
+    const done = () => { if (!D.calm) { D.calm = true; mem('wm-hd-start', null); } };
+    setTimeout(done, 60000); addEventListener('pagehide', done); document.addEventListener('visibilitychange', () => { if (document.hidden) done(); });
+  }
+  // once the game is running, the rest is brought quietly to the phone, one file after another, for play without a network
+  async function fetchAll() {
+    const c = navigator.connection, sw = navigator.serviceWorker;
+    if (!window.caches || !sw || !sw.controller || (c && c.saveData)) return;
+    try {
+      const box = await caches.open('stg-art');
+      for (const k in WM.ART) for (const p of k.startsWith('models/') ? ['color.webp', 'normal.webp', 'mix.webp', k.slice(7) + '.bin'].map((f) => k + '/' + f) : [k]) {
+        if (!D.mode) return;
+        const url = new URL(WM.art(p), document.baseURI).href;
+        if (!(await box.match(url))) { const r = await fetch(url, { priority: 'low' }); if (!r.ok) return; await r.arrayBuffer(); }
+      }
+    } catch (e) { /* no network: another time */ }
+  }
   let T, scene, joints; // joints: of the soldier being posed
   // how each soldier carries himself. way: what he fights with; lean: forward; arm: arms held away from the body;
   // wide: feet apart; hold: how far the shield is in front of the fist; stomp: a heavy, rolling step
@@ -44,25 +74,25 @@
   function want(type) { if (KIT[type]) return true; if (!wanted[type] && TYPES[type]) { wanted[type] = 1; loadKit(type).catch((e) => console.warn('no model for ' + type, e)); } return false; }
   const beastOf = (h) => h.on && (h.on === 'gryphon' || h.on === 'vulture' ? h.on + '_beast' : h.on);
   D.use = (type, id) => {
-    if (!D.ready || !(D.mode === 1 || (id >> 1) % 2 === 0) || !TYPES[type]) return false;
+    if (!D.ready || !D.mode || !(D.mode === 1 || (id >> 1) % 2 === 0) || !TYPES[type]) return false;
     const a = want(type), b = !TYPES[type].on || want(beastOf(TYPES[type])); return a && b;
   };
   let fogify;
   D.has = (type) => D.ready && D.mode > 0 && !!TYPES[type] && want(type); // for things other than soldiers
   D.load = async function (THREE, sc, fog, only) {
-    if (!D.mode || D.busy) return; D.busy = true;
+    if (!D.mode || D.busy) return; D.busy = true; watchStart(); setTimeout(fetchAll, 15000);
     T = THREE; scene = sc; fogify = fog;
     if (only) await Promise.all(only.concat(only.map((k) => beastOf(TYPES[k]))).filter(Boolean).map((k) => loadKit(k)));
     D.ready = true;
   };
   async function loadKit(type) {
-    const file = TYPES[type].file || type, dir = 'assets/models/' + file + '/';
+    const file = TYPES[type].file || type, dir = 'models/' + file + '/';
     const tex = async (f, srgb) => {
-      const t = await new T.TextureLoader().loadAsync(dir + f);
+      const t = await new T.TextureLoader().loadAsync(WM.art(dir + f));
       t.flipY = false; t.anisotropy = 4; if (srgb) t.colorSpace = T.SRGBColorSpace;
       return t;
     };
-    const [buf, color, normal, mix] = await Promise.all([fetch(dir + file + '.bin').then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }), tex('color.webp', true), tex('normal.webp'), tex('mix.webp')]);
+    const [buf, color, normal, mix] = await Promise.all([fetch(WM.art(dir + file + '.bin')).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }), tex('color.webp', true), tex('normal.webp'), tex('mix.webp')]);
     const [nv, ni, nb, nl] = new Uint32Array(buf, 0, 4);
     let o = 16; const take = (C, len) => { const a = new C(buf, o, len); o += a.byteLength; return a; };
     const joints = take(Float32Array, nb * 3);
@@ -140,7 +170,7 @@
   }
   D.end = function (env) {
     if (!D.ready) return;
-    readout();
+    if (arg && D.mode) readout();
     for (const k in KIT) {
       const { mat, mesh, n, geo, uB } = KIT[k];
       if (env && mat.envMap !== env) { mat.envMap = env; mat.needsUpdate = true; }

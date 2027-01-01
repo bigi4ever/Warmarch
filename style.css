@@ -339,8 +339,9 @@ button, canvas { -webkit-tap-highlight-color: transparent; }
 #startScreen .st-lang { position: absolute; }
 @media (hover: hover) { #startScreen .st-corner:hover, #startScreen .st-lang:hover { background: rgba(60,36,110,.85); } }
 #startScreen .ver { color: #fff; left: 50%; right: auto; top: 6px; transform: translateX(-50%); }
-#startScreen .st-credit { position: absolute; bottom: calc(100% + 5px); right: 4px; font-size: 10px; line-height: 1; color: #fff; opacity: .6; text-shadow: 0 1px 2px #000; direction: ltr; pointer-events: none; }
-[dir=rtl] #startScreen .st-credit { right: auto; left: 4px; } /* above the graphics button, clear of the scenery one */
+#startScreen .st-gfx { display: flex; flex-direction: column; align-items: flex-end; gap: 7px; max-width: 30%; }
+#startScreen .st-gfx .st-corner { max-width: 100%; }
+#startScreen .st-credit { font-size: 10px; line-height: 1; color: #fff; opacity: .6; text-shadow: 0 1px 2px #000; direction: ltr; pointer-events: none; white-space: nowrap; }
 @media (max-height: 500px) {
   .st-wrap { padding: 6px 10px 6px; }
   #startScreen .st-title { margin: 0; font-size: 50px; -webkit-text-stroke: 4px #2b1650; text-shadow: 0 5px 0 #2b1650, 0 10px 14px rgba(0,0,0,.45); }
@@ -358,9 +359,11 @@ button, canvas { -webkit-tap-highlight-color: transparent; }
   #startScreen .st-lang { top: 8px; inset-inline-start: 8px; }
   #startScreen .st-corner, #startScreen .st-lang { font-size: 12px; min-height: 32px; padding: 3px 9px; min-width: 0; max-width: calc(50% - 230px); }
   #startScreen .st-lang { max-width: none; }
+  #startScreen .st-gfx { max-width: calc(50% - 215px); }
+  #startScreen .st-gfx .st-corner { max-width: 100%; }
   /* the phone has no room for three buttons on the bottom line beside the daily challenge: the
      scenery button stands on top of the music button, in the same corner */
-  #startScreen #mapBtn2 { position: absolute; bottom: calc(100% + 8px); inset-inline-start: 0; }
+  #startScreen #mapBtn2 { position: absolute; bottom: 40px; inset-inline-start: 0; }
 }
 @media (min-height: 501px) and (max-height: 680px) {
   .st-wrap { padding: 12px 16px 48px; }
